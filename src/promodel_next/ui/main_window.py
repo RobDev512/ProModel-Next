@@ -25,6 +25,7 @@ from ..io.project_file import save_project, load_project
 from ..io.importers.promodel import importar_promodel
 
 from .theme import get_theme
+from .icons import make_icon
 from .pages.project_pages import OverviewPage, TablePage, titulo
 
 
@@ -141,6 +142,14 @@ class MainWindow(QMainWindow):
             "F5",
         )
 
+        self.new_action.setIcon(make_icon("new"))
+        self.open_action.setIcon(make_icon("open"))
+        self.import_action.setIcon(make_icon("import"))
+        self.save_action.setIcon(make_icon("save"))
+        self.save_as_action.setIcon(make_icon("save_as"))
+        self.close_action.setIcon(make_icon("close"))
+        self.run_action.setIcon(make_icon("play"))
+
         self.run_action.setEnabled(False)
 
     # ==================================================
@@ -256,18 +265,21 @@ class MainWindow(QMainWindow):
     def create_workspace(self):
 
         container = QWidget()
+        container.setObjectName("workspace")
         layout = QHBoxLayout(container)
 
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
         sidebar = QWidget()
-        sidebar.setFixedWidth(205)
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(235)
 
         sidebar_layout = QVBoxLayout(sidebar)
         sidebar_layout.setContentsMargins(12, 18, 12, 12)
 
         brand = QLabel(APP_NAME)
+        brand.setObjectName("brand")
 
         font = brand.font()
         font.setPointSize(17)
@@ -277,6 +289,7 @@ class MainWindow(QMainWindow):
         sidebar_layout.addWidget(brand)
 
         version = QLabel(APP_VERSION)
+        version.setObjectName("versionLabel")
         version.setWordWrap(True)
         sidebar_layout.addWidget(version)
 
@@ -297,6 +310,29 @@ class MainWindow(QMainWindow):
             "Simulación",
             "Resultados",
         ])
+
+        self.navigation.setObjectName("navigation")
+        self.navigation.setIconSize(QSize(20, 20))
+        self.navigation.setSpacing(2)
+
+        navigation_icons = [
+            "home",
+            "model",
+            "entities",
+            "locations",
+            "arrivals",
+            "processes",
+            "resources",
+            "paths",
+            "variables",
+            "play",
+            "results",
+        ]
+
+        for index, name in enumerate(navigation_icons):
+            self.navigation.item(index).setIcon(
+                make_icon(name)
+            )
 
         sidebar_layout.addWidget(self.navigation, 1)
 
@@ -387,10 +423,18 @@ class MainWindow(QMainWindow):
                 action.text(),
             )
 
-            button.setMinimumHeight(44)
+            button.setObjectName("homeAction")
+            button.setMinimumHeight(52)
+            button.setMinimumWidth(300)
+            button.setMaximumWidth(420)
+            button.setIconSize(QSize(23, 23))
             button.clicked.connect(action.trigger)
 
-            layout.addWidget(button)
+            layout.addWidget(
+                button,
+                0,
+                Qt.AlignmentFlag.AlignLeft,
+            )
 
             label = QLabel(description)
             label.setWordWrap(True)
@@ -685,6 +729,11 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
 
         if self.confirm_unsaved():
+
+            self.settings.setValue(
+                "window_geometry",
+                self.saveGeometry(),
+            )
 
             self.settings.sync()
             event.accept()

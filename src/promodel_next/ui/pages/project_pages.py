@@ -49,6 +49,7 @@ COLUMNAS = {
 
 def titulo(texto):
     label = QLabel(texto)
+    label.setObjectName("pageTitle")
     font = label.font()
     font.setPointSize(20)
     font.setBold(True)
@@ -72,6 +73,7 @@ class OverviewPage(QWidget):
         layout.addWidget(titulo("Información del modelo"))
 
         self.subtitle = QLabel("No hay un proyecto abierto.")
+        self.subtitle.setObjectName("pageDescription")
         self.subtitle.setWordWrap(True)
         layout.addWidget(self.subtitle)
 
@@ -81,12 +83,18 @@ class OverviewPage(QWidget):
         for key, name in TITULOS.items():
 
             card = QFrame()
+            card.setObjectName("metricCard")
+            card.setMinimumHeight(110)
             card.setFrameShape(QFrame.Shape.StyledPanel)
 
             card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(18, 14, 18, 14)
+            card_layout.setSpacing(8)
 
             label = QLabel(name)
             value = QLabel("0")
+            label.setObjectName("metricLabel")
+            value.setObjectName("metricValue")
 
             font = value.font()
             font.setPointSize(26)
@@ -131,6 +139,8 @@ class OverviewPage(QWidget):
             "color: #d97706; font-weight: bold; padding: 10px;"
         )
 
+        self.warning.setStyleSheet("")
+        self.warning.setObjectName("importWarning")
         self.warning.hide()
 
         layout.addWidget(self.warning)
@@ -236,6 +246,7 @@ class TablePage(QWidget):
         layout.addWidget(titulo(TITULOS[key]))
 
         self.summary = QLabel("Sin registros")
+        self.summary.setObjectName("tableSummary")
         layout.addWidget(self.summary)
 
         self.table = QTableWidget()
@@ -258,7 +269,14 @@ class TablePage(QWidget):
 
         self.table.verticalHeader().setVisible(False)
 
-        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.horizontalHeader().setStretchLastSection(False)
+        self.table.horizontalHeader().setMinimumSectionSize(100)
+        self.table.horizontalHeader().setDefaultAlignment(
+            Qt.AlignmentFlag.AlignLeft
+            | Qt.AlignmentFlag.AlignVCenter
+        )
+
+        self.table.verticalHeader().setDefaultSectionSize(36)
 
         layout.addWidget(self.table, 1)
 
@@ -293,4 +311,30 @@ class TablePage(QWidget):
         self.summary.setText(f"{len(rows)} registros")
 
         self.table.resizeColumnsToContents()
+
+        preferred_widths = {
+            "nombre": 180,
+            "entidad": 140,
+            "locacion": 150,
+            "capacidad": 110,
+            "operacion": 230,
+            "frecuencia": 150,
+            "movimiento": 200,
+            "logica": 180,
+            "destino": 150,
+            "estadisticas": 150,
+            "reglas": 160,
+        }
+
+        for index, field in enumerate(self.fields):
+
+            width = max(
+                self.table.columnWidth(index),
+                preferred_widths.get(field, 110),
+            )
+
+            self.table.setColumnWidth(
+                index,
+                min(width, 400),
+            )
         self.table.setSortingEnabled(True)
