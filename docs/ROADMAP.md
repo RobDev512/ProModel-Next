@@ -357,3 +357,51 @@ ProModel Next - Development Roadmap
 Resultado de pruebas: 20/20, sin fallos.
 
 La compatibilidad sigue siendo experimental y parcial.
+
+
+## Pre-Alpha #3 - Model Workspace (2026-11-26)
+
+- [x] Barra de titulo personalizada.
+- [x] Controles vectoriales de ventana.
+- [x] Esquinas redondeadas.
+- [x] Animaciones de ventana.
+- [x] Desplazamiento suave.
+- [x] Identidad grafica.
+- [x] Interfaz responsiva.
+- [x] Lienzo grafico interactivo.
+- [x] Cuadricula de trabajo.
+- [x] Zoom y desplazamiento.
+- [x] Locaciones arrastrables.
+- [x] Conexiones dinamicas.
+- [x] Persistencia grafica.
+- [x] Esquema PMNEXT 2.
+- [x] Migracion desde esquema 1.
+- [x] 28 pruebas automatizadas exitosas.
+
+## Pre-Alpha #4 - Visual Builder
+
+- [ ] Biblioteca de elementos graficos originales.
+- [ ] Iconos industriales modernos.
+- [ ] Figuras, textos y elementos decorativos.
+- [ ] Contadores e indicadores.
+- [ ] Paleta de herramientas graficas.
+- [ ] Modo esquematico.
+- [ ] Modo grafico.
+- [ ] Modo hibrido.
+- [ ] Creacion y edicion de locaciones.
+- [ ] Creacion y edicion de entidades.
+- [ ] Eliminacion de elementos.
+- [ ] Edicion de propiedades.
+- [ ] Identificadores permanentes.
+- [ ] Conexiones manuales.
+- [ ] Graficos personalizados.
+
+### Compatibilidad pendiente
+
+- [ ] Ampliar la lectura del formato MOD.
+- [ ] Recuperar propiedades graficas originales.
+- [ ] Desarrollar el exportador MOD.
+- [ ] Validar archivos generados en ProModel 2016.
+- [ ] Comparar resultados de simulacion entre aplicaciones.
+
+Estado: pausa de desarrollo despues de Pre-Alpha #3.

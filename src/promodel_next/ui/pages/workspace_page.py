@@ -593,6 +593,8 @@ class WorkspaceView(QGraphicsView):
 
 class WorkspacePage(QWidget):
 
+    positions_changed = Signal()
+
     def __init__(self):
 
         super().__init__()
@@ -757,14 +759,28 @@ class WorkspacePage(QWidget):
             detail,
             kind,
             self.colors,
-            self.update_connections,
+            None,
         )
+
+        position_key = f"{key[0]}:{key[1]}"
+
+        saved = self.project.posiciones_graficas.get(
+            position_key
+        )
+
+        if saved is not None:
+
+            x, y = saved
 
         node.setPos(x, y)
 
         self.scene.addItem(node)
 
         self.nodes[key] = node
+
+        node.callback = (
+            lambda key=key: self.node_moved(key)
+        )
 
         return node
 
@@ -789,6 +805,51 @@ class WorkspacePage(QWidget):
         self.connections.append(
             connection
         )
+
+    def node_moved(self, key):
+
+        if self.project is None:
+            return
+
+        node = self.nodes.get(key)
+
+        if node is None:
+            return
+
+        self.update_connections()
+
+        position_key = f"{key[0]}:{key[1]}"
+
+        position = [
+            float(node.pos().x()),
+            float(node.pos().y()),
+        ]
+
+        previous = self.project.posiciones_graficas.get(
+            position_key
+        )
+
+        if previous == position:
+            return
+
+        self.project.posiciones_graficas[
+            position_key
+        ] = position
+
+        # Ampliar el espacio disponible cuando sea
+        # necesario, sin reducirlo mientras se arrastra.
+
+        expanded = node.sceneBoundingRect().adjusted(
+            -200, -200, 200, 200
+        )
+
+        if not self.scene.sceneRect().contains(expanded):
+
+            self.scene.setSceneRect(
+                self.scene.sceneRect().united(expanded)
+            )
+
+        self.positions_changed.emit()
 
     def update_connections(self):
 
@@ -990,8 +1051,8 @@ class WorkspacePage(QWidget):
         )
 
         note = (
-            "Posiciones generadas automáticamente. "
-            "Los cambios gráficos aún no se guardan."
+            "Arrastra los bloques para organizar el modelo. "
+            "Las posiciones se conservan al guardar el proyecto."
         )
 
         if omitted:

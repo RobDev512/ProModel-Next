@@ -397,6 +397,10 @@ class MainWindow(FramelessMainWindow):
 
         self.workspace_page = WorkspacePage()
 
+        self.workspace_page.positions_changed.connect(
+            self.mark_layout_dirty
+        )
+
         self.stack.insertWidget(
             2,
             self.workspace_page,
@@ -723,6 +727,15 @@ class MainWindow(FramelessMainWindow):
     # ==================================================
     # CAMBIOS SIN GUARDAR
     # ==================================================
+
+    def mark_layout_dirty(self):
+
+        if self.project is None:
+            return
+
+        self.dirty = True
+
+        self.update_window_state()
 
     def edit_metadata(self, name, description):
 
