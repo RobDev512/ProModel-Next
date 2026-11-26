@@ -1,0 +1,19 @@
+{
+    "formato": "promodel-next",
+    "version_esquema": 1,
+    "proyecto": {
+        "nombre": "Mi primer modelo",
+        "descripcion": "",
+        "unidades_tiempo": "Minutos",
+        "unidades_distancia": "Pies",
+        "duracion": null,
+        "unidad_duracion": "",
+        "entidades": [],
+        "locaciones": [],
+        "arribos": [],
+        "procesos": [],
+        "origen": "nativo",
+        "archivo_origen": "",
+        "importacion_parcial": false
+    }
+}
