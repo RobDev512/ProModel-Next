@@ -1,12 +1,31 @@
-from PySide6.QtCore import Qt
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QSettings, QSize
+from PySide6.QtGui import QAction, QKeySequence
+
 from PySide6.QtWidgets import (
-    QMainWindow, QWidget, QFrame, QLabel, QPushButton,
-    QVBoxLayout, QHBoxLayout, QStackedWidget,
-    QButtonGroup, QMessageBox
+    QApplication,
+    QMainWindow,
+    QWidget,
+    QLabel,
+    QPushButton,
+    QListWidget,
+    QStackedWidget,
+    QHBoxLayout,
+    QVBoxLayout,
+    QToolBar,
+    QStyle,
+    QFileDialog,
+    QMessageBox,
 )
 
 from .. import APP_NAME, APP_VERSION, APP_STATUS
+from ..models.project import Project
+from ..io.project_file import save_project, load_project
+from ..io.importers.promodel import importar_promodel
+
 from .theme import get_theme
+from .pages.project_pages import OverviewPage, TablePage, titulo
 
 
 class MainWindow(QMainWindow):
@@ -14,16 +33,260 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
 
-        # ==================== CONFIGURACIÓN ====================
+        self.project = None
+        self.project_path = None
+        self.dirty = False
 
-        self.dark_mode = True
+        self.settings = QSettings(
+            "ProModelNext",
+            "ProModelNext",
+        )
 
-        self.setWindowTitle(f"{APP_NAME} - {APP_VERSION}")
+        self.theme_mode = self.settings.value(
+            "theme",
+            "dark",
+            type=str,
+        )
+
+        self.recent_projects = self.settings.value(
+            "recent_projects",
+            [],
+            type=list,
+        )
+
         self.resize(1280, 800)
-        self.setMinimumSize(960, 600)
+        self.setMinimumSize(950, 600)
 
-        self.modules = [
+        self.create_actions()
+        self.create_menus()
+        self.create_toolbar()
+        self.create_workspace()
+
+        self.status_label = QLabel("Sin proyecto abierto")
+        self.statusBar().addPermanentWidget(self.status_label)
+
+        self.apply_theme()
+        self.update_recent_menu()
+        self.refresh_project()
+
+    # ==================================================
+    # ACCIONES
+    # ==================================================
+
+    def make_action(self, text, icon, callback, shortcut=None):
+
+        action = QAction(
+            self.style().standardIcon(icon),
+            text,
+            self,
+        )
+
+        action.triggered.connect(callback)
+
+        if shortcut:
+            action.setShortcut(shortcut)
+
+        return action
+
+    def create_actions(self):
+
+        icons = QStyle.StandardPixmap
+
+        self.new_action = self.make_action(
+            "Nuevo modelo",
+            icons.SP_FileIcon,
+            self.new_project,
+            QKeySequence.StandardKey.New,
+        )
+
+        self.open_action = self.make_action(
+            "Abrir modelo",
+            icons.SP_DialogOpenButton,
+            self.open_project,
+            QKeySequence.StandardKey.Open,
+        )
+
+        self.import_action = self.make_action(
+            "Importar ProModel",
+            icons.SP_ArrowDown,
+            self.import_project,
+            "Ctrl+I",
+        )
+
+        self.save_action = self.make_action(
+            "Guardar",
+            icons.SP_DialogSaveButton,
+            self.save_current_project,
+            QKeySequence.StandardKey.Save,
+        )
+
+        self.save_as_action = self.make_action(
+            "Guardar como",
+            icons.SP_DialogSaveButton,
+            self.save_project_as,
+            "Ctrl+Shift+S",
+        )
+
+        self.close_action = self.make_action(
+            "Cerrar modelo",
+            icons.SP_DialogCloseButton,
+            self.close_project,
+            "Ctrl+W",
+        )
+
+        self.run_action = self.make_action(
+            "Ejecutar simulación",
+            icons.SP_MediaPlay,
+            self.run_simulation,
+            "F5",
+        )
+
+        self.run_action.setEnabled(False)
+
+    # ==================================================
+    # MENÚS
+    # ==================================================
+
+    def create_menus(self):
+
+        archivo = self.menuBar().addMenu("Archivo")
+
+        archivo.addAction(self.new_action)
+        archivo.addAction(self.open_action)
+        archivo.addAction(self.import_action)
+
+        self.recent_menu = archivo.addMenu("Proyectos recientes")
+
+        archivo.addSeparator()
+
+        archivo.addAction(self.save_action)
+        archivo.addAction(self.save_as_action)
+        archivo.addAction(self.close_action)
+
+        archivo.addSeparator()
+
+        salir = QAction("Salir", self)
+        salir.triggered.connect(self.close)
+        archivo.addAction(salir)
+
+        construir = self.menuBar().addMenu("Construir")
+
+        modules = [
+            ("Información del modelo", 1),
+            ("Entidades", 2),
+            ("Locaciones", 3),
+            ("Arribos", 4),
+            ("Procesos", 5),
+            ("Recursos", 6),
+            ("Redes de caminos", 7),
+            ("Variables y atributos", 8),
+        ]
+
+        for text, index in modules:
+
+            action = QAction(text, self)
+
+            action.triggered.connect(
+                lambda checked=False, i=index:
+                    self.navigation.setCurrentRow(i)
+            )
+
+            construir.addAction(action)
+
+        simulacion = self.menuBar().addMenu("Simulación")
+
+        simulacion.addAction(self.run_action)
+
+        options = QAction("Configuración", self)
+
+        options.triggered.connect(
+            lambda: self.navigation.setCurrentRow(9)
+        )
+
+        simulacion.addAction(options)
+
+        ver = self.menuBar().addMenu("Ver")
+
+        self.theme_action = QAction("Cambiar tema", self)
+        self.theme_action.triggered.connect(self.toggle_theme)
+
+        ver.addAction(self.theme_action)
+
+        ayuda = self.menuBar().addMenu("Ayuda")
+
+        about = QAction("Acerca de ProModel Next", self)
+        about.triggered.connect(self.show_about)
+
+        ayuda.addAction(about)
+
+    # ==================================================
+    # BARRA DE HERRAMIENTAS
+    # ==================================================
+
+    def create_toolbar(self):
+
+        toolbar = QToolBar("Herramientas principales", self)
+
+        toolbar.setMovable(False)
+        toolbar.setIconSize(QSize(22, 22))
+
+        toolbar.setToolButtonStyle(
+            Qt.ToolButtonStyle.ToolButtonTextBesideIcon
+        )
+
+        toolbar.addAction(self.new_action)
+        toolbar.addAction(self.open_action)
+        toolbar.addAction(self.import_action)
+
+        toolbar.addSeparator()
+
+        toolbar.addAction(self.save_action)
+        toolbar.addAction(self.save_as_action)
+
+        toolbar.addSeparator()
+
+        toolbar.addAction(self.run_action)
+
+        self.addToolBar(toolbar)
+
+    # ==================================================
+    # ESPACIO DE TRABAJO
+    # ==================================================
+
+    def create_workspace(self):
+
+        container = QWidget()
+        layout = QHBoxLayout(container)
+
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        sidebar = QWidget()
+        sidebar.setFixedWidth(205)
+
+        sidebar_layout = QVBoxLayout(sidebar)
+        sidebar_layout.setContentsMargins(12, 18, 12, 12)
+
+        brand = QLabel(APP_NAME)
+
+        font = brand.font()
+        font.setPointSize(17)
+        font.setBold(True)
+        brand.setFont(font)
+
+        sidebar_layout.addWidget(brand)
+
+        version = QLabel(APP_VERSION)
+        version.setWordWrap(True)
+        sidebar_layout.addWidget(version)
+
+        sidebar_layout.addSpacing(12)
+
+        self.navigation = QListWidget()
+
+        self.navigation.addItems([
             "Inicio",
+            "Modelo",
             "Entidades",
             "Locaciones",
             "Arribos",
@@ -32,263 +295,581 @@ class MainWindow(QMainWindow):
             "Redes de caminos",
             "Variables y atributos",
             "Simulación",
-            "Resultados"
-        ]
+            "Resultados",
+        ])
 
-        self.create_menu()
-        self.create_interface()
-        self.apply_theme()
+        sidebar_layout.addWidget(self.navigation, 1)
 
-        self.statusBar().showMessage("Listo | Sin modelo abierto")
+        self.stack = QStackedWidget()
 
-    # ==================== MENÚ PRINCIPAL ====================
+        self.stack.addWidget(self.create_home_page())
 
-    def create_menu(self):
-        menu = self.menuBar()
+        self.overview = OverviewPage()
+        self.overview.changed.connect(self.edit_metadata)
 
-        archivo = menu.addMenu("Archivo")
-        nuevo = archivo.addAction("Nuevo modelo")
-        abrir = archivo.addAction("Abrir modelo")
-        guardar = archivo.addAction("Guardar modelo")
+        self.stack.addWidget(self.overview)
 
-        nuevo.setEnabled(False)
-        abrir.setEnabled(False)
-        guardar.setEnabled(False)
+        self.table_pages = {}
 
-        archivo.addSeparator()
-        archivo.addAction("Salir", self.close)
+        for key in (
+            "entidades",
+            "locaciones",
+            "arribos",
+            "procesos",
+        ):
 
-        construir = menu.addMenu("Construir")
+            page = TablePage(key)
 
-        for index in range(1, 8):
-            construir.addAction(
-                self.modules[index],
-                lambda checked=False, i=index: self.change_page(i)
+            self.table_pages[key] = page
+            self.stack.addWidget(page)
+
+        for text in (
+            "Recursos",
+            "Redes de caminos",
+            "Variables y atributos",
+            "Simulación",
+            "Resultados",
+        ):
+
+            self.stack.addWidget(
+                self.create_placeholder(text)
             )
 
-        simulacion = menu.addMenu("Simulación")
-        simulacion.addAction(
-            "Configuración", lambda: self.change_page(8)
-        )
-        simulacion.addAction(
-            "Resultados", lambda: self.change_page(9)
+        self.navigation.currentRowChanged.connect(
+            self.stack.setCurrentIndex
         )
 
-        ver = menu.addMenu("Ver")
-        ver.addAction("Cambiar tema", self.toggle_theme)
+        self.navigation.setCurrentRow(0)
 
-        ayuda = menu.addMenu("Ayuda")
-        ayuda.addAction("Acerca de", self.show_about)
+        layout.addWidget(sidebar)
+        layout.addWidget(self.stack, 1)
 
-    # ==================== INTERFAZ PRINCIPAL ====================
-
-    def create_interface(self):
-        central = QWidget()
-        self.setCentralWidget(central)
-
-        main_layout = QHBoxLayout(central)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(0)
-
-        # Barra lateral
-
-        sidebar = QFrame()
-        sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(225)
-
-        sidebar_layout = QVBoxLayout(sidebar)
-        sidebar_layout.setContentsMargins(12, 20, 12, 16)
-        sidebar_layout.setSpacing(5)
-
-        brand = QLabel("ProModel Next")
-        brand.setStyleSheet("font-size: 21px; font-weight: 700;")
-        sidebar_layout.addWidget(brand)
-
-        version = QLabel(f"v{APP_VERSION} | {APP_STATUS}")
-        version.setObjectName("secondary")
-        sidebar_layout.addWidget(version)
-
-        sidebar_layout.addSpacing(25)
-
-        section = QLabel("ESPACIO DE TRABAJO")
-        section.setObjectName("secondary")
-        sidebar_layout.addWidget(section)
-
-        self.navigation = QButtonGroup(self)
-        self.navigation.setExclusive(True)
-
-        for index, module in enumerate(self.modules):
-            button = QPushButton(module)
-            button.setObjectName("navigation")
-            button.setCheckable(True)
-
-            self.navigation.addButton(button, index)
-            sidebar_layout.addWidget(button)
-
-        self.navigation.idClicked.connect(self.change_page)
-        self.navigation.button(0).setChecked(True)
-
-        sidebar_layout.addStretch()
-
-        self.theme_button = QPushButton("Cambiar a modo claro")
-        self.theme_button.clicked.connect(self.toggle_theme)
-        sidebar_layout.addWidget(self.theme_button)
-
-        main_layout.addWidget(sidebar)
-
-        # Área de contenido
-
-        content = QWidget()
-        content_layout = QVBoxLayout(content)
-        content_layout.setContentsMargins(24, 20, 24, 20)
-        content_layout.setSpacing(16)
-
-        topbar = QFrame()
-        topbar.setObjectName("topbar")
-
-        topbar_layout = QHBoxLayout(topbar)
-
-        self.page_title = QLabel("Inicio")
-        self.page_title.setObjectName("pageTitle")
-
-        topbar_layout.addWidget(self.page_title)
-        topbar_layout.addStretch()
-
-        run_button = QPushButton("Ejecutar simulación")
-        run_button.setObjectName("primary")
-        run_button.setEnabled(False)
-
-        topbar_layout.addWidget(run_button)
-        content_layout.addWidget(topbar)
-
-        # Páginas de trabajo
-
-        self.pages = QStackedWidget()
-        self.pages.addWidget(self.create_home_page())
-
-        for module in self.modules[1:]:
-            self.pages.addWidget(self.create_module_page(module))
-
-        content_layout.addWidget(self.pages, 1)
-        main_layout.addWidget(content, 1)
-
-    # ==================== PÁGINA DE INICIO ====================
+        self.setCentralWidget(container)
 
     def create_home_page(self):
+
         page = QWidget()
+
         layout = QVBoxLayout(page)
+        layout.setContentsMargins(32, 32, 32, 32)
+        layout.setSpacing(16)
 
-        layout.addStretch()
-
-        hero = QFrame()
-        hero.setObjectName("hero")
-        hero.setMaximumWidth(650)
-
-        hero_layout = QVBoxLayout(hero)
-        hero_layout.setContentsMargins(40, 45, 40, 45)
-        hero_layout.setSpacing(16)
-
-        title = QLabel(APP_NAME)
-        title.setObjectName("title")
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(titulo("Bienvenido a ProModel Next"))
 
         subtitle = QLabel(
-            "La siguiente generación de la simulación."
+            "Diseña, administra y simula modelos "
+            "de eventos discretos."
         )
-        subtitle.setObjectName("secondary")
-        subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        description = QLabel(
-            "Construye, simula y analiza modelos de eventos discretos "
-            "en un entorno moderno e independiente."
+        subtitle.setWordWrap(True)
+        layout.addWidget(subtitle)
+
+        layout.addSpacing(10)
+
+        for action, description in (
+            (
+                self.new_action,
+                "Comienza un modelo de simulación desde cero.",
+            ),
+            (
+                self.open_action,
+                "Abre un proyecto nativo con extensión PMNEXT.",
+            ),
+            (
+                self.import_action,
+                "Importa modelos MOD o exportaciones TXT "
+                "de ProModel.",
+            ),
+        ):
+
+            button = QPushButton(
+                action.icon(),
+                action.text(),
+            )
+
+            button.setMinimumHeight(44)
+            button.clicked.connect(action.trigger)
+
+            layout.addWidget(button)
+
+            label = QLabel(description)
+            label.setWordWrap(True)
+
+            layout.addWidget(label)
+
+        layout.addSpacing(12)
+
+        note = QLabel(
+            "Versión de desarrollo. El motor de simulación "
+            "y el editor gráfico todavía están pendientes."
         )
-        description.setWordWrap(True)
-        description.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        hero_layout.addWidget(title)
-        hero_layout.addWidget(subtitle)
-        hero_layout.addWidget(description)
-        hero_layout.addSpacing(20)
+        note.setWordWrap(True)
 
-        nuevo = QPushButton("Nuevo modelo")
-        nuevo.setObjectName("primary")
-        nuevo.setEnabled(False)
-
-        abrir = QPushButton("Abrir modelo")
-        abrir.setEnabled(False)
-
-        hero_layout.addWidget(nuevo)
-        hero_layout.addWidget(abrir)
-
-        info = QLabel(f"Versión {APP_VERSION} - {APP_STATUS}")
-        info.setObjectName("secondary")
-        info.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        hero_layout.addWidget(info)
-
-        layout.addWidget(hero, alignment=Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(note)
         layout.addStretch()
 
         return page
 
-    # ==================== MÓDULOS ====================
+    def create_placeholder(self, text):
 
-    def create_module_page(self, name):
         page = QWidget()
         layout = QVBoxLayout(page)
 
-        layout.addStretch()
+        layout.setContentsMargins(24, 24, 24, 24)
 
-        title = QLabel(name)
-        title.setObjectName("title")
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(titulo(text))
 
-        description = QLabel(
-            "Este módulo se implementará en las siguientes etapas."
+        message = QLabel(
+            "Este módulo se implementará en una próxima "
+            "versión de ProModel Next."
         )
-        description.setObjectName("secondary")
-        description.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        layout.addWidget(title)
-        layout.addWidget(description)
+        message.setWordWrap(True)
+
+        layout.addWidget(message)
         layout.addStretch()
 
         return page
 
-    # ==================== NAVEGACIÓN ====================
+    # ==================================================
+    # ADMINISTRACIÓN DE PROYECTOS
+    # ==================================================
 
-    def change_page(self, index):
-        self.pages.setCurrentIndex(index)
-        self.navigation.button(index).setChecked(True)
-        self.page_title.setText(self.modules[index])
+    def set_project(self, project, path=None, dirty=False):
 
-        self.statusBar().showMessage(
-            f"Listo | {self.modules[index]}"
+        self.project = project
+
+        self.project_path = (
+            Path(path) if path is not None else None
         )
 
-    # ==================== TEMAS ====================
+        self.dirty = dirty
+
+        self.refresh_project()
+
+        self.navigation.setCurrentRow(
+            1 if project is not None else 0
+        )
+
+    def new_project(self):
+
+        if not self.confirm_unsaved():
+            return
+
+        self.set_project(
+            Project(),
+            dirty=True,
+        )
+
+        self.statusBar().showMessage(
+            "Nuevo modelo creado",
+            4000,
+        )
+
+    def open_project(self):
+
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Abrir proyecto",
+            "",
+            "ProModel Next (*.pmnext)",
+        )
+
+        if path:
+            self.open_native_path(path)
+
+    def open_native_path(self, path):
+
+        try:
+
+            project = load_project(path)
+
+        except Exception as exc:
+
+            self.show_error("No se pudo abrir el proyecto", exc)
+            return
+
+        if not self.confirm_unsaved():
+            return
+
+        self.set_project(
+            project,
+            path=path,
+            dirty=False,
+        )
+
+        self.add_recent_project(path)
+
+        self.statusBar().showMessage(
+            "Proyecto abierto correctamente",
+            4000,
+        )
+
+    def import_project(self):
+
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Importar modelo de ProModel",
+            "",
+            "Modelos de ProModel (*.mod *.txt);;"
+            "Archivos MOD (*.mod);;"
+            "Exportaciones TXT (*.txt)",
+        )
+
+        if not path:
+            return
+
+        try:
+
+            project = importar_promodel(path)
+
+        except Exception as exc:
+
+            self.show_error("Error de importación", exc)
+            return
+
+        if not self.confirm_unsaved():
+            return
+
+        self.set_project(
+            project,
+            path=None,
+            dirty=True,
+        )
+
+        QMessageBox.information(
+            self,
+            "Importación experimental",
+            "El modelo se ha importado correctamente.\n\n"
+            "Algunas propiedades originales todavía no se "
+            "interpretan.\n\n"
+            "Puedes guardar el resultado como un archivo "
+            ".pmnext. El archivo original no se modificará.",
+        )
+
+    def save_current_project(self):
+
+        if self.project is None:
+            return False
+
+        if self.project_path is None:
+            return self.save_project_as()
+
+        return self.write_project(self.project_path)
+
+    def save_project_as(self):
+
+        if self.project is None:
+            return False
+
+        suggested_name = (
+            self.project_path.name
+            if self.project_path
+            else "Modelo.pmnext"
+        )
+
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Guardar proyecto como",
+            suggested_name,
+            "ProModel Next (*.pmnext)",
+        )
+
+        if not path:
+            return False
+
+        path = Path(path)
+
+        if not path.suffix:
+
+            path = path.with_suffix(".pmnext")
+
+            if path.exists():
+
+                answer = QMessageBox.question(
+                    self,
+                    "Confirmar reemplazo",
+                    f"El archivo {path.name} ya existe. "
+                    "¿Quieres reemplazarlo?",
+                    QMessageBox.StandardButton.Yes
+                    | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No,
+                )
+
+                if answer != QMessageBox.StandardButton.Yes:
+                    return False
+
+        return self.write_project(path)
+
+    def write_project(self, path):
+
+        try:
+
+            saved_path = save_project(
+                self.project,
+                path,
+            )
+
+        except Exception as exc:
+
+            self.show_error("Error al guardar", exc)
+            return False
+
+        self.project_path = Path(saved_path)
+        self.dirty = False
+
+        self.add_recent_project(saved_path)
+        self.update_window_state()
+
+        self.statusBar().showMessage(
+            "Proyecto guardado correctamente",
+            4000,
+        )
+
+        return True
+
+    def close_project(self):
+
+        if not self.confirm_unsaved():
+            return
+
+        self.set_project(None)
+
+    # ==================================================
+    # CAMBIOS SIN GUARDAR
+    # ==================================================
+
+    def edit_metadata(self, name, description):
+
+        if self.project is None:
+            return
+
+        if (
+            self.project.nombre == name
+            and self.project.descripcion == description
+        ):
+            return
+
+        self.project.nombre = name
+        self.project.descripcion = description
+
+        self.dirty = True
+
+        self.update_window_state()
+
+    def confirm_unsaved(self):
+
+        if self.project is None or not self.dirty:
+            return True
+
+        answer = QMessageBox.warning(
+            self,
+            "Cambios sin guardar",
+            "El modelo actual tiene cambios sin guardar.\n\n"
+            "¿Quieres guardarlos antes de continuar?",
+            QMessageBox.StandardButton.Save
+            | QMessageBox.StandardButton.Discard
+            | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Save,
+        )
+
+        if answer == QMessageBox.StandardButton.Save:
+            return self.save_current_project()
+
+        if answer == QMessageBox.StandardButton.Discard:
+            return True
+
+        return False
+
+    def closeEvent(self, event):
+
+        if self.confirm_unsaved():
+
+            self.settings.sync()
+            event.accept()
+
+        else:
+            event.ignore()
+
+    # ==================================================
+    # PROYECTOS RECIENTES
+    # ==================================================
+
+    def add_recent_project(self, path):
+
+        path = str(Path(path).resolve())
+
+        self.recent_projects = [
+            item
+            for item in self.recent_projects
+            if item != path
+        ]
+
+        self.recent_projects.insert(0, path)
+
+        self.recent_projects = self.recent_projects[:10]
+
+        self.settings.setValue(
+            "recent_projects",
+            self.recent_projects,
+        )
+
+        self.update_recent_menu()
+
+    def update_recent_menu(self):
+
+        self.recent_menu.clear()
+
+        if not self.recent_projects:
+
+            empty = self.recent_menu.addAction(
+                "No hay proyectos recientes"
+            )
+
+            empty.setEnabled(False)
+            return
+
+        for path in self.recent_projects:
+
+            action = self.recent_menu.addAction(
+                Path(path).name
+            )
+
+            action.setToolTip(path)
+            action.setEnabled(Path(path).is_file())
+
+            action.triggered.connect(
+                lambda checked=False, p=path:
+                    self.open_native_path(p)
+            )
+
+        self.recent_menu.addSeparator()
+
+        clear = self.recent_menu.addAction("Limpiar historial")
+
+        clear.triggered.connect(self.clear_recent_projects)
+
+    def clear_recent_projects(self):
+
+        self.recent_projects = []
+
+        self.settings.setValue(
+            "recent_projects",
+            [],
+        )
+
+        self.update_recent_menu()
+
+    # ==================================================
+    # ESTADO Y ACTUALIZACIÓN VISUAL
+    # ==================================================
+
+    def refresh_project(self):
+
+        self.overview.set_project(self.project)
+
+        for page in self.table_pages.values():
+            page.set_project(self.project)
+
+        self.update_window_state()
+
+    def update_window_state(self):
+
+        active = self.project is not None
+
+        self.save_action.setEnabled(active)
+        self.save_as_action.setEnabled(active)
+        self.close_action.setEnabled(active)
+
+        if active:
+
+            name = self.project.nombre or "Modelo sin título"
+
+            if self.dirty:
+                name += " *"
+
+            self.setWindowTitle(f"{APP_NAME} — {name}")
+
+            if self.project.importacion_parcial:
+
+                self.status_label.setText(
+                    "Importación parcial | Simulación no disponible"
+                )
+
+            else:
+
+                self.status_label.setText(
+                    "Cambios sin guardar"
+                    if self.dirty
+                    else "Proyecto guardado"
+                )
+
+        else:
+
+            self.setWindowTitle(
+                f"{APP_NAME} — {APP_VERSION}"
+            )
+
+            self.status_label.setText(
+                "Sin proyecto abierto"
+            )
+
+    # ==================================================
+    # TEMAS Y DIÁLOGOS
+    # ==================================================
 
     def apply_theme(self):
-        self.setStyleSheet(get_theme(self.dark_mode))
+
+        QApplication.instance().setStyleSheet(
+            get_theme(self.theme_mode)
+        )
+
+        self.theme_action.setText(
+            "Activar tema claro"
+            if self.theme_mode == "dark"
+            else "Activar tema oscuro"
+        )
 
     def toggle_theme(self):
-        self.dark_mode = not self.dark_mode
+
+        self.theme_mode = (
+            "light"
+            if self.theme_mode == "dark"
+            else "dark"
+        )
+
+        self.settings.setValue(
+            "theme",
+            self.theme_mode,
+        )
+
         self.apply_theme()
 
-        if self.dark_mode:
-            self.theme_button.setText("Cambiar a modo claro")
-        else:
-            self.theme_button.setText("Cambiar a modo oscuro")
+    def show_error(self, title, error):
 
-    # ==================== INFORMACIÓN ====================
+        QMessageBox.critical(
+            self,
+            title,
+            str(error),
+        )
+
+    def run_simulation(self):
+
+        QMessageBox.information(
+            self,
+            "Simulación",
+            "El motor de simulación todavía no está disponible.",
+        )
 
     def show_about(self):
+
         QMessageBox.about(
             self,
             f"Acerca de {APP_NAME}",
             f"{APP_NAME}\n"
-            f"Versión {APP_VERSION} - {APP_STATUS}\n\n"
+            f"Versión: {APP_VERSION}\n"
+            f"Estado: {APP_STATUS}\n\n"
             "Simulador independiente de eventos discretos.\n"
-            "Proyecto gratuito de escritorio.\n\n"
-            "No es una actualización oficial de ProModel."
+            "Proyecto personal desarrollado en Python y PySide6.",
         )
