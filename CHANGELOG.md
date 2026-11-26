@@ -8,19 +8,93 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
-### Planeado
+### Planeado - Pre-Alpha 4: Visual Builder
 
-- Barra de título personalizada.
-- Controles personalizados de ventana.
-- Logo e identidad gráfica de ProModel Next.
-- Editor visual de modelos.
-- Lienzo interactivo de trabajo.
-- Cuadrícula de diseño.
-- Zoom y desplazamiento.
-- Representación visual de locaciones.
-- Locaciones arrastrables.
-- Conexiones y enrutamientos visuales.
-- Persistencia de posiciones gráficas.
+- Biblioteca propia de elementos graficos SVG.
+- Iconos modernos de maquinaria industrial.
+- Iconos de almacenamiento, transporte y personas.
+- Robots, herramientas y equipos de produccion.
+- Figuras geometricas y elementos decorativos.
+- Contadores, indicadores y niveles visuales.
+- Paleta de herramientas de construccion.
+- Modos de visualizacion esquematico, grafico e hibrido.
+- Creacion, edicion y eliminacion de elementos.
+- Edicion de propiedades del modelo.
+- Conexiones manuales.
+- Identificadores permanentes de elementos.
+- Importacion de graficos personalizados.
+
+### Compatibilidad futura
+
+- Investigacion adicional del formato binario MOD.
+- Recuperacion de propiedades graficas originales.
+- Exportacion directa al formato MOD.
+- Validacion de modelos exportados en ProModel original.
+- Exportacion de datos y graficos en formatos abiertos.
+
+---
+
+## [0.1.0-prealpha.3] - 2026-11-26
+
+**Nombre:** Model Workspace
+**Estado:** Pre-Alpha #3
+**Distribucion:** Interna
+
+### Agregado
+
+- Barra de titulo personalizada.
+- Controles vectoriales de ventana.
+- Esquinas redondeadas mediante DWM.
+- Animaciones de ventana.
+- Desplazamiento suave en la navegacion.
+- Logo vectorial de ProModel Next.
+- Icono personalizado de ventana.
+- Lienzo grafico interactivo.
+- Cuadricula de trabajo.
+- Zoom y desplazamiento del lienzo.
+- Herramientas de seleccion y ajuste.
+- Representacion automatica de locaciones.
+- Representacion automatica de arribos.
+- Representacion de salidas EXIT.
+- Conexiones automaticas de procesos.
+- Bloques seleccionables y arrastrables.
+- Actualizacion dinamica de conexiones.
+- Persistencia de posiciones graficas.
+- Esquema PMNEXT version 2.
+- Migracion desde el esquema 1.
+- Deteccion de cambios graficos sin guardar.
+
+### Mejorado
+
+- Interfaz clara y oscura.
+- Contenedores redondeados para tablas.
+- Distribucion adaptable de columnas.
+- Informacion responsiva del modelo.
+- Navegacion entre modulos.
+- Identidad visual de la aplicacion.
+
+### Validacion
+
+- 12 pruebas del formato nativo.
+- 8 pruebas de importadores.
+- 8 pruebas de persistencia y lienzo.
+- 28 pruebas automatizadas exitosas.
+- 0 pruebas fallidas.
+
+### Limitaciones
+
+- Importacion MOD parcial.
+- Exportacion MOD pendiente.
+- Posiciones originales MOD no recuperadas.
+- Biblioteca grafica avanzada pendiente.
+- Edicion completa de modelos pendiente.
+- Motor de simulacion pendiente.
+- Identificadores graficos basados en indices.
+- Zoom y posicion de camara no persistentes.
+
+### Documentacion
+
+- [Documentacion de Pre-Alpha 3](docs/versions/v0.1.0-prealpha.3.md)
 
 ---
 

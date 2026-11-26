@@ -2,7 +2,7 @@ from dataclasses import dataclass, field, asdict, fields
 
 
 FORMAT_NAME = "promodel-next"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 CAMPOS_TABLAS = {
@@ -44,6 +44,10 @@ class Project:
     origen: str = "nativo"
     archivo_origen: str = ""
     importacion_parcial: bool = False
+
+    posiciones_graficas: dict[str, list[float]] = field(
+        default_factory=dict
+    )
 
     def validar_estructura(self):
 
@@ -96,6 +100,61 @@ class Project:
                             f"Valor invalido: {tabla}[{indice}]"
                         )
 
+        self.validar_posiciones()
+
+    def validar_posiciones(self):
+
+        if not isinstance(self.posiciones_graficas, dict):
+
+            raise ValueError(
+                "Posiciones graficas invalidas"
+            )
+
+        allowed = {
+            f"location:{index}"
+            for index in range(len(self.locaciones))
+        }
+
+        allowed.update(
+            f"arrival:{index}"
+            for index in range(len(self.arribos))
+        )
+
+        if any(
+            process["destino"].upper() == "EXIT"
+            for process in self.procesos
+        ):
+
+            allowed.add("exit:0")
+
+        for key, position in self.posiciones_graficas.items():
+
+            if key not in allowed:
+
+                raise ValueError(
+                    f"Elemento grafico desconocido: {key}"
+                )
+
+            if (
+                not isinstance(position, list)
+                or len(position) != 2
+            ):
+
+                raise ValueError(
+                    f"Coordenadas invalidas: {key}"
+                )
+
+            for coordinate in position:
+
+                if (
+                    type(coordinate) not in (int, float)
+                    or not -1000000 <= coordinate <= 1000000
+                ):
+
+                    raise ValueError(
+                        f"Coordenada invalida: {key}"
+                    )
+
     def to_dict(self):
 
         self.validar_estructura()
@@ -117,7 +176,7 @@ class Project:
 
         version = data.get("version_esquema")
 
-        if type(version) is not int or version != SCHEMA_VERSION:
+        if type(version) is not int or version not in (1, SCHEMA_VERSION):
             raise ValueError(
                 f"Version de esquema no compatible: {version}"
             )
@@ -128,6 +187,23 @@ class Project:
             raise ValueError("Contenido del proyecto invalido")
 
         esperados = {campo.name for campo in fields(cls)}
+
+        # Migracion de archivos PMNEXT de esquema 1.
+        if version == 1:
+
+            previous_fields = esperados - {
+                "posiciones_graficas"
+            }
+
+            if set(contenido) != previous_fields:
+
+                raise ValueError(
+                    "Estructura de esquema 1 invalida"
+                )
+
+            contenido = dict(contenido)
+
+            contenido["posiciones_graficas"] = {}
 
         if set(contenido) != esperados:
             raise ValueError("Estructura del proyecto incompleta o desconocida")
