@@ -510,3 +510,16 @@ QScrollArea#overviewScroll QScrollBar::handle:vertical:hover {
     background-color: @muted@;
 }
 """
+
+
+# ==================================================
+# MODEL WORKSPACE
+# ==================================================
+
+STYLE += """
+QGraphicsView#modelWorkspace {
+    background-color: @background@;
+    border: 1px solid @border@;
+    border-radius: 0px;
+}
+"""

@@ -33,6 +33,7 @@ from .widgets.window_chrome import (
     WindowHeader,
 )
 from .pages.project_pages import OverviewPage, TablePage, titulo
+from .pages.workspace_page import WorkspacePage
 
 
 class MainWindow(FramelessMainWindow):
@@ -191,6 +192,18 @@ class MainWindow(FramelessMainWindow):
 
         construir = self.app_menu_bar.addMenu("Construir")
 
+        workspace_action = QAction(
+            "Lienzo gráfico",
+            self,
+        )
+
+        workspace_action.triggered.connect(
+            lambda: self.navigation.setCurrentRow(2)
+        )
+
+        construir.addAction(workspace_action)
+        construir.addSeparator()
+
         modules = [
             ("Información del modelo", 1),
             ("Entidades", 2),
@@ -208,7 +221,7 @@ class MainWindow(FramelessMainWindow):
 
             action.triggered.connect(
                 lambda checked=False, i=index:
-                    self.navigation.setCurrentRow(i)
+                    self.navigation.setCurrentRow(i + 1 if i >= 2 else i)
             )
 
             construir.addAction(action)
@@ -220,7 +233,7 @@ class MainWindow(FramelessMainWindow):
         options = QAction("Configuración", self)
 
         options.triggered.connect(
-            lambda: self.navigation.setCurrentRow(9)
+            lambda: self.navigation.setCurrentRow(10)
         )
 
         simulacion.addAction(options)
@@ -381,6 +394,22 @@ class MainWindow(FramelessMainWindow):
             self.stack.addWidget(
                 self.create_placeholder(text)
             )
+
+        self.workspace_page = WorkspacePage()
+
+        self.stack.insertWidget(
+            2,
+            self.workspace_page,
+        )
+
+        self.navigation.insertItem(
+            2,
+            "Lienzo gráfico",
+        )
+
+        self.navigation.item(2).setIcon(
+            make_icon("processes")
+        )
 
         self.navigation.currentRowChanged.connect(
             self.stack.setCurrentIndex
@@ -840,6 +869,10 @@ class MainWindow(FramelessMainWindow):
 
         self.overview.set_project(self.project)
 
+        self.workspace_page.set_project(
+            self.project
+        )
+
         for page in self.table_pages.values():
             page.set_project(self.project)
 
@@ -894,6 +927,10 @@ class MainWindow(FramelessMainWindow):
 
         QApplication.instance().setStyleSheet(
             get_theme(self.theme_mode)
+        )
+
+        self.workspace_page.set_theme(
+            self.theme_mode
         )
 
         self.window_header.title_bar.refresh_brand()
