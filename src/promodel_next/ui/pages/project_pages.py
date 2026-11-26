@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, QEvent, QTimer
 from PySide6.QtWidgets import (
     QWidget,
     QLabel,
@@ -8,6 +8,8 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QFormLayout,
     QFrame,
+    QScrollArea,
+    QLayout,
     QTableWidget,
     QTableWidgetItem,
     QAbstractItemView,
@@ -66,7 +68,50 @@ class OverviewPage(QWidget):
 
         self.project = None
 
-        layout = QVBoxLayout(self)
+        outer_layout = QVBoxLayout(self)
+
+        outer_layout.setContentsMargins(0, 0, 0, 0)
+        outer_layout.setSpacing(0)
+
+        self.scroll_area = QScrollArea(self)
+
+        self.scroll_area.setObjectName("overviewScroll")
+
+        self.scroll_area.setWidgetResizable(True)
+
+        self.scroll_area.setFrameShape(
+            QFrame.Shape.NoFrame
+        )
+
+        self.scroll_area.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+
+        self.scroll_area.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+
+        self.scroll_area.viewport().setObjectName(
+            "overviewViewport"
+        )
+
+        self.scroll_content = QWidget()
+
+        self.scroll_content.setObjectName(
+            "overviewContent"
+        )
+
+        layout = QVBoxLayout(self.scroll_content)
+
+        layout.setSizeConstraint(
+            QLayout.SizeConstraint.SetMinimumSize
+        )
+
+        self.scroll_area.setWidget(
+            self.scroll_content
+        )
+
+        outer_layout.addWidget(self.scroll_area)
         layout.setContentsMargins(24, 24, 24, 24)
         layout.setSpacing(18)
 
@@ -111,9 +156,18 @@ class OverviewPage(QWidget):
 
         form = QFormLayout()
 
+        form.setVerticalSpacing(14)
+        form.setHorizontalSpacing(18)
+
+        form.setFieldGrowthPolicy(
+            QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
+        )
+
         self.name = QLineEdit()
+        self.name.setMinimumHeight(36)
         self.description = QPlainTextEdit()
-        self.description.setMaximumHeight(110)
+        self.description.setMinimumHeight(90)
+        self.description.setMaximumHeight(130)
 
         self.time_unit = QLabel("—")
         self.distance_unit = QLabel("—")
@@ -249,7 +303,35 @@ class TablePage(QWidget):
         self.summary.setObjectName("tableSummary")
         layout.addWidget(self.summary)
 
+        self.table_frame = QFrame()
+
+        self.table_frame.setObjectName("tableCard")
+
+        self.table_frame.setFrameShape(
+            QFrame.Shape.NoFrame
+        )
+
+        table_layout = QVBoxLayout(self.table_frame)
+
+        table_layout.setContentsMargins(8, 8, 8, 8)
+        table_layout.setSpacing(0)
+
         self.table = QTableWidget()
+
+        self.table.setObjectName("projectTable")
+
+        self._preferred_widths = []
+        self._column_resize_pending = False
+
+        self.table.setHorizontalScrollMode(
+            QAbstractItemView.ScrollMode.ScrollPerPixel
+        )
+
+        self.table.viewport().installEventFilter(self)
+
+        self.table.setFrameShape(
+            QFrame.Shape.NoFrame
+        )
         self.table.setColumnCount(len(self.fields))
 
         self.table.setHorizontalHeaderLabels([
@@ -278,7 +360,9 @@ class TablePage(QWidget):
 
         self.table.verticalHeader().setDefaultSectionSize(36)
 
-        layout.addWidget(self.table, 1)
+        table_layout.addWidget(self.table)
+
+        layout.addWidget(self.table_frame, 1)
 
         note = QLabel(
             "Modo de consulta. La edición de registros se "
@@ -326,6 +410,8 @@ class TablePage(QWidget):
             "reglas": 160,
         }
 
+        self._preferred_widths = []
+
         for index, field in enumerate(self.fields):
 
             width = max(
@@ -333,8 +419,82 @@ class TablePage(QWidget):
                 preferred_widths.get(field, 110),
             )
 
-            self.table.setColumnWidth(
-                index,
-                min(width, 400),
+            self._preferred_widths.append(
+                min(width, 400)
             )
         self.table.setSortingEnabled(True)
+
+        self.schedule_column_resize()
+
+    def schedule_column_resize(self):
+
+        if self._column_resize_pending:
+            return
+
+        self._column_resize_pending = True
+
+        QTimer.singleShot(
+            0,
+            self.fit_columns,
+        )
+
+    def fit_columns(self):
+
+        self._column_resize_pending = False
+
+        if not self._preferred_widths:
+            return
+
+        available = self.table.viewport().width()
+
+        if available <= 0:
+            return
+
+        preferred_total = sum(
+            self._preferred_widths
+        )
+
+        extra = max(
+            0,
+            available - preferred_total,
+        )
+
+        distributed = 0
+        accumulated = 0
+
+        for index, base_width in enumerate(
+            self._preferred_widths
+        ):
+
+            accumulated += base_width
+
+            next_distributed = (
+                extra * accumulated // preferred_total
+            )
+
+            additional = (
+                next_distributed - distributed
+            )
+
+            distributed = next_distributed
+
+            width = base_width + additional
+
+            if self.table.columnWidth(index) != width:
+
+                self.table.setColumnWidth(
+                    index,
+                    width,
+                )
+
+    def eventFilter(self, watched, event):
+
+        if (
+            hasattr(self, "table")
+            and watched is self.table.viewport()
+            and event.type() == QEvent.Type.Resize
+        ):
+
+            self.schedule_column_resize()
+
+        return super().eventFilter(watched, event)

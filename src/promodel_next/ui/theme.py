@@ -370,3 +370,143 @@ def get_theme(mode="dark"):
         )
 
     return stylesheet
+
+# ==================================================
+# BARRA DE TITULO PERSONALIZADA
+# ==================================================
+
+STYLE += """
+QWidget#windowHeader {
+    background-color: @sidebar@;
+}
+
+QWidget#customTitleBar {
+    background-color: @sidebar@;
+}
+
+QLabel#titleBarBrand {
+    color: @text@;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+QLabel#titleBarText {
+    color: @muted@;
+    font-size: 12px;
+}
+
+QMenuBar#appMenuBar {
+    background-color: @sidebar@;
+    border: none;
+    padding: 2px 8px;
+}
+
+QToolButton#windowControlButton,
+QToolButton#windowCloseButton {
+    background-color: transparent;
+    color: @text@;
+    border: none;
+    border-radius: 4px;
+    padding: 0px;
+    font-size: 21px;
+    font-weight: 400;
+}
+
+QToolButton#windowControlButton:hover {
+    background-color: @hover@;
+}
+
+QToolButton#windowControlButton:pressed {
+    background-color: @selection@;
+}
+
+QToolButton#windowCloseButton:hover {
+    background-color: #DC2626;
+    color: #FFFFFF;
+}
+
+QToolButton#windowCloseButton:pressed {
+    background-color: #B91C1C;
+    color: #FFFFFF;
+}
+"""
+
+
+# ==================================================
+# CONTENEDORES DE TABLAS
+# ==================================================
+
+STYLE += """
+QFrame#tableCard {
+    background-color: @background@;
+    border: 1px solid @border@;
+    border-radius: 12px;
+}
+
+QTableWidget#projectTable {
+    background-color: @background@;
+    border: none;
+    border-radius: 0px;
+    padding: 0px;
+}
+
+QTableWidget#projectTable QHeaderView {
+    background-color: @background@;
+    border: none;
+}
+
+QTableWidget#projectTable QHeaderView::section:first {
+    border-top-left-radius: 5px;
+}
+
+QTableWidget#projectTable QHeaderView::section:last {
+    border-top-right-radius: 5px;
+}
+
+QTableWidget#projectTable QScrollBar:vertical {
+    background: @background@;
+    margin: 3px 0px 3px 0px;
+}
+
+QTableWidget#projectTable QScrollBar:horizontal {
+    background: @background@;
+    margin: 0px 3px 0px 3px;
+}
+
+QTableWidget#projectTable QScrollBar::handle {
+    border-radius: 5px;
+}
+"""
+
+
+# ==================================================
+# INFORMACION DEL MODELO RESPONSIVA
+# ==================================================
+
+STYLE += """
+QScrollArea#overviewScroll {
+    background-color: @background@;
+    border: none;
+}
+
+QWidget#overviewViewport,
+QWidget#overviewContent {
+    background-color: @background@;
+}
+
+QScrollArea#overviewScroll QScrollBar:vertical {
+    background-color: @background@;
+    width: 11px;
+    margin: 4px 0px;
+}
+
+QScrollArea#overviewScroll QScrollBar::handle:vertical {
+    background-color: @border@;
+    border-radius: 5px;
+    min-height: 32px;
+}
+
+QScrollArea#overviewScroll QScrollBar::handle:vertical:hover {
+    background-color: @muted@;
+}
+"""

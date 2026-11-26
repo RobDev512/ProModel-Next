@@ -26,10 +26,16 @@ from ..io.importers.promodel import importar_promodel
 
 from .theme import get_theme
 from .icons import make_icon
+from .widgets.window_effects import SmoothNavigationList
+
+from .widgets.window_chrome import (
+    FramelessMainWindow,
+    WindowHeader,
+)
 from .pages.project_pages import OverviewPage, TablePage, titulo
 
 
-class MainWindow(QMainWindow):
+class MainWindow(FramelessMainWindow):
 
     def __init__(self):
         super().__init__()
@@ -59,6 +65,11 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(950, 600)
 
         self.create_actions()
+        self.window_header = WindowHeader(self)
+        self.setMenuWidget(self.window_header)
+
+        self.app_menu_bar = self.window_header.menu_bar
+
         self.create_menus()
         self.create_toolbar()
         self.create_workspace()
@@ -158,7 +169,7 @@ class MainWindow(QMainWindow):
 
     def create_menus(self):
 
-        archivo = self.menuBar().addMenu("Archivo")
+        archivo = self.app_menu_bar.addMenu("Archivo")
 
         archivo.addAction(self.new_action)
         archivo.addAction(self.open_action)
@@ -178,7 +189,7 @@ class MainWindow(QMainWindow):
         salir.triggered.connect(self.close)
         archivo.addAction(salir)
 
-        construir = self.menuBar().addMenu("Construir")
+        construir = self.app_menu_bar.addMenu("Construir")
 
         modules = [
             ("Información del modelo", 1),
@@ -202,7 +213,7 @@ class MainWindow(QMainWindow):
 
             construir.addAction(action)
 
-        simulacion = self.menuBar().addMenu("Simulación")
+        simulacion = self.app_menu_bar.addMenu("Simulación")
 
         simulacion.addAction(self.run_action)
 
@@ -214,14 +225,14 @@ class MainWindow(QMainWindow):
 
         simulacion.addAction(options)
 
-        ver = self.menuBar().addMenu("Ver")
+        ver = self.app_menu_bar.addMenu("Ver")
 
         self.theme_action = QAction("Cambiar tema", self)
         self.theme_action.triggered.connect(self.toggle_theme)
 
         ver.addAction(self.theme_action)
 
-        ayuda = self.menuBar().addMenu("Ayuda")
+        ayuda = self.app_menu_bar.addMenu("Ayuda")
 
         about = QAction("Acerca de ProModel Next", self)
         about.triggered.connect(self.show_about)
@@ -295,7 +306,7 @@ class MainWindow(QMainWindow):
 
         sidebar_layout.addSpacing(12)
 
-        self.navigation = QListWidget()
+        self.navigation = SmoothNavigationList()
 
         self.navigation.addItems([
             "Inicio",
@@ -728,6 +739,16 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
 
+        if self._closing_after_animation:
+
+            event.accept()
+            return
+
+        if self._transition_kind is not None:
+
+            event.ignore()
+            return
+
         if self.confirm_unsaved():
 
             self.settings.setValue(
@@ -736,7 +757,8 @@ class MainWindow(QMainWindow):
             )
 
             self.settings.sync()
-            event.accept()
+
+            self.animate_close(event)
 
         else:
             event.ignore()
@@ -873,6 +895,8 @@ class MainWindow(QMainWindow):
         QApplication.instance().setStyleSheet(
             get_theme(self.theme_mode)
         )
+
+        self.window_header.title_bar.refresh_brand()
 
         self.theme_action.setText(
             "Activar tema claro"
