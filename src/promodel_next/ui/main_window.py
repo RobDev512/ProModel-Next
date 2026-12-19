@@ -397,6 +397,7 @@ class MainWindow(FramelessMainWindow):
 
         self.workspace_page = WorkspacePage()
 
+        self.workspace_page.catalog_changed.connect(self.on_catalog_changed)
         self.workspace_page.positions_changed.connect(
             self.mark_layout_dirty
         )
@@ -727,6 +728,10 @@ class MainWindow(FramelessMainWindow):
     # ==================================================
     # CAMBIOS SIN GUARDAR
     # ==================================================
+
+    def on_catalog_changed(self):
+        self.dirty = True
+        self.refresh_project()
 
     def mark_layout_dirty(self):
 

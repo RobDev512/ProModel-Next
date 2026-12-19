@@ -594,6 +594,7 @@ class WorkspaceView(QGraphicsView):
 class WorkspacePage(QWidget):
 
     positions_changed = Signal()
+    catalog_changed = Signal()
 
     def __init__(self):
 
@@ -633,6 +634,16 @@ class WorkspacePage(QWidget):
 
         # Herramientas.
 
+        self.catalog = QWidget()
+        tools = QHBoxLayout(self.catalog)
+        tools.setContentsMargins(0, 0, 0, 0)
+        for title, table in (("Locaciones", "locaciones"), ("Entidades", "entidades")):
+            button = QPushButton(title)
+            button.clicked.connect(lambda checked=False, key=table: self.open_catalog(key))
+            tools.addWidget(button)
+        tools.addStretch()
+        self.catalog.setEnabled(False)
+        layout.addWidget(self.catalog)
         toolbar = QHBoxLayout()
 
         select = QPushButton("Seleccionar")
@@ -772,6 +783,13 @@ class WorkspacePage(QWidget):
 
             x, y = saved
 
+        # Los bloques nuevos evitan incluso posiciones reservadas para nodos posteriores.
+        if saved is None:
+            occupied = [(n.x(), n.y()) for n in self.nodes.values()]
+            occupied.extend(self.project.posiciones_graficas.values())
+            while any(abs(x - px) < NODE_WIDTH + 12 and abs(y - py) < NODE_HEIGHT + 12
+                      for px, py in occupied):
+                y += 160
         node.setPos(x, y)
 
         self.scene.addItem(node)
@@ -857,7 +875,23 @@ class WorkspacePage(QWidget):
 
             connection.update_path()
 
+    def open_catalog(self, tabla):
+        from ..widgets.catalog_editor import CatalogEditor
+
+        if self.project is None:
+            return
+        selected = self.scene.selectedItems()
+        index = None
+        if tabla == "locaciones" and len(selected) == 1:
+            index = next((i for (kind, i), node in self.nodes.items()
+                          if kind == "location" and node is selected[0]), None)
+        dialog = CatalogEditor(self, tabla, index)
+        if dialog.exec():
+            self.catalog_changed.emit()
+        dialog.deleteLater()
+
     def set_project(self, project):
+        self.catalog.setEnabled(project is not None)
 
         self.project = project
 
