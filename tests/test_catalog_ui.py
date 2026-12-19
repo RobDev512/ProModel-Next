@@ -87,14 +87,72 @@ def test_campos(page):
     assert page.project.locaciones[0]["unidades"] == "3"
 
 
-def test_tabla_ordenada(page):
+@pytest.fixture
+def window(page):
     from src.promodel_next.ui.main_window import MainWindow
     w = MainWindow()
     w.set_project(page.project)
-    t = w.table_pages["locaciones"].table
-    t.sortItems(0, Qt.DescendingOrder)
-    seen = []
-    w.workspace_page.open_catalog = lambda tabla, i: seen.append((tabla, i))
-    t.itemDoubleClicked.emit(t.item(0, 1))
-    assert seen == [("locaciones", 1)]
+    w.stack.setCurrentWidget(w.table_pages["locaciones"])
+    w.show()
+    QApplication.processEvents()
+    yield w
+    w.hide()
     w.deleteLater()
+
+
+def insertar(w, tabla, fila, col, valor, tecla=Qt.Key_Return):
+    from PySide6.QtWidgets import QLineEdit
+    page = w.table_pages[tabla]
+    w.stack.setCurrentWidget(page)
+    QApplication.processEvents()
+    t = page.table
+    pos = t.visualItemRect(t.item(fila, col)).center()
+    QTest.mouseClick(t.viewport(), Qt.LeftButton, pos=pos)
+    editor = QApplication.focusWidget()
+    assert isinstance(editor, QLineEdit)
+    assert QApplication.activeModalWidget() is None
+    editor.selectAll()
+    QTest.keyClicks(editor, valor)
+    if tecla:
+        QTest.keyClick(editor, tecla)
+        QApplication.processEvents()
+
+
+def test_tabla_ordenada(window):
+    t = window.table_pages["locaciones"].table
+    t.sortItems(0, Qt.DescendingOrder)
+    insertar(window, "locaciones", 0, 0, "Almacen")
+    assert window.project.locaciones[1]["nombre"] == "Almacen"
+    assert t.item(1, 0).text() == "Almacen"
+    assert window.workspace_page.nodes["location", 1].name == "Almacen"
+    assert window.dirty
+
+
+@pytest.mark.parametrize("col,text", [(0,"Prensa"), (1,"0"), (2,"-1")])
+def test_invalido(window, col, text):
+    page = window.table_pages["locaciones"]
+    page.table.sortItems(0, Qt.AscendingOrder)
+    old = page.table.item(0,col).text()
+    insertar(window, "locaciones", 0, col, text)
+    assert page.table.item(0,col).text() == old
+    assert "anterior" in page.note.text()
+    assert not window.dirty
+
+
+def test_cancelar_celda(window):
+    insertar(window, "entidades", 0, 0, "Otra", Qt.Key_Escape)
+    assert not window.dirty and window.project.entidades[0]["nombre"] == "Pieza"
+
+
+def test_tab_celda(window):
+    insertar(window, "entidades", 0, 1, "150", Qt.Key_Tab)
+    assert window.project.entidades[0]["velocidad"] == "150"
+    assert window.table_pages["entidades"].table.currentColumn() == 2
+
+
+def test_guardar_edicion_activa(window, tmp_path):
+    from src.promodel_next.io.project_file import load_project
+    window.project_path = tmp_path / "modelo.pmnext"
+    insertar(window, "entidades", 0, 0, "Caja", None)
+    assert window.save_current_project()
+    assert load_project(window.project_path).entidades[0]["nombre"] == "Caja"

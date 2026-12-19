@@ -10,12 +10,14 @@ from PySide6.QtWidgets import (
     QFrame,
     QScrollArea,
     QLayout,
+    QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
     QAbstractItemView,
 )
 
 from ...models.project import CAMPOS_TABLAS
+from ...models.builder import editar
 
 
 TITULOS = {
@@ -285,7 +287,46 @@ class OverviewPage(QWidget):
             self.description.blockSignals(False)
 
 
+class CatalogDelegate(QStyledItemDelegate):
+    """Valida antes de cambiar el valor visible."""
+
+    def __init__(self, page):
+        super().__init__(page.table)
+        self.page = page
+
+    def createEditor(self, parent, option, index):
+        editor = QLineEdit(parent)
+        editor.setMaxLength(max(32767, len(index.data() or "")))
+        editor.setStyleSheet("QLineEdit { padding: 0 6px; border: 2px solid #4285eb; border-radius: 4px; }")
+        return editor
+
+    def setModelData(self, editor, model, index):
+        page = self.page
+        if not index.isValid() or page.project is None:
+            return
+        # El orden visible puede diferir del orden de los registros guardados.
+        source = index.data(Qt.ItemDataRole.UserRole)
+        campo = page.fields[index.column()]
+        rows = getattr(page.project, page.key)
+        data = rows[source].copy()
+        if data[campo] == editor.text():
+            return
+        data[campo] = editor.text()
+        try:
+            changed = editar(page.project, page.key, source, **data)
+        except ValueError as error:
+            page.note.setText(f"{error} Se conservó el valor anterior.")
+            return
+        page.note.setText(page.hint)
+        if changed:
+            model.setData(index, rows[source][campo], Qt.ItemDataRole.EditRole)
+            page.record_changed.emit()
+
+
 class TablePage(QWidget):
+    record_changed = Signal()
+    hint = "Clic o F2 para editar · Enter para confirmar · Tab para avanzar · Esc para cancelar"
+
 
     def __init__(self, key):
         super().__init__()
@@ -370,11 +411,25 @@ class TablePage(QWidget):
         )
 
         if self.key in ("locaciones", "entidades"):
-            note.setText("Haz doble clic en una fila para editarla.")
+            self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
+            triggers = QAbstractItemView.EditTrigger
+            self.table.setEditTriggers(triggers.EditKeyPressed | triggers.AnyKeyPressed | triggers.DoubleClicked)
+            self.table.setItemDelegate(CatalogDelegate(self))
+            self.table.clicked.connect(self.start_edit)
+            note.setText(self.hint)
+        self.note = note
+        self.project = None
         note.setWordWrap(True)
         layout.addWidget(note)
 
+    def start_edit(self, index):
+        if index.isValid() and self.table.state() != QAbstractItemView.State.EditingState:
+            self.table.edit(index)
+
     def set_project(self, project):
+        self.project = project
+        if self.key in ("locaciones", "entidades"):
+            self.note.setText(self.hint)
 
         rows = getattr(project, self.key) if project else []
 

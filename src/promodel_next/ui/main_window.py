@@ -398,9 +398,7 @@ class MainWindow(FramelessMainWindow):
         self.workspace_page = WorkspacePage()
 
         for key in ("locaciones", "entidades"):
-            self.table_pages[key].table.itemDoubleClicked.connect(
-                lambda item, tabla=key: self.workspace_page.open_catalog(
-                    tabla, item.data(Qt.ItemDataRole.UserRole)))
+            self.table_pages[key].record_changed.connect(self.on_cell_changed)
         self.workspace_page.catalog_changed.connect(self.on_catalog_changed)
         self.workspace_page.positions_changed.connect(
             self.mark_layout_dirty
@@ -642,6 +640,7 @@ class MainWindow(FramelessMainWindow):
         )
 
     def save_current_project(self):
+        self.finish_cell_edit()
 
         if self.project is None:
             return False
@@ -652,6 +651,7 @@ class MainWindow(FramelessMainWindow):
         return self.write_project(self.project_path)
 
     def save_project_as(self):
+        self.finish_cell_edit()
 
         if self.project is None:
             return False
@@ -733,6 +733,21 @@ class MainWindow(FramelessMainWindow):
     # CAMBIOS SIN GUARDAR
     # ==================================================
 
+    def on_cell_changed(self):
+        # Mantener intacta la tabla activa para conservar foco y navegación.
+        self.mark_layout_dirty()
+        self.workspace_page.set_project(self.project)
+        for key in ("arribos", "procesos"):
+            self.table_pages[key].set_project(self.project)
+
+    def finish_cell_edit(self):
+        editor = QApplication.focusWidget()
+        for key in ("locaciones", "entidades"):
+            table = self.table_pages[key].table
+            if editor is not None and table.viewport().isAncestorOf(editor):
+                table.setFocus()
+                break
+
     def on_catalog_changed(self):
         self.dirty = True
         self.refresh_project()
@@ -765,6 +780,7 @@ class MainWindow(FramelessMainWindow):
         self.update_window_state()
 
     def confirm_unsaved(self):
+        self.finish_cell_edit()
 
         if self.project is None or not self.dirty:
             return True
