@@ -15,7 +15,7 @@ def referencias(project, tabla, nombre):
                 yield row, field
 
 
-def editar(project, tabla, indice, nombre, capacidad="1"):
+def editar(project, tabla, indice, nombre, capacidad="1", **campos):
     rows = getattr(project, tabla)
     nombre = nombre.strip()
     if not nombre or nombre.casefold() == "exit":
@@ -31,6 +31,13 @@ def editar(project, tabla, indice, nombre, capacidad="1"):
         row["capacidad"] = capacidad
         if indice is None:
             row["unidades"] = "1"
+    if campos.keys() - row.keys() or any(not isinstance(v, str) for v in campos.values()):
+        raise ValueError("Campos de catálogo inválidos.")
+    if "unidades" in campos and campos["unidades"] != row["unidades"]:
+        campos["unidades"] = campos["unidades"].strip()
+        if not re.fullmatch(r"[1-9][0-9]*", campos["unidades"]):
+            raise ValueError("Las unidades deben ser un entero positivo.")
+    row.update(campos)
     anterior = row["nombre"]
     row["nombre"] = nombre
     if indice is None:

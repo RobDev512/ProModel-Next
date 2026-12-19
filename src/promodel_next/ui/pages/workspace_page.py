@@ -18,7 +18,7 @@ from PySide6.QtGui import (
 )
 
 from PySide6.QtWidgets import (
-    QWidget,
+    QWidget, QListWidget, QListWidgetItem, QListView,
     QLabel,
     QPushButton,
     QHBoxLayout,
@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QGraphicsPathItem,
 )
 
+from ..icons import make_icon
 from ..theme import PALETTES
 from .project_pages import titulo
 
@@ -160,7 +161,7 @@ class ModelNode(QGraphicsObject):
         # Tipo de bloque.
 
         categories = {
-            "location": "LOCACION",
+            "location": "LOCACIÓN",
             "arrival": "ARRIBO",
             "exit": "SALIDA",
         }
@@ -417,6 +418,17 @@ class ModelConnection(QGraphicsPathItem):
 class WorkspaceView(QGraphicsView):
 
     zoom_changed = Signal(float)
+    edit_location = Signal(int)
+
+    def mouseDoubleClickEvent(self, event):
+        item = self.itemAt(event.position().toPoint())
+        if (self.isInteractive() and event.button() == Qt.LeftButton
+                and isinstance(item, ModelNode) and item.kind == "location"):
+            event.accept()
+            self.edit_location.emit(item.catalog_index)
+            return
+        super().mouseDoubleClickEvent(event)
+
 
     def __init__(self, scene):
 
@@ -638,7 +650,8 @@ class WorkspacePage(QWidget):
         tools = QHBoxLayout(self.catalog)
         tools.setContentsMargins(0, 0, 0, 0)
         for title, table in (("Locaciones", "locaciones"), ("Entidades", "entidades")):
-            button = QPushButton(title)
+            button = QPushButton(make_icon("catalog_add"), title)
+            button.setToolTip("Crear locación" if table == "locaciones" else "Crear entidad")
             button.clicked.connect(lambda checked=False, key=table: self.open_catalog(key))
             tools.addWidget(button)
         tools.addStretch()
@@ -688,7 +701,22 @@ class WorkspacePage(QWidget):
             "modelWorkspace"
         )
 
+        self.view.edit_location.connect(lambda i: self.open_catalog("locaciones", i))
         layout.addWidget(self.view, 1)
+
+        # Los tipos de entidad no son estaciones del recorrido.
+        self.entity_cards = QListWidget()
+        self.entity_cards.setObjectName("entityCards")
+        self.entity_cards.setFlow(QListView.LeftToRight)
+        self.entity_cards.setWrapping(False)
+        self.entity_cards.setSpacing(3)
+        self.entity_cards.setFixedHeight(66)
+        self.entity_cards.setHorizontalScrollMode(QListView.ScrollPerPixel)
+        self.entity_cards.setAccessibleName("Entidades del modelo")
+        self.entity_cards.itemDoubleClicked.connect(
+            lambda item: self.open_catalog("entidades", self.entity_cards.row(item)))
+        self.entity_cards.hide()
+        layout.addWidget(self.entity_cards)
 
         self.note = QLabel(
             "Arrastra los bloques para organizar el modelo. "
@@ -740,6 +768,14 @@ class WorkspacePage(QWidget):
             PALETTES["dark"],
         )
 
+        self.entity_cards.setStyleSheet("""
+            QListWidget#entityCards { background: transparent; border: none; }
+            QListWidget#entityCards::item {
+                background: %s; border: 1px solid %s; border-radius: 7px; padding: 7px 14px;
+            }
+            QListWidget#entityCards::item:hover { background: %s; }
+            QListWidget#entityCards::item:selected { background: %s; color: %s; }
+        """ % tuple(self.colors[k] for k in ("surface", "border", "hover", "selection", "selected_text")))
         self.view.colors = self.colors
 
         for node in self.nodes.values():
@@ -773,6 +809,7 @@ class WorkspacePage(QWidget):
             None,
         )
 
+        node.catalog_index = key[1]
         position_key = f"{key[0]}:{key[1]}"
 
         saved = self.project.posiciones_graficas.get(
@@ -875,16 +912,11 @@ class WorkspacePage(QWidget):
 
             connection.update_path()
 
-    def open_catalog(self, tabla):
+    def open_catalog(self, tabla, index=None):
         from ..widgets.catalog_editor import CatalogEditor
 
         if self.project is None:
             return
-        selected = self.scene.selectedItems()
-        index = None
-        if tabla == "locaciones" and len(selected) == 1:
-            index = next((i for (kind, i), node in self.nodes.items()
-                          if kind == "location" and node is selected[0]), None)
         dialog = CatalogEditor(self, tabla, index)
         if dialog.exec():
             self.catalog_changed.emit()
@@ -894,6 +926,12 @@ class WorkspacePage(QWidget):
         self.catalog.setEnabled(project is not None)
 
         self.project = project
+        self.entity_cards.clear()
+        for row in project.entidades if project else ():
+            card = QListWidgetItem(make_icon("entities"), row["nombre"])
+            card.setToolTip("Doble clic para editar la entidad")
+            self.entity_cards.addItem(card)
+        self.entity_cards.setVisible(bool(self.entity_cards.count()))
 
         self.connections.clear()
         self.nodes.clear()
@@ -1085,8 +1123,7 @@ class WorkspacePage(QWidget):
         )
 
         note = (
-            "Arrastra los bloques para organizar el modelo. "
-            "Las posiciones se conservan al guardar el proyecto."
+            "Arrastra las locaciones para moverlas. Haz doble clic en una locación o entidad para editarla."
         )
 
         if omitted:

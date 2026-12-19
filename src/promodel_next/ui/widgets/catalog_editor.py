@@ -1,74 +1,98 @@
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel,
-    QLineEdit, QMessageBox, QPushButton, QVBoxLayout,
+    QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
+    QMessageBox, QPushButton, QVBoxLayout,
 )
 from ...models.builder import editar, eliminar
+from ...models.project import CAMPOS_TABLAS
 
 
 class CatalogEditor(QDialog):
-    """Aplica una sola operación al confirmar el formulario."""
+    """El registro de destino queda fijado al abrir el formulario."""
 
     def __init__(self, parent, tabla, indice=None):
         super().__init__(parent)
         self.tabla = tabla
         self.project = parent.project
-        self.setWindowTitle("Locaciones" if tabla == "locaciones" else "Entidades")
-        self.setMinimumWidth(380)
+        self.indice = indice
+        nuevo = indice is None
+        tipo = "locación" if tabla == "locaciones" else "entidad"
+        self.setWindowTitle(("Crear " if nuevo else "Editar ") + tipo)
+        self.setMinimumWidth(410)
         layout = QVBoxLayout(self)
         form = QFormLayout()
         layout.addLayout(form)
-        self.selector = QComboBox()
-        self.selector.addItem("Crear locación" if tabla == "locaciones" else "Crear entidad")
-        self.selector.addItems([r["nombre"] for r in getattr(self.project, tabla)])
-        form.addRow("Elemento", self.selector)
-        self.nombre = QLineEdit()
-        form.addRow("Nombre", self.nombre)
-        self.capacidad = QLineEdit()
-        if tabla == "locaciones":
-            form.addRow("Capacidad", self.capacidad)
+        row = {} if nuevo else getattr(self.project, tabla)[indice]
+        self.original = row.get("nombre", "")
+        self.inputs = {}
+        for key in CAMPOS_TABLAS[tabla]:
+            value = row.get(key, "1" if key in ("capacidad", "unidades") else "")
+            field = QLineEdit(value)
+            field.setMaxLength(max(32767, len(value)))
+            label = "Estadísticas" if key == "estadisticas" else key.capitalize()
+            form.addRow(label, field)
+            self.inputs[key] = field
+        self.nombre = self.inputs["nombre"]
+        self.capacidad = self.inputs.get("capacidad")
+        if self.capacidad:
             self.capacidad.setPlaceholderText("Entero positivo o INF")
-        aviso = QLabel("Al cambiar nombres, revisa las expresiones de lógica. Solo se actualizan las referencias directas.")
-        aviso.setWordWrap(True)
-        layout.addWidget(aviso)
+        self.inicial = self.valores()
+        if not nuevo:
+            aviso = QLabel("Al cambiar el nombre, revisa las expresiones de lógica. Solo se actualizan las referencias directas.")
+            aviso.setWordWrap(True)
+            layout.addWidget(aviso)
         buttons = QHBoxLayout()
         layout.addLayout(buttons)
         self.borrar = QPushButton("Eliminar")
-        cancelar = QPushButton("Cancelar")
-        self.guardar = QPushButton()
+        self.cancelar = QPushButton("Cancelar")
+        self.guardar = QPushButton("Crear" if nuevo else "Guardar")
+        self.guardar.setStyleSheet("QPushButton{background:#2563eb;color:white;border:none;} QPushButton:hover{background:#1d4ed8;}")
         buttons.addWidget(self.borrar)
         buttons.addStretch()
-        buttons.addWidget(cancelar)
         buttons.addWidget(self.guardar)
+        buttons.addWidget(self.cancelar)
+        self.borrar.setVisible(not nuevo)
+        self.borrar.setAutoDefault(False)
+        self.cancelar.setAutoDefault(False)
         self.guardar.setDefault(True)
         self.borrar.clicked.connect(lambda: self.aplicar(True))
-        cancelar.clicked.connect(self.reject)
+        self.cancelar.clicked.connect(self.reject)
         self.guardar.clicked.connect(lambda: self.aplicar(False))
-        self.selector.currentIndexChanged.connect(self.cargar)
-        self.selector.setCurrentIndex(0 if indice is None else indice + 1)
-        self.cargar()
         self.nombre.setFocus()
 
-    def cargar(self):
-        i = self.selector.currentIndex()
-        self.indice = i - 1 if i else None
-        row = getattr(self.project, self.tabla)[i - 1] if i else {}
-        self.nombre.setText(row.get("nombre", ""))
-        self.capacidad.setText(row.get("capacidad", "1"))
-        self.guardar.setText("Guardar" if i else "Crear")
-        self.borrar.setVisible(bool(i))
+    def valores(self):
+        return {key: field.text() for key, field in self.inputs.items()}
+
+    def confirmar(self, pregunta, accion):
+        box = QMessageBox(self)
+        box.setWindowTitle(self.windowTitle())
+        box.setTextFormat(Qt.PlainText)
+        box.setText(pregunta)
+        volver = box.addButton("Seguir editando", QMessageBox.RejectRole)
+        confirmar = box.addButton(accion, QMessageBox.DestructiveRole)
+        box.setDefaultButton(volver)
+        box.setEscapeButton(volver)
+        box.exec()
+        return box.clickedButton() == confirmar
+
+    def reject(self):
+        if self.valores() != self.inicial and not self.confirmar(
+                "¿Seguro que quieres cancelar? Se perderán los cambios del formulario.", "Descartar cambios"):
+            return
+        super().reject()
 
     def aplicar(self, borrar):
         args = self.project, self.tabla, self.indice
         try:
             if borrar:
-                original = self.selector.currentText()
-                if QMessageBox.question(self, "Eliminar", f"¿Eliminar «{original}»?",
-                                        QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                if not self.confirmar(f"¿Eliminar «{self.original}»?", "Eliminar"):
                     return
                 eliminar(*args)
-            elif not editar(*args, self.nombre.text(), self.capacidad.text()):
-                self.reject()
-                return
+            else:
+                values = self.valores()
+                if not editar(*args, **values):
+                    super().reject()
+                    return
         except ValueError as error:
             QMessageBox.warning(self, "Revisa el elemento", str(error))
             return

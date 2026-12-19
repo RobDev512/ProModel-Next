@@ -369,6 +369,8 @@ class TablePage(QWidget):
             "incorporará en una próxima etapa."
         )
 
+        if self.key in ("locaciones", "entidades"):
+            note.setText("Haz doble clic en una fila para editarla.")
         note.setWordWrap(True)
         layout.addWidget(note)
 
@@ -390,6 +392,7 @@ class TablePage(QWidget):
                     | Qt.AlignmentFlag.AlignVCenter
                 )
 
+                item.setData(Qt.ItemDataRole.UserRole, row_index)
                 self.table.setItem(row_index, col_index, item)
 
         self.summary.setText(f"{len(rows)} registros")

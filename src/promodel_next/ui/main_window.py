@@ -397,6 +397,10 @@ class MainWindow(FramelessMainWindow):
 
         self.workspace_page = WorkspacePage()
 
+        for key in ("locaciones", "entidades"):
+            self.table_pages[key].table.itemDoubleClicked.connect(
+                lambda item, tabla=key: self.workspace_page.open_catalog(
+                    tabla, item.data(Qt.ItemDataRole.UserRole)))
         self.workspace_page.catalog_changed.connect(self.on_catalog_changed)
         self.workspace_page.positions_changed.connect(
             self.mark_layout_dirty
