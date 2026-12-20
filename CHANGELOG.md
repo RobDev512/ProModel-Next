@@ -8,6 +8,16 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Visual Builder 18 · 2026-12-20
+
+- Las locaciones cambian de tamaño, de 244 × 94 (el original) a 720 × 360. En el lienzo, con Editar gráfico, la tarjeta seleccionada muestra un asa azul en su esquina inferior derecha; la esquina superior izquierda queda fija. En el editor gráfico del formulario hay campos de ancho y alto de la tarjeta.
+- La figura crece con la altura de la tarjeta y se mantiene a la derecha; el texto se centra en vertical y gana ancho. En el tamaño original todo se ve igual que antes (prueba píxel a píxel).
+- Al cambiar el tamaño, los componentes que estaban sobre la figura la siguen y crecen con ella. Los demás acompañan a los textos: conservan su distancia al borde izquierdo, se desplazan en vertical igual que los textos y mantienen su tamaño. Así un medidor junto a la barra de color no termina encima del nombre.
+- Esquema 9: el diseño de una locación puede guardar "tamano": [ancho, alto]. El tamaño original no se guarda. Los archivos del esquema 8 abren sin conversión.
+- Las locaciones sin posición guardada se colocan evitando el tamaño real de las tarjetas grandes. Cambiar el tamaño se puede deshacer en un solo paso.
+- Editor gráfico rediseñado con el estilo del lienzo: los componentes se eligen con botones cuadrados de icono, los campos numéricos usan botones − y + propios en lugar de las flechas nativas (el giro da la vuelta: 0° − 15° = 345°) y las acciones de abajo son botones cuadrados con ayudas emergentes, con Aceptar resaltado. Nuevo módulo ui/widgets/controls.py con square_button y Stepper.
+- Pruebas nuevas en tests/test_canvas18.py y tests/test_composer18.py; las pruebas de esquema ya no dependen del número de versión. Validación manual en docs/PRUEBAS_VB18.md.
+
 ### Visual Builder 17 · 2026-12-20
 
 - Región, Correa / fila y Medidor cambian de tamaño. Al seleccionarlos con Editar gráfico aparece un asa cuadrada en su esquina inferior derecha; la esquina opuesta queda fija. Cada tipo tiene un tamaño mínimo y el componente no sale de la tarjeta. Funciona igual en el editor de formularios.

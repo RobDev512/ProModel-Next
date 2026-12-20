@@ -21,6 +21,10 @@ ICONS = {
     "graph_reset": '<path d="M4 10a8 8 0 1 1 1 8M4 3v7h7"/>',
     "undo": '<path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
     "redo": '<path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+    "check": '<path d="M4 12.5l5 5L20 6.5"/>',
+    "eye": '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+    "minus": '<path d="M5 12h14"/>',
+    "plus": '<path d="M12 5v14M5 12h14"/>',
     "graph_delete": '<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
 
     "catalog_add": '<path d="M12 4v16M4 12h16"/>',

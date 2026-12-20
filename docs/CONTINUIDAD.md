@@ -1,4 +1,4 @@
-# ProModel Next · Entrega de continuidad VB17
+# ProModel Next · Entrega de continuidad VB18
 
 Robert desarrolla una aplicación de escritorio gratuita y offline para simulación de eventos discretos. El objetivo inmediato es estabilizar el constructor visual. Robert ejecutó las 111 pruebas de VB15 en Windows con éxito. VB16 se entrega con 129 pruebas (126 y 3 omitidas sin los ejemplos locales) que pasan en Qt virtual y queda pendiente de confirmar en su equipo. Los gestos físicos y los monitores se revisan por separado.
 
@@ -25,11 +25,12 @@ Rutas relativas a src/promodel_next.
 - ui/widgets/catalog_editor.py y ui/pages/project_pages.py gestionan formularios y tablas. models/builder.py aplica las validaciones y ediciones.
 - models/project.py centraliza esquema y migración. io/project_file.py guarda de forma atómica. io/importers/promodel.py implementa importación parcial.
 - models/graphics.py es la única fuente de geometría de componentes: medidas de la tarjeta, conversión, colocación (place), detección (item_at), borrador (hit_box), borde de región (on_region_border), migración (migrate_legacy) y validación. No depende de Qt.
+- ui/widgets/controls.py tiene square_button (botón cuadrado de icono, el de la barra del lienzo) y Stepper (campo numérico con − y + propios, con ciclo opcional). Usarlos en diálogos nuevos en lugar de QSpinBox y botones de texto.
 - ui/widgets/composer.py dibuja la tarjeta con render_card y los textos con paint_card_texts. Los usan el lienzo y el editor de formularios, así que ambos se ven igual. label_width mide etiquetas y contadores con la fuente real.
 
 ## Contrato y límites del modelo
 
-El archivo .pmnext usa JSON con version_esquema 8. Las figuras y diseños se asocian por ID, independientemente del nombre visible.
+El archivo .pmnext usa JSON con version_esquema 9. Las figuras y diseños se asocian por ID, independientemente del nombre visible.
 
 Los componentes se guardan como [tipo, u, v, texto] o, desde el esquema 8, como [tipo, u, v, texto, ancho, alto] para Región, Correa / fila y Medidor (graphics.RESIZABLE). Ancho y alto son el tamaño completo normalizado de 1 a 10000 sobre la tarjeta; resize mantiene fija la esquina superior izquierda y respeta MIN_EXTENTS. Usar item_extent para cualquier medida de un componente guardado. u y v son enteros de 0 a 10000 que normalizan el centro del componente sobre toda la tarjeta: 0 es el borde izquierdo o superior y 10000 el derecho o inferior. En la tarjeta actual de 244 × 94, px = u · 244 / 10000 y py = v · 94 / 10000. Usar siempre item_to_card y place de models/graphics.py; no repetir fórmulas en la interfaz. Las funciones aceptan un parámetro surface para que una futura tarjeta redimensionable conserve la posición relativa.
 
@@ -37,7 +38,7 @@ Los esquemas 5 y 6 guardaban [tipo, x, y, texto] con x e y de 0 a 100 dentro del
 
 El tamaño visual de los componentes no cambia: se dibujan a escala 0.92, como en VB15. Al colocar o arrastrar, place mueve el centro lo justo para que el dibujo completo quede dentro de la tarjeta. Los puntos migrados no se ajustan y pueden sobresalir como antes. Con componentes presentes, los textos de la tarjeta se dibujan como trazado con un contorno delgado del color de la superficie (draw_text en composer.py); no se usa recuadro opaco para no ocultar componentes. Sin componentes, la tarjeta se dibuja igual que en VB15.
 
-La figura conserva su recuadro y sus asas de ancho, alto y giro en el centro (196, 47). Ancho y alto siguen expresados en porcentaje de ese recuadro. Preservar el editor de formularios y la compatibilidad con los esquemas previos.
+Desde el esquema 9 el diseño de una locación puede llevar "tamano": [ancho, alto] entre CARD_MIN (244 × 94) y CARD_MAX (720 × 360); card_size lo lee y set_card_size lo fija, sin guardar el tamaño original. Toda función de geometría recibe surface: en el lienzo es node.surface() y en el editor Board.surface. figure_box(surface) da el recuadro de la figura, que crece con la altura y queda a la derecha; en el tamaño original coincide con FIGURE_ORIGIN y FIGURE_SCALE. resized_card devuelve un diseño nuevo con otro tamaño: los componentes sobre la figura la siguen (posición y tamaño); los demás acompañan a los textos (misma distancia al borde izquierdo, mismo desplazamiento vertical que text_offset y mismo tamaño). La figura conserva sus asas de ancho, alto y giro en figure_center(surface). Ancho y alto siguen expresados en porcentaje de ese recuadro. Preservar el editor de formularios y la compatibilidad con los esquemas previos.
 
 Los ejemplos de VB (PruebaVisualBuilder, V3 y V5) no están en el repositorio de Robert; viven en la carpeta «ProModel Next - Contexto Claude\examples». tests/test_canvas16.py genera su propio archivo de esquema 6 con los puntos de V5 y omite los ejemplos ausentes. V5 (esquema 6) tiene tres locaciones y tres entidades, cuatro puntos y un contador en Fila. Los originales de Robert quedan fuera de los cambios. No asumir que ha guardado V6 o posteriores.
 

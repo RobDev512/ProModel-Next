@@ -58,7 +58,7 @@ def test_size_validation_and_schema():
         validate({"items": [["Región", 5000, 5000, "", 0, 100]]}, True)
     with pytest.raises(ValueError):
         validate({"items": [["Región", 5000, 5000, "", 10]]}, True)
-    assert SCHEMA_VERSION == 8
+    assert SCHEMA_VERSION >= 8
 
 
 def test_v7_file_opens_and_sizes_roundtrip(tmp_path):
@@ -76,7 +76,7 @@ def test_v7_file_opens_and_sizes_roundtrip(tmp_path):
     resize(project.graficos[uid]["items"][0], 200, 80)
     save_project(project, path)
     saved = json.loads(path.read_text(encoding="utf-8"))
-    assert saved["version_esquema"] == 8
+    assert saved["version_esquema"] == SCHEMA_VERSION
     assert load_project(path).graficos[uid]["items"] == project.graficos[uid]["items"]
     assert len(saved["proyecto"]["graficos"][uid]["items"][0]) == 6
 

@@ -72,7 +72,7 @@ def test_migracion_esquema_1():
 
     assert project.to_dict()[
         "version_esquema"
-    ] == 8
+    ] == 9
 
 
 def test_guardar_posiciones(tmp_path):

@@ -2,12 +2,14 @@ from copy import deepcopy
 from math import sin, cos, radians
 from PySide6.QtCore import Qt, QRectF, QPointF
 from PySide6.QtGui import QPainter, QPainterPath, QPen, QColor, QPixmap, QIcon, QFont, QFontMetrics
-from PySide6.QtWidgets import (QWidget, QDialog, QVBoxLayout, QHBoxLayout, QPushButton,
-    QListWidget, QLabel, QSpinBox, QColorDialog, QInputDialog, QFormLayout)
+from PySide6.QtWidgets import (QWidget, QDialog, QVBoxLayout, QHBoxLayout, QGridLayout,
+    QLabel, QColorDialog, QInputDialog, QFormLayout)
+from .controls import square_button, Stepper
 from .gallery import symbol
 from ...models.graphics import (TOOLS, CARD_WIDTH, CARD_HEIGHT, FIGURE_ORIGIN, FIGURE_SCALE,
     FIGURE_BOX, GLYPH_SCALE, LABEL_TEXT_LIMIT, label_box_width, item_to_card, item_at, place,
-    item_extent, glyph_extent, resize_handle, resize)
+    item_extent, glyph_extent, resize_handle, resize, card_size, figure_box, text_offset, text_width,
+    resized_card, CARD_MIN, CARD_MAX)
 
 
 def artwork(key, spec):
@@ -104,8 +106,9 @@ def render_card(q, icon, spec, selected=-1, surface=(CARD_WIDTH, CARD_HEIGHT)):
     q.setRenderHint(QPainter.Antialiasing)
     q.setRenderHint(QPainter.SmoothPixmapTransform)
     q.save()
-    q.translate(*FIGURE_ORIGIN)
-    q.scale(FIGURE_SCALE, FIGURE_SCALE)
+    fx, fy, side = figure_box(surface)
+    q.translate(fx, fy)
+    q.scale(side / FIGURE_BOX, side / FIGURE_BOX)
     render_figure(q, icon)
     q.restore()
     q.setFont(component_font())
@@ -137,9 +140,9 @@ def draw_resize_handle(q, x, y):
     q.restore()
 
 
-def on_resize_handle(item, px, py, tolerance=6):
+def on_resize_handle(item, px, py, tolerance=6, surface=(CARD_WIDTH, CARD_HEIGHT)):
     """Indica si el punto de la tarjeta está sobre el asa de tamaño del componente."""
-    handle = resize_handle(item)
+    handle = resize_handle(item, surface)
     return bool(handle) and abs(handle[0]-px) <= tolerance and abs(handle[1]-py) <= tolerance
 
 
@@ -175,29 +178,35 @@ def draw_text(painter, rect, flags, text, color, halo=None):
 
 
 def paint_card_texts(painter, category, name, detail, accent, text_color, muted,
-                     has_figure, halo=None):
-    """Categoría, nombre y detalle de una tarjeta, iguales en lienzo y editor."""
+                     has_figure, halo=None, surface=(CARD_WIDTH, CARD_HEIGHT)):
+    """Categoría, nombre y detalle de una tarjeta, iguales en lienzo y editor.
+
+    En tarjetas más grandes los textos se centran en vertical y ganan ancho.
+    """
     left = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+    dy = text_offset(surface)
+    name_width = text_width(surface, has_figure)
+    box = max(143, name_width + 19 if has_figure else surface[0] - 101)
     font = QFont("Segoe UI")
     font.setPixelSize(10)
     font.setBold(True)
     painter.setFont(font)
-    draw_text(painter, QRectF(27, 11, 143, 18), left, category, accent, halo)
+    draw_text(painter, QRectF(27, 11 + dy, box, 18), left, category, accent, halo)
 
     font.setPixelSize(16)
     font.setBold(True)
     if has_figure:
-        while font.pixelSize() > 12 and QFontMetrics(font).horizontalAdvance(name) > 124:
+        while font.pixelSize() > 12 and QFontMetrics(font).horizontalAdvance(name) > name_width:
             font.setPixelSize(font.pixelSize()-1)
     painter.setFont(font)
-    shown = QFontMetrics(font).elidedText(name, Qt.TextElideMode.ElideRight, 124 if has_figure else 140)
-    draw_text(painter, QRectF(27, 32, 143, 26), left, shown, text_color, halo)
+    shown = QFontMetrics(font).elidedText(name, Qt.TextElideMode.ElideRight, name_width)
+    draw_text(painter, QRectF(27, 32 + dy, box, 26), left, shown, text_color, halo)
 
     font.setPixelSize(12)
     font.setBold(False)
     painter.setFont(font)
-    shown = QFontMetrics(font).elidedText(detail, Qt.TextElideMode.ElideRight, 140)
-    draw_text(painter, QRectF(27, 60, 143, 20), left, shown, muted, halo)
+    shown = QFontMetrics(font).elidedText(detail, Qt.TextElideMode.ElideRight, text_width(surface, False))
+    draw_text(painter, QRectF(27, 60 + dy, box, 20), left, shown, muted, halo)
 
 
 class Board(QWidget):
@@ -207,16 +216,26 @@ class Board(QWidget):
     CARD_PAD = 20
     FIGURE_PIXELS = 360
 
+    MAX_BOARD = (610, 300)
+
     def __init__(self, owner):
         super().__init__()
         self.owner = owner
         if owner.location:
-            self.setFixedSize(round(CARD_WIDTH*self.CARD_SCALE + 2*self.CARD_PAD),
-                              round(CARD_HEIGHT*self.CARD_SCALE + 2*self.CARD_PAD))
+            self.refit()
         else:
             self.setFixedSize(self.FIGURE_PIXELS, self.FIGURE_PIXELS)
         self.index = -1
         self.drag = False
+
+    def refit(self):
+        """La tarjeta completa, con su tamaño propio, cabe siempre en el tablero."""
+        self.surface = card_size(self.owner.spec)
+        w, h = self.surface
+        self.CARD_SCALE = min(Board.CARD_SCALE, self.MAX_BOARD[0] / w, self.MAX_BOARD[1] / h)
+        self.setFixedSize(round(w*self.CARD_SCALE + 2*self.CARD_PAD),
+                          round(h*self.CARD_SCALE + 2*self.CARD_PAD))
+        self.update()
 
     def paintEvent(self, event):
         q = QPainter(self)
@@ -231,19 +250,21 @@ class Board(QWidget):
         q.scale(self.CARD_SCALE, self.CARD_SCALE)
         q.setPen(QPen(QColor("#2b3d5a"), 1.2))
         q.setBrush(QColor("#162339"))
-        q.drawRoundedRect(QRectF(0, 0, CARD_WIDTH, CARD_HEIGHT), 10, 10)
+        w, h = self.surface
+        q.drawRoundedRect(QRectF(0, 0, w, h), 10, 10)
         q.setPen(Qt.NoPen)
         q.setBrush(QColor("#369cf4"))
-        q.drawRoundedRect(QRectF(12, 14, 5, 64), 2.5, 2.5)
+        q.drawRoundedRect(QRectF(12, 14, 5, h - 30), 2.5, 2.5)
         q.setPen(QPen(QColor("#2b3d5a"), .6, Qt.DotLine))
         q.setBrush(Qt.NoBrush)
-        q.drawRect(QRectF(*FIGURE_ORIGIN, FIGURE_BOX*FIGURE_SCALE, FIGURE_BOX*FIGURE_SCALE))
-        render_card(q, self.owner.icon, self.owner.spec, self.index)
+        fx, fy, side = figure_box(self.surface)
+        q.drawRect(QRectF(fx, fy, side, side))
+        render_card(q, self.owner.icon, self.owner.spec, self.index, self.surface)
         items = self.owner.spec.get("items")
         paint_card_texts(q, "LOCACIÓN", self.owner.title or "Nombre de la locación",
                          "Capacidad", "#369cf4", "#f1f5f9", "#94a3b8",
                          bool(self.owner.icon and not self.owner.icon.isNull()),
-                         "#162339" if items else None)
+                         "#162339" if items else None, self.surface)
         q.end()
 
     def card_point(self, event):
@@ -256,20 +277,20 @@ class Board(QWidget):
         px, py = self.card_point(event)
         items = self.owner.spec["items"]
         self.sizing = (0 <= self.index < len(items) and event.button() == Qt.LeftButton
-                       and on_resize_handle(items[self.index], px, py, tolerance=4))
+                       and on_resize_handle(items[self.index], px, py, 4, self.surface))
         if self.sizing:
             self.drag = True
             return
-        self.index = item_at(items, px, py, tolerance=6)
+        self.index = item_at(items, px, py, 6, self.surface)
         if self.index < 0 and event.button() == Qt.LeftButton:
-            kind = TOOLS[self.owner.tools.currentRow()]
+            kind = self.owner.current_tool
             text = ""
             if kind == "Etiqueta":
                 text, ok = QInputDialog.getText(self, "Etiqueta", f"Texto (hasta {LABEL_TEXT_LIMIT} caracteres)")
                 if not ok or not text.strip():
                     return
                 text = text.strip()[:LABEL_TEXT_LIMIT]
-            items.append([kind, *place(kind, px, py, label_width(kind, text)), text])
+            items.append([kind, *place(kind, px, py, label_width(kind, text), self.surface), text])
             self.index = len(items)-1
         self.drag = self.index >= 0 and event.button() == Qt.LeftButton
         self.update()
@@ -278,10 +299,10 @@ class Board(QWidget):
         if self.drag and self.index >= 0:
             item = self.owner.spec["items"][self.index]
             if getattr(self, "sizing", False):
-                resize(item, *self.card_point(event))
+                resize(item, *self.card_point(event), self.surface)
             else:
                 item[1:3] = place(item[0], *self.card_point(event), label_width(item[0], item[3]),
-                                  half=item_extent(item) if len(item) == 6 else None)
+                                  self.surface, item_extent(item, surface=self.surface) if len(item) == 6 else None)
             self.update()
 
     def mouseReleaseEvent(self, event):
@@ -289,59 +310,124 @@ class Board(QWidget):
         self.sizing = False
 
 
+COMPONENT_ICONS = {
+    "Punto de entidad": "graph_point", "Contador": "graph_count", "Medidor": "results",
+    "Correa / fila": "graph_belt", "Etiqueta": "graph_label", "Estado": "graph_state",
+    "Región": "graph_region",
+}
+
+
 class Composer(QDialog):
+    """Editor gráfico de una figura. Usa los mismos botones cuadrados que el lienzo."""
+
     def __init__(self, parent, key, spec, location, title=""):
         super().__init__(parent)
         self.setWindowTitle("Editar gráfico")
         self.key, self.location, self.title = key, location, title.strip()
         self.spec = deepcopy(spec)
+        self.current_tool = TOOLS[0]
         if location:
             self.spec.setdefault("items", [])
         root = QVBoxLayout(self)
+        root.setSpacing(10)
         row = QHBoxLayout()
+        row.setSpacing(18)
         root.addLayout(row)
         controls = QVBoxLayout()
+        controls.setSpacing(8)
         row.addLayout(controls)
         self.board = Board(self)
-        row.addWidget(self.board)
+        self.tool_buttons = {}
         if location:
-            self.tools = QListWidget()
-            self.tools.setObjectName("componentTools")
-            self.tools.addItems(TOOLS)
-            self.tools.setCurrentRow(0)
-            self.tools.setFixedWidth(210)
-            controls.addWidget(self.tools)
-            root.addWidget(QLabel("Clic para colocar en cualquier parte de la tarjeta · Arrastra para mover · Clic derecho para seleccionar · Región, correa y medidor: arrastra el asa cuadrada para cambiar su tamaño"))
-            root.addWidget(QLabel("El nombre se mantiene legible sobre los componentes. Los indicadores son muestras estáticas. Ancho y alto se expresan en % del recuadro de la figura."))
+            # Componentes: botones cuadrados con los mismos iconos que la barra del lienzo.
+            controls.addWidget(self.section("Componentes"))
+            grid = QGridLayout()
+            grid.setSpacing(3)
+            for i, kind in enumerate(TOOLS):
+                button = square_button(kind, COMPONENT_ICONS[kind], checkable=True)
+                button.clicked.connect(lambda checked=False, k=kind: self.choose_tool(k))
+                self.tool_buttons[kind] = button
+                grid.addWidget(button, i // 4, i % 4)
+            controls.addLayout(grid)
+            self.choose_tool(TOOLS[0])
         form = QFormLayout()
-        controls.addLayout(form)
+        form.setHorizontalSpacing(12)
+        form.setVerticalSpacing(6)
+        self.card_spins = {}
+        if location:
+            controls.addWidget(self.section("Tarjeta"))
+            for axis, label in ((0, "Ancho"), (1, "Alto")):
+                spin = Stepper(CARD_MIN[axis], CARD_MAX[axis], card_size(self.spec)[axis],
+                               "", 10, f"{label.lower()} de la tarjeta")
+                spin.valueChanged.connect(self.change_card)
+                self.card_spins[axis] = spin
+                form.addRow(label, spin)
+            controls.addLayout(form)
+            form = QFormLayout()
+            form.setHorizontalSpacing(12)
+            form.setVerticalSpacing(6)
+        controls.addWidget(self.section("Figura"))
         for key, label in (("width","Ancho"), ("height","Alto"), ("angle","Giro")):
-            spin = QSpinBox()
-            spin.setMinimumHeight(38)
-            spin.setMinimumWidth(110)
-            spin.setStyleSheet("QSpinBox { padding: 3px 8px; }")
             angle = key == "angle"
-            spin.setRange(0 if angle else 20,359 if angle else 100)
-            spin.setSuffix("°" if angle else " %")
-            spin.setValue(spec.get(key,0 if angle else 100))
+            spin = Stepper(0 if angle else 20, 359 if angle else 100,
+                           spec.get(key, 0 if angle else 100), "°" if angle else " %",
+                           15 if angle else 5, f"{label.lower()} de la figura", wrapping=angle)
             spin.valueChanged.connect(lambda v,k=key: self.change(k,v))
-            form.addRow(label,spin)
+            form.addRow(label, spin)
+        controls.addLayout(form)
+        controls.addStretch()
+        row.addWidget(self.board, 0, Qt.AlignmentFlag.AlignCenter)
+        if location:
+            hint = QLabel("Clic: colocar · Arrastrar: mover · Clic derecho: seleccionar · "
+                          "Asa cuadrada: tamaño de región, correa y medidor")
+            hint.setObjectName("pageDescription")
+            root.addWidget(hint)
         actions = QHBoxLayout()
+        actions.setSpacing(6)
         root.addLayout(actions)
-        for label, slot in (("Color",self.color),("Original",self.reset_color),
-                            ("Borrar punto/objeto",self.remove),("Ver",self.preview),
-                            ("Aceptar",self.accept),("Cancelar",self.reject)):
+        self.action_buttons = {}
+        for label, icon, slot in (("Color", "bucket", self.color),
+                                  ("Original: quitar el color", "graph_reset", self.reset_color),
+                                  ("Borrar el componente seleccionado", "eraser", self.remove),
+                                  ("Ver vista previa", "eye", self.preview)):
             if label.startswith("Borrar") and not location:
                 continue
-            btn = QPushButton(label)
-            btn.setAutoDefault(False)
-            btn.clicked.connect(slot)
-            actions.addWidget(btn)
+            button = square_button(label, icon)
+            button.clicked.connect(slot)
+            actions.addWidget(button)
+            self.action_buttons[label.split(":")[0].split(" ")[0]] = button
+        actions.addStretch()
+        cancel = square_button("Cancelar", "close")
+        cancel.clicked.connect(self.reject)
+        accept = square_button("Aceptar", "check", accent=True)
+        accept.clicked.connect(self.accept)
+        actions.addWidget(cancel)
+        actions.addWidget(accept)
+        self.action_buttons["Cancelar"] = cancel
+        self.action_buttons["Aceptar"] = accept
         self.refresh()
+
+    @staticmethod
+    def section(text):
+        label = QLabel(text.upper())
+        label.setStyleSheet("font-size: 10px; font-weight: 700; letter-spacing: 1px; color: #60a5fa;")
+        return label
+
+    def choose_tool(self, kind):
+        self.current_tool = kind
+        for key, button in self.tool_buttons.items():
+            button.setChecked(key == kind)
 
     def refresh(self):
         self.icon = artwork(self.key,self.spec)
         self.board.update()
+
+    def change_card(self, *_):
+        width, height = (self.card_spins[a].value() for a in (0, 1))
+        self.spec = resized_card(self.spec, width, height)
+        self.board.index = -1
+        self.board.refit()
+        self.adjustSize()
 
     def change(self,key,value):
         self.spec[key] = value

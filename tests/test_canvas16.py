@@ -170,8 +170,8 @@ def test_schema_validation():
     p = Project()
     editar(p, "locaciones", None, "A")
     data = p.to_dict()
-    assert data["version_esquema"] == SCHEMA_VERSION == 8
-    data["version_esquema"] = 9
+    assert data["version_esquema"] == SCHEMA_VERSION >= 7
+    data["version_esquema"] = SCHEMA_VERSION + 1
     with pytest.raises(ValueError):
         Project.from_dict(data)
 

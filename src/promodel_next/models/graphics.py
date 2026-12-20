@@ -45,6 +45,12 @@ LABEL_TEXT_LIMIT = 40
 # Zona de textos de la tarjeta (categoría, nombre y detalle): x0, y0, x1, y1.
 TEXT_ZONE = (27, 11, 170, 80)
 
+# Esquema 9: cada locación puede guardar su tamaño de tarjeta en su diseño,
+# "tamano": [ancho, alto]. Sin él mide CARD_WIDTH × CARD_HEIGHT.
+CARD_MIN = (CARD_WIDTH, CARD_HEIGHT)
+CARD_MAX = (720, 360)
+TEXT_MIN_WIDTH = 152
+
 # Esquema 7: posición normalizada sobre toda la superficie de la locación.
 # 0 es el borde izquierdo o superior y NORMALIZED el derecho o inferior. Al ser
 # relativa, la posición se conserva si en el futuro cambia el tamaño de la tarjeta.
@@ -52,7 +58,97 @@ NORMALIZED = 10000
 
 
 # --------------------------------------------------
-# Conversiones del recuadro de figura
+# Tamaño de la tarjeta y recuadro de la figura
+# --------------------------------------------------
+
+def card_size(spec):
+    """Tamaño (ancho, alto) de la tarjeta de una locación según su diseño."""
+    size = (spec or {}).get("tamano")
+    return (size[0], size[1]) if size else (CARD_WIDTH, CARD_HEIGHT)
+
+
+def set_card_size(spec, width, height):
+    """Fija el tamaño de la tarjeta dentro de los límites. Modifica spec y lo devuelve.
+
+    El tamaño original no se guarda, para que los archivos queden igual que antes.
+    """
+    size = [max(CARD_MIN[0], min(CARD_MAX[0], round(width))),
+            max(CARD_MIN[1], min(CARD_MAX[1], round(height)))]
+    if tuple(size) == (CARD_WIDTH, CARD_HEIGHT):
+        spec.pop("tamano", None)
+    else:
+        spec["tamano"] = size
+    return spec
+
+
+def resized_card(spec, width, height):
+    """Nuevo diseño con la tarjeta de otro tamaño, sin modificar el original.
+
+    Los componentes cuyo centro está sobre la figura la siguen: conservan su lugar
+    relativo al recuadro de la figura, que crece con la altura, y los de tamaño
+    propio crecen con ella. Los demás acompañan a los textos: conservan su
+    distancia al borde izquierdo y se desplazan en vertical igual que los textos,
+    que se centran; su tamaño no cambia. Todo queda dentro de la tarjeta.
+    """
+    old = card_size(spec)
+    new = dict(spec, items=[list(i) for i in spec.get("items", [])])
+    if "items" not in spec:
+        new.pop("items")
+    set_card_size(new, width, height)
+    size = card_size(new)
+    ox, oy, oside = figure_box(old)
+    nx, ny, nside = figure_box(size)
+    k = nside / oside
+    dy = text_offset(size) - text_offset(old)
+    for item in new.get("items", []):
+        px, py = item_to_card(item, old)
+        hw, hh = item_extent(item, surface=old)
+        if ox <= px <= ox + oside and oy <= py <= oy + oside:
+            px, py = nx + (px - ox) * k, ny + (py - oy) * k
+            hw, hh = hw * k, hh * k
+        else:
+            py += dy
+        if len(item) == 6:
+            hw, hh = min(hw, size[0] / 2), min(hh, size[1] / 2)
+            item[4:6] = [max(1, min(NORMALIZED, round(2 * hw * NORMALIZED / size[0]))),
+                         max(1, min(NORMALIZED, round(2 * hh * NORMALIZED / size[1])))]
+            px = max(hw, min(size[0] - hw, px))
+            py = max(hh, min(size[1] - hh, py))
+        item[1:3] = card_to_norm(px, py, size)
+    return new
+
+
+def figure_box(surface=(CARD_WIDTH, CARD_HEIGHT)):
+    """Recuadro cuadrado de la figura: (x, y, lado). Crece con la altura de la tarjeta.
+
+    En la tarjeta original coincide con FIGURE_ORIGIN y FIGURE_SCALE.
+    """
+    w, h = surface
+    side = min(h - 2, w - TEXT_MIN_WIDTH)
+    return w - side - 2, (h - side) / 2, side
+
+
+def figure_scale(surface=(CARD_WIDTH, CARD_HEIGHT)):
+    return figure_box(surface)[2] / FIGURE_BOX
+
+
+def figure_center(surface=(CARD_WIDTH, CARD_HEIGHT)):
+    x, y, side = figure_box(surface)
+    return x + side / 2, y + side / 2
+
+
+def text_offset(surface=(CARD_WIDTH, CARD_HEIGHT)):
+    """Desplazamiento vertical que centra los textos en tarjetas más altas."""
+    return (surface[1] - CARD_HEIGHT) / 2
+
+
+def text_width(surface=(CARD_WIDTH, CARD_HEIGHT), has_figure=True):
+    """Ancho disponible para el nombre: junto a la figura o en toda la tarjeta."""
+    return figure_box(surface)[0] - 26 if has_figure else surface[0] - 104
+
+
+# --------------------------------------------------
+# Conversiones del recuadro de figura (esquemas 5 y 6)
 # --------------------------------------------------
 
 def figure_to_card(x, y):
@@ -235,8 +331,15 @@ def migrate_legacy(spec):
 
 
 def validate(spec, location):
-    if not isinstance(spec, dict) or spec.keys() - {"items", "width", "height", "angle", "color"}:
+    if not isinstance(spec, dict) or spec.keys() - {"items", "width", "height", "angle", "color", "tamano"}:
         raise ValueError("Propiedades gráficas inválidas")
+    if "tamano" in spec:
+        size = spec["tamano"]
+        if (not location or not isinstance(size, list) or len(size) != 2
+                or any(type(n) is not int for n in size)
+                or not CARD_MIN[0] <= size[0] <= CARD_MAX[0]
+                or not CARD_MIN[1] <= size[1] <= CARD_MAX[1]):
+            raise ValueError("Tamaño de locación inválido")
     for key, lo, hi in (("width", 20, 100), ("height", 20, 100), ("angle", 0, 359)):
         value = spec.get(key, lo)
         if type(value) is not int or not lo <= value <= hi:

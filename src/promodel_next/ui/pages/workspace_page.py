@@ -33,8 +33,8 @@ from PySide6.QtWidgets import (
 from ..widgets.composer import artwork, render_card, paint_card_texts, label_width, on_resize_handle
 from ..widgets.gallery import Symbols, Gallery, symbol, MIME, FIGURES, assign
 from PySide6.QtCore import QEvent, QSize, QMimeData
-from ...models.graphics import (TOOLS, FIGURE_SCALE, FIGURE_CENTER, place, item_at,
-    hit_box, on_region_border, LABEL_TEXT_LIMIT, item_extent, resize)
+from ...models.graphics import (TOOLS, place, item_at, hit_box, on_region_border,
+    LABEL_TEXT_LIMIT, item_extent, resize, card_size, resized_card, figure_center, figure_scale)
 from copy import deepcopy
 from ..icons import make_icon
 from ..theme import PALETTES
@@ -108,6 +108,20 @@ class ModelNode(QGraphicsObject):
             -12, -16, 12, 12
         )
 
+    def surface(self):
+        """Tamaño lógico de la tarjeta, del que dependen figura y componentes."""
+        return self.body.width(), self.body.height()
+
+    def set_size(self, width, height):
+        if (width, height) != self.surface():
+            self.prepareGeometryChange()
+            self.body = QRectF(0, 0, width, height)
+            self.update()
+
+    def card_handle(self):
+        """Asa de tamaño de la tarjeta (esquina inferior derecha)."""
+        return QPointF(self.body.width(), self.body.height())
+
     def paint(self, painter, option, widget=None):
 
         painter.setRenderHint(
@@ -159,7 +173,7 @@ class ModelNode(QGraphicsObject):
         )
 
         painter.drawRoundedRect(
-            QRectF(12, 14, 5, 64),
+            QRectF(12, 14, 5, self.body.height() - 30),
             2.5,
             2.5,
         )
@@ -173,14 +187,19 @@ class ModelNode(QGraphicsObject):
         }
 
         spec = getattr(self, "spec", {})
+        surface = self.surface()
         if self.kind == "location":
             render_card(painter, getattr(self, "figure", None), spec,
-                        getattr(self, "component_selected", -1))
+                        getattr(self, "component_selected", -1), surface)
             if getattr(self, "editing", False):
                 painter.setPen(QPen(QColor("#3388ff"), 1.5))
                 painter.setBrush(QColor("#ffffff"))
                 for point in self.handles().values():
                     painter.drawRect(QRectF(point.x()-3, point.y()-3, 6, 6))
+                # Asa de tamaño de la tarjeta.
+                corner = self.card_handle()
+                painter.setBrush(QColor("#3388ff"))
+                painter.drawRect(QRectF(corner.x()-5, corner.y()-5, 8, 8))
 
         # Con componentes en la tarjeta, los textos llevan respaldo legible.
         paint_card_texts(
@@ -193,12 +212,14 @@ class ModelNode(QGraphicsObject):
             palette["muted"],
             bool(getattr(self, "figure", None)),
             palette["surface"] if spec.get("items") else None,
+            surface if self.kind == "location" else (244, 94),
         )
 
     def handles(self):
-        w = self.spec.get("width",100)*FIGURE_SCALE
-        h = self.spec.get("height",100)*FIGURE_SCALE
-        cx, cy = FIGURE_CENTER
+        scale = figure_scale(self.surface())
+        w = self.spec.get("width",100)*scale
+        h = self.spec.get("height",100)*scale
+        cx, cy = figure_center(self.surface())
         return { (a,b): QPointF(cx+a*w/2,cy+b*h/2)
                  for a,b in ((-1,-1),(0,-1),(1,-1),(-1,0),(1,0),(-1,1),(0,1),(1,1)) } | {"rotate": QPointF(cx, cy-h/2-9)}
 
@@ -1051,6 +1072,7 @@ class WorkspacePage(QWidget):
         kind,
         x,
         y,
+        size=None,
     ):
 
         node = ModelNode(
@@ -1066,6 +1088,8 @@ class WorkspacePage(QWidget):
         node.position_key = position_key
         if node.kind != "location":
             node.body.setWidth(180)
+        elif size:
+            node.set_size(*size)
         saved = self.project.posiciones_graficas.get(
             position_key
         )
@@ -1075,11 +1099,17 @@ class WorkspacePage(QWidget):
             x, y = saved
 
         # Los bloques nuevos evitan incluso posiciones reservadas para nodos posteriores.
+        # Se usa el tamaño real de cada tarjeta, nunca menor que el original.
         if saved is None:
-            occupied = [(n.x(), n.y()) for n in self.nodes.values()]
-            occupied.extend(self.project.posiciones_graficas.values())
-            while any(abs(x - px) < NODE_WIDTH + 12 and abs(y - py) < NODE_HEIGHT + 12
-                      for px, py in occupied):
+            def box(px, py, w, h):
+                return QRectF(px, py, max(w, NODE_WIDTH), max(h, NODE_HEIGHT))
+            occupied = [box(n.x(), n.y(), *n.surface()) for n in self.nodes.values()]
+            for other, (px, py) in self.project.posiciones_graficas.items():
+                kind, _, uid = other.partition(":")
+                spec = self.project.graficos.get(uid, {}) if kind == "location" else {}
+                occupied.append(box(px, py, *card_size(spec)))
+            w, h = node.surface()
+            while any(box(x, y, w, h).adjusted(-12, -12, 12, 12).intersects(r) for r in occupied):
                 y += 160
         node.setPos(x, y)
 
@@ -1285,7 +1315,7 @@ class WorkspacePage(QWidget):
                 return
         self.graph_select(node)
         text = text.strip()[:LABEL_TEXT_LIMIT]
-        x,y = place(kind, pos.x(), pos.y(), label_width(kind, text))
+        x,y = place(kind, pos.x(), pos.y(), label_width(kind, text), node.surface())
         node.spec.setdefault("items", []).append([kind,x,y,text])
         self.graph_index = len(node.spec["items"])-1
         node.component_selected = self.graph_index
@@ -1306,8 +1336,15 @@ class WorkspacePage(QWidget):
             items = node.spec.get("items", [])
             # Tolerancia del asa en píxeles de pantalla, para que sea fácil de atinar con cualquier zoom.
             tolerance = max(6, 11 / max(self.view.transform().m11(), .01))
-            if 0 <= self.graph_index < len(items) and on_resize_handle(items[self.graph_index], pos.x(), pos.y(), tolerance):
+            if 0 <= self.graph_index < len(items) and on_resize_handle(
+                    items[self.graph_index], pos.x(), pos.y(), tolerance, node.surface()):
                 self.graph_drag = ("size", node)
+                return True
+            corner = node.card_handle()
+            if abs(corner.x()-pos.x()) <= tolerance and abs(corner.y()-pos.y()) <= tolerance:
+                # Se parte siempre del diseño inicial para no acumular redondeos.
+                self.graph_drag = ("card", node)
+                self.card_origin = deepcopy(node.spec)
                 return True
             for handle, point in node.handles().items():
                 if (point-pos).manhattanLength() < 9:
@@ -1323,7 +1360,7 @@ class WorkspacePage(QWidget):
         if self.graph_tool:
             self.graph_add(node,self.graph_tool,pos)
             return True
-        i = item_at(node.spec.get("items",[]), pos.x(), pos.y())
+        i = item_at(node.spec.get("items",[]), pos.x(), pos.y(), surface=node.surface())
         if i >= 0:
             self.graph_index = i
             node.component_selected = i
@@ -1340,19 +1377,25 @@ class WorkspacePage(QWidget):
             return False
         handle,node = self.graph_drag
         pos = node.mapFromScene(self.view.mapToScene(event.position().toPoint()))
-        cx, cy = FIGURE_CENTER
-        if handle == "size":
-            resize(node.spec["items"][self.graph_index], pos.x(), pos.y())
+        surface = node.surface()
+        cx, cy = figure_center(surface)
+        scale = figure_scale(surface)
+        if handle == "card":
+            node.spec = resized_card(self.card_origin, pos.x(), pos.y())
+            node.set_size(*card_size(node.spec))
+            self.update_connections()
+        elif handle == "size":
+            resize(node.spec["items"][self.graph_index], pos.x(), pos.y(), surface)
         elif handle == "item":
             item = node.spec["items"][self.graph_index]
-            item[1:3] = place(item[0], pos.x(), pos.y(), label_width(item[0], item[3]),
-                              half=item_extent(item) if len(item) == 6 else None)
+            item[1:3] = place(item[0], pos.x(), pos.y(), label_width(item[0], item[3]), surface,
+                              item_extent(item, surface=surface) if len(item) == 6 else None)
         elif handle == "rotate":
             node.spec["angle"] = round(math.degrees(math.atan2(pos.y()-cy,pos.x()-cx))+90)%360
         else:
             a,b = handle
-            w = max(20,min(100,round(abs(pos.x()-cx)*2/FIGURE_SCALE)))
-            h = max(20,min(100,round(abs(pos.y()-cy)*2/FIGURE_SCALE)))
+            w = max(20,min(100,round(abs(pos.x()-cx)*2/scale)))
+            h = max(20,min(100,round(abs(pos.y()-cy)*2/scale)))
             if a and b:
                 ratio = node.spec.get("width",100)/node.spec.get("height",100)
                 h = max(20,min(100,round(min(h,w/ratio))))
@@ -1378,7 +1421,7 @@ class WorkspacePage(QWidget):
     def remove_region(self, node, pos):
         items = node.spec.get("items", [])
         for i in reversed(range(len(items))):
-            if on_region_border(items[i], pos.x(), pos.y()):
+            if on_region_border(items[i], pos.x(), pos.y(), surface=node.surface()):
                 items.pop(i)
                 self.graph_save(node)
                 return True
@@ -1389,7 +1432,7 @@ class WorkspacePage(QWidget):
         for i in reversed(range(len(items))):
             kind, text = items[i][0], items[i][3]
             width = label_width(kind, text) if kind == "Etiqueta" else None
-            if hit_box(items[i], pos.x(), pos.y(), width):
+            if hit_box(items[i], pos.x(), pos.y(), width, surface=node.surface()):
                 items.pop(i)
                 self.graph_save(node)
                 if not any(n.spec.get("items") for n in self.nodes.values() if n.kind == "location"):
@@ -1666,9 +1709,11 @@ class WorkspacePage(QWidget):
                 "location",
                 x,
                 y,
+                card_size(project.graficos.get(location["id"], {})),
             )
 
             node.spec = deepcopy(project.graficos.get(location["id"], {}))
+            node.set_size(*card_size(node.spec))
             icon = artwork(project.figuras.get(location["id"]), node.spec)
             node.figure = None if icon.isNull() else icon
 
