@@ -43,6 +43,7 @@ def test_assign(table):
 def test_old_project():
     data = Project().to_dict()
     data["version_esquema"] = 3
+    del data["proyecto"]["marcadores"]
     del data["proyecto"]["figuras"]
     assert Project.from_dict(data).figuras == {}
 
@@ -69,6 +70,7 @@ def test_workspace_gallery():
     QTimer.singleShot(0, select)
     QTimer.singleShot(1500, w.gallery.reject)
     w.open_gallery()
+    app.processEvents()
     assert not w.nodes["location", 0].figure.isNull()
     assert p.figuras[p.locaciones[0]["id"]] == "oven"
     w.show()

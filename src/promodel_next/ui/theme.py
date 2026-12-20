@@ -530,3 +530,12 @@ QListWidget#figureGrid::item {border-radius: 6px; padding: 3px;}
 QListWidget#figureGrid::item:hover {background: @hover@;}
 QListWidget#figureGrid::item:selected {background: @selection@; color: @selected_text@;}
 """
+
+STYLE += """
+QComboBox#selector {padding-right: 32px; border-radius: 7px; background: @surface@;}
+QComboBox#selector::drop-down {border: none; width: 30px;}
+QComboBox#selector::down-arrow {image: none; width: 0; height: 0;}
+QComboBox#selector QAbstractItemView {background: @surface@; color: @text@; padding: 4px; border: 1px solid @border@; outline: none;}
+QListWidget#figureGrid::item:hover {background: #0e7490; color:white;}
+QListWidget#figureGrid::item:selected {background: #2563eb; color:white;}
+"""

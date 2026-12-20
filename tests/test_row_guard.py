@@ -51,7 +51,7 @@ def test_bloqueo(catalog):
 
 
 def test_tab_circular(catalog):
-    click(catalog, 0, catalog.table.columnCount()-1)
+    click(catalog, 0, catalog.fields.index("costos"))
     QTest.keyClick(type_value("34"), Qt.Key_Tab)
     QApplication.processEvents()
     assert catalog.table.currentColumn() == 0

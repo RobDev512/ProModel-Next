@@ -30,7 +30,8 @@ from PySide6.QtWidgets import (
     QGraphicsPathItem,
 )
 
-from ..widgets.gallery import Gallery, symbol
+from ..widgets.gallery import Gallery, symbol, MIME, FIGURES, assign
+from PySide6.QtCore import QEvent, QSize
 from ..icons import make_icon
 from ..theme import PALETTES
 from .project_pages import titulo
@@ -42,7 +43,7 @@ from .project_pages import titulo
 
 GRID_SIZE = 24
 
-NODE_WIDTH = 180
+NODE_WIDTH = 244
 NODE_HEIGHT = 94
 
 ZOOM_MIN = 0.08
@@ -182,12 +183,23 @@ class ModelNode(QGraphicsObject):
         )
 
         if getattr(self, "figure", None) and not self.figure.isNull():
-            painter.drawPixmap(139, 3, 30, 30, self.figure.pixmap(96, 96))
+            painter.drawPixmap(150, 1, 92, 92, self.figure.pixmap(256, 256))
+        if getattr(self, "marker", None):
+            x = {"izquierda": 22, "centro": 114, "derecha": 207}[self.marker]
+            painter.save()
+            painter.fillRect(x, 0, 16, 16, QColor("#dc2626"))
+            painter.setPen(QPen(QColor("white"), 2))
+            painter.drawLine(x+3, 3, x+13, 13)
+            painter.drawLine(x+3, 13, x+13, 3)
+            painter.restore()
 
         # Nombre principal.
 
         font.setPixelSize(16)
         font.setBold(True)
+        if getattr(self, "figure", None):
+            while font.pixelSize() > 12 and QFontMetrics(font).horizontalAdvance(self.name) > 124:
+                font.setPixelSize(font.pixelSize()-1)
 
         painter.setFont(font)
         painter.setPen(
@@ -197,7 +209,7 @@ class ModelNode(QGraphicsObject):
         name = QFontMetrics(font).elidedText(
             self.name,
             Qt.TextElideMode.ElideRight,
-            140,
+            124 if getattr(self, "figure", None) else 140,
         )
 
         painter.drawText(
@@ -660,6 +672,7 @@ class WorkspacePage(QWidget):
             tools.addWidget(button)
         gallery = QPushButton("Biblioteca gráfica")
         self.gallery = Gallery(self)
+        self.gallery.accepted.connect(self.apply_gallery)
         gallery.clicked.connect(self.open_gallery)
         tools.addWidget(gallery)
         tools.addStretch()
@@ -723,6 +736,11 @@ class WorkspacePage(QWidget):
         self.entity_cards.setAccessibleName("Entidades del modelo")
         self.entity_cards.itemDoubleClicked.connect(
             lambda item: self.open_catalog("entidades", self.project.indice("entidades", item.data(Qt.UserRole))))
+        self.entity_cards.setIconSize(QSize(36, 36))
+        for target in (self.entity_cards, self.view):
+            target.setAcceptDrops(True)
+            target.viewport().setAcceptDrops(True)
+            target.viewport().installEventFilter(self)
         self.entity_cards.hide()
         layout.addWidget(self.entity_cards)
 
@@ -820,6 +838,8 @@ class WorkspacePage(QWidget):
         position_key = self.project.clave_grafica(*key)
 
         node.position_key = position_key
+        if node.kind != "location":
+            node.body.setWidth(180)
         saved = self.project.posiciones_graficas.get(
             position_key
         )
@@ -924,8 +944,39 @@ class WorkspacePage(QWidget):
         if self.project is None:
             return
         self.gallery.prepare(self.project)
-        if self.gallery.exec() and self.gallery.commit(self.project):
+        self.gallery.show()
+        self.gallery.raise_()
+        self.gallery.activateWindow()
+
+    def apply_gallery(self):
+        if self.project and self.gallery.commit(self.project):
             self.catalog_changed.emit()
+
+    def eventFilter(self, obj, event):
+        if event.type() not in (QEvent.DragEnter, QEvent.DragMove, QEvent.Drop):
+            return super().eventFilter(obj, event)
+        if not self.project or event.source() is not self.gallery.grid or not event.mimeData().hasFormat(MIME):
+            return False
+        key = bytes(event.mimeData().data(MIME)).decode("ascii", "ignore")
+        pos = event.position().toPoint()
+        uid = None
+        if obj is self.view.viewport():
+            node = self.view.itemAt(pos)
+            if isinstance(node, ModelNode) and node.kind == "location":
+                uid = node.position_key.split(":")[1]
+        else:
+            item = self.entity_cards.itemAt(pos)
+            if item:
+                uid = item.data(Qt.UserRole)
+        if key not in FIGURES or (not uid and event.type() != QEvent.DragEnter):
+            event.ignore()
+            return True
+        event.setDropAction(Qt.CopyAction)
+        event.accept()
+        if event.type() == QEvent.Drop and assign(self.project.figuras, uid, key):
+            self.gallery.reject()
+            self.catalog_changed.emit()
+        return True
 
     def open_catalog(self, tabla, index=None):
         from ..widgets.catalog_editor import CatalogEditor
@@ -938,6 +989,7 @@ class WorkspacePage(QWidget):
         dialog.deleteLater()
 
     def set_project(self, project):
+        self.gallery.hide()
         self.catalog.setEnabled(project is not None)
 
         self.project = project
@@ -1000,7 +1052,11 @@ class WorkspacePage(QWidget):
                 y,
             )
 
-            node.figure = symbol(project.figuras.get(location["id"]))
+            node.marker = project.marcadores.get(location["id"])
+            icon = symbol(project.figuras.get(location["id"]))
+            node.figure = None if icon.isNull() else icon
+            if not node.figure:
+                node.body.setWidth(180)
             locations[name] = node
 
         # ==========================================

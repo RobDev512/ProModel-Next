@@ -12,6 +12,7 @@ def anterior():
     data = Project().to_dict()
     data["version_esquema"] = 2
     model = data["proyecto"]
+    model.pop("marcadores")
     model.pop("figuras")
     for tabla, campos in CAMPOS_TABLAS.items():
         model[tabla].append(dict.fromkeys(campos, ""))

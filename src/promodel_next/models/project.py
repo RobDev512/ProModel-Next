@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, asdict, fields
 
 
 FORMAT_NAME = "promodel-next"
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 CAMPOS_TABLAS = {
@@ -48,6 +48,7 @@ class Project:
     archivo_origen: str = ""
     importacion_parcial: bool = False
 
+    marcadores: dict[str, str] = field(default_factory=dict)
     figuras: dict[str, str] = field(default_factory=dict)
     posiciones_graficas: dict[str, list[float]] = field(
         default_factory=dict
@@ -150,6 +151,10 @@ class Project:
                             f"Valor invalido: {tabla}[{indice}]"
                         )
 
+        if (not isinstance(self.marcadores, dict)
+                or not self.marcadores.keys() <= {r["id"] for r in self.locaciones}
+                or any(v not in ("izquierda", "centro", "derecha") for v in self.marcadores.values())):
+            raise ValueError("Marcador de entidad inválido")
         destinos = {r["id"] for r in self.locaciones + self.entidades}
         if not isinstance(self.figuras, dict) or not self.figuras.keys() <= destinos:
             raise ValueError("Destino de figura inválido")
@@ -232,7 +237,7 @@ class Project:
 
         version = data.get("version_esquema")
 
-        if type(version) is not int or version not in (1, 2, 3, SCHEMA_VERSION):
+        if type(version) is not int or version not in (1, 2, 3, 4, SCHEMA_VERSION):
             raise ValueError(
                 f"Version de esquema no compatible: {version}"
             )
@@ -244,6 +249,10 @@ class Project:
 
         esperados = {campo.name for campo in fields(cls)}
 
+        if version < 5:
+            if "marcadores" in contenido:
+                raise ValueError("Marcadores en versión anterior")
+            contenido = dict(contenido, marcadores={})
         if version < 4:
             if "figuras" in contenido:
                 raise ValueError("Campo inesperado en esquema anterior")

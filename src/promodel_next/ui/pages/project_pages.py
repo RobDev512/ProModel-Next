@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...models.project import CAMPOS_TABLAS
+from ..widgets.gallery import assign, choose, FIGURES, symbol
 from ...models.builder import editar
 
 
@@ -315,7 +316,7 @@ class CatalogDelegate(QStyledItemDelegate):
                 table = self.page.table
                 source = self.page.locked
                 delta = -1 if key == Qt.Key_Backtab or event.modifiers() & Qt.ShiftModifier else 1
-                col = (table.currentColumn() + delta) % table.columnCount()
+                col = (table.currentColumn() + delta) % (table.columnCount() - 1)
                 self.commitData.emit(editor)
                 self.closeEditor.emit(editor)
                 if self.page.warning is None:
@@ -332,7 +333,7 @@ class CatalogDelegate(QStyledItemDelegate):
         campo = page.fields[index.column()]
         rows = getattr(page.project, page.key)
         row_index = page.project.indice(page.key, source)
-        data = {key: rows[row_index][key] for key in page.fields}
+        data = {key: rows[row_index][key] for key in CAMPOS_TABLAS[page.key]}
         if data[campo] == editor.text():
             return
         data[campo] = editor.text()
@@ -359,7 +360,9 @@ class TablePage(QWidget):
         self.locked = None
         self.warning = None
         self.key = key
-        self.fields = CAMPOS_TABLAS[key]
+        self.fields = list(CAMPOS_TABLAS[key])
+        if key in ("locaciones", "entidades"):
+            self.fields.append("Figura")
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 24, 24, 24)
@@ -500,6 +503,15 @@ class TablePage(QWidget):
         super().hideEvent(event)
 
     def start_edit(self, index):
+        if index.isValid() and self.fields[index.column()] == "Figura":
+            uid = index.data(Qt.UserRole)
+            if self.locked is not None or self.warning is not None:
+                return
+            value = choose(self, self.project.figuras.get(uid))
+            if assign(self.project.figuras, uid, value):
+                self.set_project(self.project)
+                self.record_changed.emit()
+            return
         if index.isValid() and self.table.state() != QAbstractItemView.State.EditingState:
             self.table.edit(index)
 
@@ -519,6 +531,11 @@ class TablePage(QWidget):
             for col_index, field in enumerate(self.fields):
 
                 item = QTableWidgetItem(record.get(field, ""))
+                if field == "Figura":
+                    value = project.figuras.get(record["id"])
+                    item.setText(FIGURES.get(value, "Elegir…"))
+                    item.setIcon(symbol(value))
+                    item.setFlags(item.flags() & ~Qt.ItemIsEditable)
                 item.setTextAlignment(
                     Qt.AlignmentFlag.AlignLeft
                     | Qt.AlignmentFlag.AlignVCenter
