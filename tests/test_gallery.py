@@ -18,24 +18,25 @@ def test_assign(table):
     p = Project()
     editar(p, table, None, "A")
     g = Gallery()
-    g.prepare(p)
+    g.prepare(fixed=True)
     assert not g.apply.isEnabled()
-    g.target.setCurrentIndex(0)
     g.search.setText("robot")
     assert g.grid.count() == 1
     g.grid.setCurrentRow(0)
     assert g.apply.isEnabled()
-    assert g.commit(p)
+    from src.promodel_next.ui.widgets.gallery import assign
+    from PySide6.QtCore import Qt
+    uid = getattr(p, table)[0]["id"]
+    assert assign(p.figuras, uid, g.grid.currentItem().data(Qt.UserRole))
     editar(p, table, 0, "B")
     p = Project.from_dict(p.to_dict())
     assert p.figuras == {getattr(p, table)[0]["id"]: "robot"}
-    g.prepare(p)
-    g.target.setCurrentIndex(0)
+    g.prepare(fixed=True, current="robot")
     assert g.remove.isEnabled()
     g.clear_choice()
-    assert g.commit(p) and not p.figuras
-    g.grid.setCurrentRow(0)
-    g.commit(p)
+    assert g.grid.currentItem() is None
+    assert assign(p.figuras, uid, None) and not p.figuras
+    assign(p.figuras, uid, "robot")
     eliminar(p, table, 0)
     assert not p.figuras
 
@@ -43,7 +44,7 @@ def test_assign(table):
 def test_old_project():
     data = Project().to_dict()
     data["version_esquema"] = 3
-    del data["proyecto"]["marcadores"]
+    del data["proyecto"]["graficos"]
     del data["proyecto"]["figuras"]
     assert Project.from_dict(data).figuras == {}
 
@@ -62,18 +63,10 @@ def test_workspace_gallery():
     w = WorkspacePage()
     w.set_project(p)
     w.catalog_changed.connect(lambda: w.set_project(p))
-    def select():
-        w.gallery.target.setCurrentIndex(0)
-        w.gallery.search.setText("horno")
-        w.gallery.grid.setCurrentRow(0)
-        w.gallery.apply.click()
-    QTimer.singleShot(0, select)
-    QTimer.singleShot(1500, w.gallery.reject)
     w.open_gallery()
     app.processEvents()
-    assert not w.nodes["location", 0].figure.isNull()
-    assert p.figuras[p.locaciones[0]["id"]] == "oven"
-    w.show()
-    app.processEvents()
-    w.grab()
+    assert not hasattr(w.gallery, "target")
+    assert w.gallery.grid.dragEnabled()
+    assert w.gallery.apply.isHidden()
+    w.gallery.close()
     w.close()

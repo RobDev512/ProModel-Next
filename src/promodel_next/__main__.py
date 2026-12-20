@@ -17,9 +17,8 @@ def main():
     # ==================== VENTANA PRINCIPAL ====================
 
     window = MainWindow()
-    geometry = window.settings.value("window_geometry")
-
-    if geometry and window.restoreGeometry(geometry):
+    saved = window.settings.value("window_geometry")
+    if saved and window.restoreGeometry(saved):
         window.show()
     else:
         window.showMaximized()

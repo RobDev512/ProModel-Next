@@ -19,7 +19,7 @@ def test_figure_paths(key, monkeypatch):
     editor.nombre.setText("A")
     editor.figure = "box"
     if key == "locaciones":
-        editor.marker.setCurrentIndex(2)
+        editor.spec = {"items": [["Punto de entidad", 50, 12, ""]]}
     editor.aplicar(False)
     uid = getattr(p, key)[0]["id"]
     assert p.figuras[uid] == "box"
@@ -40,7 +40,7 @@ def test_figure_paths(key, monkeypatch):
         view = page.view
         node = page.nodes["location", 0]
         point = view.mapFromScene(node.sceneBoundingRect().center())
-        assert Project.from_dict(p.to_dict()).marcadores[uid] == "centro"
+        assert Project.from_dict(p.to_dict()).graficos[uid]["items"][0][1] == 50
     else:
         view = page.entity_cards
         point = view.visualItemRect(view.item(0)).center()
@@ -54,12 +54,12 @@ def test_figure_paths(key, monkeypatch):
     assert page.eventFilter(view.viewport(), event)
     assert event.isAccepted() and p.figuras[uid] == "forklift"
     eliminar(p, key, 0)
-    assert not p.marcadores and not p.figuras
+    assert not p.graficos and not p.figuras
     page.close()
 
 
 def test_migrate_v4():
     data = Project().to_dict()
     data["version_esquema"] = 4
-    del data["proyecto"]["marcadores"]
-    assert Project.from_dict(data).marcadores == {}
+    del data["proyecto"]["graficos"]
+    assert Project.from_dict(data).graficos == {}

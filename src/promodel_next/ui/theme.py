@@ -539,3 +539,13 @@ QComboBox#selector QAbstractItemView {background: @surface@; color: @text@; padd
 QListWidget#figureGrid::item:hover {background: #0e7490; color:white;}
 QListWidget#figureGrid::item:selected {background: #2563eb; color:white;}
 """
+
+STYLE += """
+QListWidget#categoryPopup {background: @surface@; color: @text@; padding: 4px; border: 1px solid @border@; border-radius:9px; outline:none;}
+"""
+STYLE += """
+QListWidget#componentTools {background: @surface@; color: @text@; border:1px solid @border@; border-radius:8px; outline:none;}
+QListWidget#componentTools::item {padding:5px;}
+QListWidget#componentTools::item:hover {background:#0e7490;color:white;}
+QListWidget#componentTools::item:selected {background:#2563eb;color:white;}
+"""

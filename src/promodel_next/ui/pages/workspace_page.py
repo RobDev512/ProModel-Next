@@ -14,11 +14,11 @@ from PySide6.QtGui import (
     QPainterPath,
     QPen,
     QFont,
-    QFontMetrics,
+    QCursor, QFontMetrics, QDrag,
 )
 
 from PySide6.QtWidgets import (
-    QWidget, QListWidget, QListWidgetItem, QListView,
+    QScrollArea, QColorDialog, QInputDialog, QFrame, QWidget, QListWidget, QListWidgetItem, QListView,
     QLabel,
     QPushButton,
     QHBoxLayout,
@@ -30,8 +30,11 @@ from PySide6.QtWidgets import (
     QGraphicsPathItem,
 )
 
-from ..widgets.gallery import Gallery, symbol, MIME, FIGURES, assign
-from PySide6.QtCore import QEvent, QSize
+from ..widgets.composer import artwork, render
+from ..widgets.gallery import Symbols, Gallery, symbol, MIME, FIGURES, assign
+from PySide6.QtCore import QEvent, QSize, QMimeData
+from ...models.graphics import TOOLS
+from copy import deepcopy
 from ..icons import make_icon
 from ..theme import PALETTES
 from .project_pages import titulo
@@ -101,7 +104,7 @@ class ModelNode(QGraphicsObject):
     def boundingRect(self):
 
         return self.body.adjusted(
-            -3, -3, 3, 3
+            -12, -16, 12, 12
         )
 
     def paint(self, painter, option, widget=None):
@@ -182,16 +185,17 @@ class ModelNode(QGraphicsObject):
             categories[self.kind],
         )
 
-        if getattr(self, "figure", None) and not self.figure.isNull():
-            painter.drawPixmap(150, 1, 92, 92, self.figure.pixmap(256, 256))
-        if getattr(self, "marker", None):
-            x = {"izquierda": 22, "centro": 114, "derecha": 207}[self.marker]
+        if self.kind == "location":
             painter.save()
-            painter.fillRect(x, 0, 16, 16, QColor("#dc2626"))
-            painter.setPen(QPen(QColor("white"), 2))
-            painter.drawLine(x+3, 3, x+13, 13)
-            painter.drawLine(x+3, 13, x+13, 3)
+            painter.translate(150, 1)
+            painter.scale(.92,.92)
+            render(painter, getattr(self, "figure", None), getattr(self, "spec", {}), getattr(self, "component_selected", -1))
             painter.restore()
+            if getattr(self, "editing", False):
+                painter.setPen(QPen(QColor("#3388ff"), 1.5))
+                painter.setBrush(QColor("#ffffff"))
+                for point in self.handles().values():
+                    painter.drawRect(QRectF(point.x()-3, point.y()-3, 6, 6))
 
         # Nombre principal.
 
@@ -242,6 +246,12 @@ class ModelNode(QGraphicsObject):
             | Qt.AlignmentFlag.AlignVCenter,
             detail,
         )
+
+    def handles(self):
+        w = self.spec.get("width",100)*.92
+        h = self.spec.get("height",100)*.92
+        return { (a,b): QPointF(196+a*w/2,47+b*h/2)
+                 for a,b in ((-1,-1),(0,-1),(1,-1),(-1,0),(1,0),(-1,1),(0,1),(1,1)) } | {"rotate": QPointF(196, 47-h/2-9)}
 
     def itemChange(self, change, value):
 
@@ -436,8 +446,44 @@ class WorkspaceView(QGraphicsView):
     zoom_changed = Signal(float)
     edit_location = Signal(str)
 
+    def mousePressEvent(self, event):
+        self.motion.stop()
+        self.stop_pan()
+        page = getattr(self, "editor", None)
+        if page and self.isInteractive() and event.button() == Qt.LeftButton:
+            if page.graph_press(event):
+                event.accept()
+                return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if getattr(self, "editor", None) and self.editor.graph_move(event):
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if getattr(self, "editor", None) and self.editor.graph_drag:
+            self.editor.graph_drag = None
+            self.editor.positions_changed.emit()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
     def mouseDoubleClickEvent(self, event):
+        if not self.isInteractive():
+            event.accept()
+            return
+        if getattr(self, "editor", None) and self.editor.graph_tool:
+            self.mousePressEvent(event)
+            return
         item = self.itemAt(event.position().toPoint())
+        page = getattr(self, "editor", None)
+        if (page and page.project and not page.graph_active and item is None
+                and event.button() == Qt.LeftButton):
+            event.accept()
+            page.open_catalog("locaciones", position=self.mapToScene(event.position().toPoint()))
+            return
         if (self.isInteractive() and event.button() == Qt.LeftButton
                 and isinstance(item, ModelNode) and item.kind == "location"):
             event.accept()
@@ -449,6 +495,11 @@ class WorkspaceView(QGraphicsView):
     def __init__(self, scene):
 
         super().__init__(scene)
+        self.motion = QTimer(self)
+        self.motion.setTimerType(Qt.PreciseTimer)
+        self.motion.setInterval(15)
+        self.motion.timeout.connect(self.zoom_frame)
+        self.remainder = QPointF()
 
         self.colors = PALETTES["dark"]
 
@@ -458,7 +509,7 @@ class WorkspaceView(QGraphicsView):
         )
 
         self.setTransformationAnchor(
-            QGraphicsView.ViewportAnchor.AnchorUnderMouse
+            QGraphicsView.ViewportAnchor.NoAnchor
         )
 
         self.setResizeAnchor(
@@ -520,45 +571,80 @@ class WorkspaceView(QGraphicsView):
                 QPointF(rect.right(), y),
             )
 
-    def zoom_by(self, factor):
-
+    def zoom_by(self, factor, point=None):
         current = self.transform().m11()
+        self.stop_pan()
+        base = self.zoom_target if self.motion.isActive() else current
+        self.anchor_pixel = point if point is not None else self.viewport().rect().center()
+        self.anchor_scene = self.mapToScene(self.anchor_pixel)
+        self.zoom_target = min(ZOOM_MAX, max(ZOOM_MIN, base * factor))
+        if not self.motion.isActive():
+            self.motion.start()
 
-        target = max(
-            ZOOM_MIN,
-            min(
-                ZOOM_MAX,
-                current * factor,
-            ),
-        )
-
-        if current > 0:
-
-            ratio = target / current
-
-            self.scale(ratio, ratio)
-
-        self.zoom_changed.emit(
-            self.transform().m11()
-        )
+    def zoom_frame(self):
+        current = self.transform().m11()
+        gap = self.zoom_target - current
+        value = current + gap * 0.32
+        if abs(gap) < 0.001:
+            self.motion.stop()
+            value = self.zoom_target
+        self.ensure_room(value)
+        ratio = value / self.transform().m11()
+        self.scale(ratio, ratio)
+        self.horizontalScrollBar().setValue(round(self.anchor_scene.x()*value-self.anchor_pixel.x()))
+        self.verticalScrollBar().setValue(round(self.anchor_scene.y()*value-self.anchor_pixel.y()))
+        self.zoom_changed.emit(value)
 
     def wheelEvent(self, event):
-
-        delta = event.angleDelta().y()
-
-        if delta:
-
-            factor = ZOOM_FACTOR ** (
-                delta / 120
-            )
-
-            self.zoom_by(factor)
-
-            event.accept()
-
+        if event.modifiers() & Qt.ControlModifier:
+            delta = event.angleDelta().y() or event.pixelDelta().y()
+            if delta:
+                self.zoom_by(ZOOM_FACTOR ** (delta / 120), event.position().toPoint())
         else:
+            pixels = event.pixelDelta()
+            delta = QPointF(pixels) if not pixels.isNull() else QPointF(event.angleDelta()) * 0.5
+            if not delta.isNull():
+                self.motion.stop()
+                self.pan_now(delta)
+        event.accept()
 
-            super().wheelEvent(event)
+    def ensure_room(self, scale):
+        # Leave room for diagonal movement even when the model fits the screen.
+        center = self.mapToScene(self.viewport().rect()).boundingRect().center()
+        dx, dy = self.width()/scale, self.height()/scale
+        rect = self.sceneRect()
+        if not rect.contains(QRectF(center.x()-dx, center.y()-dy, 2*dx, 2*dy)):
+            origin = self.mapToScene(0, 0)
+            extra = QRectF(center.x()-2*dx, center.y()-2*dy, 4*dx, 4*dy)
+            self.scene().setSceneRect(rect.united(extra))
+            self.horizontalScrollBar().setValue(round(origin.x()*self.transform().m11()))
+            self.verticalScrollBar().setValue(round(origin.y()*self.transform().m11()))
+
+    def stop_pan(self):
+        self.remainder = QPointF()
+
+    def pan_now(self, delta):
+        self.ensure_room(self.transform().m11())
+        delta += self.remainder
+        step = delta.toPoint()
+        self.remainder = delta - QPointF(step)
+        for bar, amount in ((self.horizontalScrollBar(), step.x()),
+                            (self.verticalScrollBar(), step.y())):
+            bar.setValue(bar.value() - amount)
+
+    def viewportEvent(self, event):
+        if event.type() == QEvent.NativeGesture and event.gestureType() == Qt.ZoomNativeGesture:
+            self.zoom_by(max(0.1, 1 + event.value()), event.position().toPoint())
+            event.accept()
+            return True
+        if event.type() == QEvent.Gesture:
+            pinch = event.gesture(Qt.PinchGesture)
+            if pinch:
+                if pinch.changeFlags() & pinch.ChangeFlag.ScaleFactorChanged:
+                    self.zoom_by(pinch.scaleFactor(), pinch.centerPoint().toPoint())
+                event.accept(pinch)
+                return True
+        return super().viewportEvent(event)
 
     def select_mode(self):
 
@@ -570,6 +656,7 @@ class WorkspaceView(QGraphicsView):
 
     def pan_mode(self):
 
+        self.ensure_room(self.transform().m11())
         self.setInteractive(False)
 
         self.setDragMode(
@@ -578,11 +665,14 @@ class WorkspaceView(QGraphicsView):
 
     def reset_zoom(self):
 
+        self.motion.stop()
+        self.stop_pan()
         self.resetTransform()
 
         self.zoom_changed.emit(1.0)
 
     def fit_model(self):
+        self.motion.stop()
 
         bounds = self.scene().itemsBoundingRect()
 
@@ -618,6 +708,62 @@ class WorkspaceView(QGraphicsView):
 # ==================================================
 # PAGINA PRINCIPAL DEL LIENZO
 # ==================================================
+
+class QuickFigures(Symbols):
+    picked = Signal(object)
+    pressed_item = None
+
+    def mousePressEvent(self, event):
+        self.pressed_item = self.itemAt(event.position().toPoint()) if event.button() == Qt.LeftButton else None
+        super().mousePressEvent(event)
+
+    def mouseDoubleClickEvent(self, event):
+        self.mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        item, self.pressed_item = self.pressed_item, None
+        super().mouseReleaseEvent(event)
+        if item and item is self.itemAt(event.position().toPoint()):
+            self.picked.emit(item)
+
+    def startDrag(self, actions):
+        self.pressed_item = None
+        super().startDrag(actions)
+        self.clearSelection()
+        # Recover the active stamp after a one-off drag.
+        self.drag_finished.emit()
+
+    drag_finished = Signal()
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space) and self.currentItem():
+            self.picked.emit(self.currentItem())
+            return
+        super().keyPressEvent(event)
+
+
+class GraphTool(QPushButton):
+    def __init__(self,label,kind):
+        super().__init__()
+        self.setToolTip(label)
+        self.setAccessibleName(label)
+        self.kind = kind
+        self.start = None
+    def mousePressEvent(self,event):
+        self.start = event.position().toPoint()
+        super().mousePressEvent(event)
+    def mouseMoveEvent(self,event):
+        if self.kind and self.start is not None and event.buttons() & Qt.LeftButton and (event.position().toPoint()-self.start).manhattanLength()>8:
+            mime = QMimeData()
+            mime.setData("application/x-pmnext-component",self.kind.encode("utf-8"))
+            drag = QDrag(self)
+            drag.setMimeData(mime)
+            self.setDown(False)
+            self.start = None
+            drag.exec(Qt.CopyAction)
+            return
+        super().mouseMoveEvent(event)
+
 
 class WorkspacePage(QWidget):
 
@@ -658,53 +804,43 @@ class WorkspacePage(QWidget):
             "pageDescription"
         )
 
-        layout.addWidget(self.summary)
+        header = QHBoxLayout()
+        header.addWidget(self.summary, 1)
+        layout.addLayout(header)
 
         # Herramientas.
 
-        self.catalog = QWidget()
-        tools = QHBoxLayout(self.catalog)
-        tools.setContentsMargins(0, 0, 0, 0)
-        for title, table in (("Locaciones", "locaciones"), ("Entidades", "entidades")):
-            button = QPushButton(make_icon("catalog_add"), title)
-            button.setToolTip("Crear locación" if table == "locaciones" else "Crear entidad")
-            button.clicked.connect(lambda checked=False, key=table: self.open_catalog(key))
-            tools.addWidget(button)
-        gallery = QPushButton("Biblioteca gráfica")
         self.gallery = Gallery(self)
-        self.gallery.accepted.connect(self.apply_gallery)
-        gallery.clicked.connect(self.open_gallery)
-        tools.addWidget(gallery)
-        tools.addStretch()
-        self.catalog.setEnabled(False)
-        layout.addWidget(self.catalog)
-        toolbar = QHBoxLayout()
-
-        select = QPushButton("Seleccionar")
-        pan = QPushButton("Mover lienzo")
-        fit = QPushButton("Ajustar")
-        minus = QPushButton("−")
-        plus = QPushButton("+")
-
+        self.gallery_button = QPushButton(make_icon("gallery"), "Biblioteca")
+        self.gallery_button.setToolTip("Biblioteca gráfica")
+        self.gallery_button.clicked.connect(self.open_gallery)
+        self.gallery_button.setFixedSize(138, 32)
+        self.gallery_button.setStyleSheet("padding: 0px 4px;")
+        self.gallery_button.setEnabled(False)
+        select, fit = QPushButton(), QPushButton()
+        self.configure_graph_button(select, "Seleccionar")
+        self.configure_graph_button(fit, "Ajustar")
+        self.select_button = select
+        select.setCheckable(True)
+        select.setChecked(True)
+        minus, plus = QPushButton("−"), QPushButton("+")
         self.zoom_label = QLabel("100%")
-
-        self.zoom_label.setMinimumWidth(55)
-
-        self.zoom_label.setAlignment(
-            Qt.AlignmentFlag.AlignCenter
-        )
-
-        toolbar.addWidget(select)
-        toolbar.addWidget(pan)
-        toolbar.addWidget(fit)
-
-        toolbar.addStretch()
-
+        self.zoom_label.setAlignment(Qt.AlignCenter)
+        zoom = QWidget()
+        zoom.setFixedSize(138, 32)
+        toolbar = QHBoxLayout(zoom)
+        toolbar.setContentsMargins(0,0,0,0)
+        toolbar.setSpacing(2)
+        for button, title in ((minus, "Alejar"), (plus, "Acercar")):
+            button.setFixedSize(34,32)
+            button.setStyleSheet("padding: 0px;")
+            button.setToolTip(title)
         toolbar.addWidget(minus)
-        toolbar.addWidget(self.zoom_label)
+        toolbar.addWidget(self.zoom_label, 1)
         toolbar.addWidget(plus)
-
-        layout.addLayout(toolbar)
+        self.fit_button = fit
+        header.addWidget(fit)
+        header.addWidget(zoom)
 
         # Escena grafica.
 
@@ -723,7 +859,86 @@ class WorkspacePage(QWidget):
         )
 
         self.view.edit_location.connect(lambda uid: self.open_catalog("locaciones", self.project.indice("locaciones", uid)))
-        layout.addWidget(self.view, 1)
+        canvas = QHBoxLayout()
+        canvas.setSpacing(6)
+        layout.addLayout(canvas, 1)
+        self.tool_strip = QScrollArea()
+        self.tool_strip.setFixedWidth(54)
+        self.tool_strip.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.tool_strip.setAlignment(Qt.AlignHCenter | Qt.AlignTop)
+        canvas.addWidget(self.tool_strip)
+        canvas.addWidget(self.view, 1)
+        self.quick_figures = QuickFigures()
+        grid = self.quick_figures
+        grid.setAccessibleName("Figuras para arrastrar al lienzo o a entidades")
+        grid.setViewMode(QListView.IconMode)
+        grid.setMovement(QListView.Static)
+        grid.setResizeMode(QListView.Adjust)
+        grid.setFixedWidth(138)
+        grid.setGridSize(QSize(62, 62))
+        grid.setIconSize(QSize(50, 50))
+        grid.setDragEnabled(True)
+        grid.setAcceptDrops(False)
+        grid.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        grid.setVerticalScrollMode(QListView.ScrollPerPixel)
+        for key, name in FIGURES.items():
+            item = QListWidgetItem(symbol(key), "")
+            item.setData(Qt.UserRole, key)
+            item.setData(Qt.AccessibleTextRole, name)
+            item.setToolTip(name)
+            grid.addItem(item)
+        grid.picked.connect(self.pick_quick)
+        grid.drag_finished.connect(self.restore_stamp)
+        side = QVBoxLayout()
+        side.setSpacing(5)
+        side.addWidget(self.gallery_button)
+        side.addWidget(grid, 1)
+        canvas.addLayout(side)
+        self.new_location = QPushButton(make_icon("catalog_add"), "Nueva locación", self.view)
+        self.new_location.setStyleSheet("padding: 4px 10px;")
+        self.new_location.setFixedSize(150, 34)
+        self.new_location.move(12, 12)
+        self.new_location.clicked.connect(self.create_location)
+        self.new_location.hide()
+        self.graph_buttons = {}
+        self.view.editor = self
+        self.view.viewport().grabGesture(Qt.PinchGesture)
+        self.custom_drag = False
+        self.graph_active = False
+        self.graph_node = None
+        self.graph_index = -1
+        self.graph_drag = None
+        self.graph_tool = None
+        self.graph_panel = QFrame()
+        self.graph_panel.setObjectName("graphPanel")
+        panel = QVBoxLayout(self.graph_panel)
+        panel.setContentsMargins(5,5,5,5)
+        panel.setSpacing(3)
+        hand = QPushButton()
+        self.configure_graph_button(hand, "Mover lienzo")
+        hand.setCheckable(True)
+        hand.clicked.connect(lambda: self.choose_graph_tool("Mover lienzo"))
+        self.graph_buttons["Mover lienzo"] = hand
+        panel.addWidget(select)
+        panel.addWidget(hand)
+        for label, kind in [("Editar gráfico", None), *[(t,t) for t in TOOLS]]:
+            button = GraphTool(label, kind)
+            button.setCheckable(True)
+            self.graph_buttons[kind] = button
+            button.clicked.connect(lambda checked=False,k=kind: self.choose_graph_tool(k))
+            self.configure_graph_button(button, label)
+            panel.addWidget(button)
+        for label in ("Color", "Borrar componente", "Original"):
+            button = QPushButton()
+            button.setCheckable(True)
+            self.graph_buttons[label] = button
+            self.configure_graph_button(button, label)
+            button.clicked.connect(lambda checked=False, k=label: self.choose_graph_tool(k))
+            panel.addWidget(button)
+        self.graph_panel.setFixedSize(48, 13 * 36 + 12 * 3 + 12)
+        self.tool_strip.setWidget(self.graph_panel)
+        self.tool_strip.hide()
+        grid.hide()
 
         # Los tipos de entidad no son estaciones del recorrido.
         self.entity_cards = QListWidget()
@@ -735,7 +950,7 @@ class WorkspacePage(QWidget):
         self.entity_cards.setHorizontalScrollMode(QListView.ScrollPerPixel)
         self.entity_cards.setAccessibleName("Entidades del modelo")
         self.entity_cards.itemDoubleClicked.connect(
-            lambda item: self.open_catalog("entidades", self.project.indice("entidades", item.data(Qt.UserRole))))
+            lambda item: self.open_catalog("entidades", self.project.indice("entidades", item.data(Qt.UserRole))) if item.data(Qt.UserRole) else None)
         self.entity_cards.setIconSize(QSize(36, 36))
         for target in (self.entity_cards, self.view):
             target.setAcceptDrops(True)
@@ -746,7 +961,7 @@ class WorkspacePage(QWidget):
 
         self.note = QLabel(
             "Arrastra los bloques para organizar el modelo. "
-            "Usa la rueda del ratón para acercar o alejar."
+            "Usa Ctrl + rueda o pellizca para cambiar el zoom."
         )
 
         self.note.setWordWrap(True)
@@ -754,11 +969,7 @@ class WorkspacePage(QWidget):
         layout.addWidget(self.note)
 
         select.clicked.connect(
-            self.view.select_mode
-        )
-
-        pan.clicked.connect(
-            self.view.pan_mode
+            lambda: (self.graph_exit(), self.view.select_mode())
         )
 
         fit.clicked.connect(
@@ -781,6 +992,26 @@ class WorkspacePage(QWidget):
             self.update_zoom
         )
 
+    def configure_graph_button(self, button, label):
+        names = {"Editar gráfico":"graph_edit", "Punto de entidad":"graph_point",
+                 "Contador":"graph_count", "Medidor":"results", "Correa / fila":"graph_belt",
+                 "Etiqueta":"graph_label", "Estado":"graph_state", "Región":"graph_region",
+                 "Color":"bucket", "Original":"graph_reset", "Borrar componente":"eraser",
+                 "Mover lienzo":"pan_cross", "Seleccionar":"hand", "Ajustar":"fit_view", "Biblioteca gráfica":"gallery"}
+        button.setObjectName("graphButton")
+        button.setText("")
+        button.setToolTip(label)
+        button.setAccessibleName(label)
+        button.setIcon(make_icon(names[label]))
+        button.setIconSize(QSize(22,22))
+        button.setFixedSize(36,36)
+        button.setStyleSheet("""
+            QPushButton#graphButton { padding: 0; margin: 0; border: 2px solid transparent; min-width: 32px; min-height: 32px; max-width: 32px; max-height: 32px; }
+            QPushButton#graphButton:hover { background: #135968; }
+            QPushButton#graphButton:checked { background: #193f78; border: 2px solid #60a5fa; }
+            QPushButton#graphButton:pressed { background: #265595; }
+        """)
+
     def update_zoom(self, zoom):
 
         self.zoom_label.setText(
@@ -795,14 +1026,28 @@ class WorkspacePage(QWidget):
         )
 
         self.entity_cards.setStyleSheet("""
-            QListWidget#entityCards { background: transparent; border: none; }
+            QListWidget#entityCards { background: transparent; border: 1px dashed %s; border-radius: 8px; }
             QListWidget#entityCards::item {
                 background: %s; border: 1px solid %s; border-radius: 7px; padding: 7px 14px;
             }
             QListWidget#entityCards::item:hover { background: %s; }
             QListWidget#entityCards::item:selected { background: %s; color: %s; }
-        """ % tuple(self.colors[k] for k in ("surface", "border", "hover", "selection", "selected_text")))
+        """ % tuple(self.colors[k] for k in ("border", "surface", "border", "hover", "selection", "selected_text")))
+        rail = """
+            QScrollBar:vertical { width: 4px; background: transparent; margin: 0; }
+            QScrollBar::handle:vertical { background: #627995; min-height: 28px; border-radius: 2px; }
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
+        """
+        self.tool_strip.setStyleSheet("QScrollArea {border: none; background: transparent;}" + rail)
+        self.quick_figures.setStyleSheet("""
+            QListWidget { padding: 2px; background: %s; border: 1px solid %s; border-radius: 8px; }
+            QListWidget::item { padding: 3px; border-radius: 6px; }
+            QListWidget::item:hover { background: #135968; }
+            QListWidget::item:selected { background: #193f78; }
+        """ % (self.colors["surface"], self.colors["border"]) + rail)
         self.view.colors = self.colors
+        self.graph_panel.setStyleSheet("QFrame#graphPanel { background: %s; border: 1px solid %s; border-radius: 9px; }" % (self.colors["surface"], self.colors["border"]))
 
         for node in self.nodes.values():
 
@@ -948,14 +1193,283 @@ class WorkspacePage(QWidget):
         self.gallery.raise_()
         self.gallery.activateWindow()
 
-    def apply_gallery(self):
-        if self.project and self.gallery.commit(self.project):
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key_Escape and self.graph_active and not event.isAutoRepeat():
+            self.graph_exit()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def restore_stamp(self):
+        if self.graph_tool in FIGURES:
+            self.quick_figures.item(list(FIGURES).index(self.graph_tool)).setSelected(True)
+
+    def pick_quick(self, item):
+        key = item.data(Qt.UserRole)
+        if self.graph_tool == key:
+            self.graph_exit()
+        else:
+            self.quick_figures.setCurrentItem(item)
+            item.setSelected(True)
+            self.choose_graph_tool(key)
+
+    def update_cursor(self):
+        icon = {"Color": "bucket", "Borrar componente": "eraser"}.get(self.graph_tool)
+        if icon:
+            cursor = QCursor(make_icon(icon, "#40bfff").pixmap(26, 26), 12, 12)
+        elif self.graph_tool in FIGURES or self.graph_tool == "Original":
+            cursor = QCursor(Qt.CrossCursor)
+        else:
+            cursor = None
+        for target in (self.view.viewport(), self.entity_cards.viewport()):
+            if cursor:
+                target.setCursor(cursor)
+            else:
+                target.unsetCursor()
+        for node in self.nodes.values():
+            node.setCursor(cursor or QCursor(Qt.OpenHandCursor))
+
+    def create_location(self):
+        figure = self.graph_tool if self.graph_tool in FIGURES else None
+        self.open_catalog("locaciones", figure=figure)
+
+    def choose_graph_tool(self, kind):
+        self.select_button.setChecked(False)
+        self.graph_drag = None
+        if kind not in FIGURES:
+            self.quick_figures.clearSelection()
+        if kind not in TOOLS and kind is not None:
+            self.graph_select(None)
+        for key, button in self.graph_buttons.items():
+            button.setChecked(key == kind)
+        self.graph_tool = kind
+        self.graph_active = True
+        if kind == "Mover lienzo":
+            self.update_cursor()
+            self.view.pan_mode()
+            self.note.setText("Arrastra para desplazar el lienzo. Esc o Seleccionar para volver a mover locaciones.")
+            return
+        self.view.select_mode()
+        self.update_cursor()
+        if kind in FIGURES:
+            self.note.setText(f"{FIGURES[kind]} · Espacio libre del lienzo → locación · Barra inferior → entidad · Sobre un elemento → reemplazar")
+            return
+        if kind == "Región":
+            self.note.setText("Región · Marca un área visual con un rectángulo punteado. Para quitarlo, pulsa su borde con Original.")
+            return
+        if kind == "Original":
+            self.note.setText("Original · Pulsa el borde punteado para quitar una región o la figura para restaurar su color. Esc para salir.")
+            return
+        if kind in ("Color", "Borrar componente"):
+            self.note.setText(kind + (" · Haz clic en cada componente para borrarlo." if kind == "Borrar componente" else " · Haz clic en una figura del lienzo o de la fila de entidades.") + " Esc para salir.")
+            return
+        self.note.setText(f"{kind} · Haz clic sobre la figura para colocar cada elemento. Usa Seleccionar para terminar." if kind else "Selecciona una locación para editar sus componentes, tamaño y giro.")
+
+    def graph_exit(self):
+        self.select_button.setChecked(True)
+        self.view.select_mode()
+        self.note.setText("Doble clic en el fondo para crear una locación sin figura. Arrastra una figura para asignarla.")
+        for button in self.graph_buttons.values():
+            button.setChecked(False)
+        self.graph_active = False
+        self.graph_drag = None
+        self.graph_tool = None
+        self.quick_figures.clearSelection()
+        self.update_cursor()
+        self.graph_select(None)
+
+    def graph_select(self, node):
+        if self.graph_node is not None:
+            self.graph_node.component_selected = -1
+            self.graph_node.editing = False
+            self.graph_node.update()
+        self.graph_node = node
+        self.graph_index = -1
+        if node is not None:
+            node.editing = True
+            node.update()
+
+    def graph_save(self, node):
+        uid = node.position_key.split(":")[1]
+        self.project.graficos[uid] = node.spec
+        node.figure = artwork(self.project.figuras.get(uid), node.spec)
+        node.update()
+        self.positions_changed.emit()
+
+    def graph_add(self, node, kind, pos):
+        text = ""
+        if kind == "Etiqueta":
+            text, ok = QInputDialog.getText(self,"Etiqueta","Texto")
+            if not ok or not text.strip():
+                return
+        self.graph_select(node)
+        x,y = self.graph_coords(pos)
+        node.spec.setdefault("items", []).append([kind,x,y,text.strip()[:40]])
+        self.graph_index = len(node.spec["items"])-1
+        node.component_selected = self.graph_index
+        self.graph_save(node)
+
+    @staticmethod
+    def graph_coords(pos):
+        return [max(0,min(100,round(v))) for v in ((pos.x()-150)/.92,(pos.y()-1)/.92)]
+
+    def graph_press(self,event):
+        if not getattr(self,"graph_active",False):
+            return False
+        point = event.position().toPoint()
+        if self.graph_tool in FIGURES or self.graph_tool in ("Color", "Original", "Borrar componente"):
+            self.apply_at(point, self.graph_tool)
+            return True
+        scene_pos = self.view.mapToScene(point)
+        node = self.graph_node
+        if node is not None and not self.graph_tool:
+            pos = node.mapFromScene(scene_pos)
+            for handle, point in node.handles().items():
+                if (point-pos).manhattanLength() < 9:
+                    self.graph_drag = (handle,node)
+                    return True
+        node = self.view.itemAt(event.position().toPoint())
+        if not isinstance(node,ModelNode) or node.kind != "location":
+            self.graph_select(None)
+            return False
+        if node is not self.graph_node:
+            self.graph_select(node)
+        pos = node.mapFromScene(scene_pos)
+        if self.graph_tool:
+            self.graph_add(node,self.graph_tool,pos)
+            return True
+        x,y = self.graph_coords(pos)
+        for i,item in reversed(list(enumerate(node.spec.get("items",[])))):
+            if abs(item[1]-x)<=8 and abs(item[2]-y)<=8:
+                self.graph_index = i
+                node.component_selected = i
+                node.update()
+                self.graph_drag = ("item",node)
+                return True
+        self.graph_index = -1
+        node.component_selected = -1
+        node.update()
+        return True
+
+    def graph_move(self,event):
+        if not self.graph_drag:
+            return False
+        handle,node = self.graph_drag
+        pos = node.mapFromScene(self.view.mapToScene(event.position().toPoint()))
+        if handle == "item":
+            node.spec["items"][self.graph_index][1:3] = self.graph_coords(pos)
+        elif handle == "rotate":
+            node.spec["angle"] = round(math.degrees(math.atan2(pos.y()-47,pos.x()-196))+90)%360
+        else:
+            a,b = handle
+            w = max(20,min(100,round(abs(pos.x()-196)*2/.92)))
+            h = max(20,min(100,round(abs(pos.y()-47)*2/.92)))
+            if a and b:
+                ratio = node.spec.get("width",100)/node.spec.get("height",100)
+                h = max(20,min(100,round(min(h,w/ratio))))
+                w = max(20,min(100,round(h*ratio)))
+            if a: node.spec["width"] = w
+            if b: node.spec["height"] = h
+        self.graph_save(node)
+        return True
+
+    def apply_at(self, point, tool):
+        node = self.view.itemAt(point)
+        scene_point = self.view.mapToScene(point)
+        if node is None and tool in FIGURES:
+            self.open_catalog("locaciones", figure=tool, position=scene_point)
+        elif isinstance(node, ModelNode) and node.kind == "location":
+            if tool == "Original" and self.remove_region(node, node.mapFromScene(scene_point)):
+                return
+            if tool == "Borrar componente":
+                self.erase_at(node, node.mapFromScene(scene_point))
+            else:
+                self.apply_figure(node.position_key.split(":")[1], tool)
+
+    def remove_region(self, node, pos):
+        x, y = (pos.x()-150)/.92, (pos.y()-1)/.92
+        items = node.spec.get("items", [])
+        for i in reversed(range(len(items))):
+            kind, cx, cy, _ = items[i]
+            if kind == "Región" and abs(max(abs(x-cx)-18, abs(y-cy)-13)) <= 3:
+                items.pop(i)
+                self.graph_save(node)
+                return True
+        return False
+
+    def erase_at(self, node, pos):
+        x, y = (pos.x()-150)/.92, (pos.y()-1)/.92
+        items = node.spec.get("items", [])
+        for i in reversed(range(len(items))):
+            kind, cx, cy, text = items[i]
+            w, h = {"Región": (18,13), "Correa / fila": (20,5),
+                    "Medidor": (5,11), "Contador": (10,7)}.get(kind, (6,6))
+            if kind == "Etiqueta":
+                font = QFont("Segoe UI")
+                font.setPixelSize(10)
+                font.setBold(True)
+                w = min(96, QFontMetrics(font).horizontalAdvance(text)+6)/2
+            if abs(x-cx) <= w+2 and abs(y-cy) <= h+2:
+                items.pop(i)
+                self.graph_save(node)
+                if not any(n.spec.get("items") for n in self.nodes.values() if n.kind == "location"):
+                    self.graph_exit()
+                break
+
+    def apply_figure(self, uid, tool):
+        if tool in FIGURES:
+            if assign(self.project.figuras, uid, tool):
+                self.catalog_changed.emit()
+            return
+        if tool not in ("Color", "Original") or not self.project.figuras.get(uid):
+            return
+        spec = deepcopy(self.project.graficos.get(uid, {}))
+        if tool == "Color":
+            color = QColorDialog.getColor(QColor(spec.get("color", "#369cf4")), self)
+            if not color.isValid():
+                return
+            spec["color"] = color.name()
+        else:
+            spec.pop("color", None)
+        if assign(self.project.graficos, uid, spec or None):
             self.catalog_changed.emit()
 
     def eventFilter(self, obj, event):
+        if obj is self.entity_cards.viewport() and event.type() in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick):
+            if event.button() == Qt.LeftButton:
+                item = self.entity_cards.itemAt(event.position().toPoint())
+                uid = item.data(Qt.UserRole) if item else None
+                tool = self.graph_tool
+                if tool in FIGURES or tool in ("Color", "Original"):
+                    if uid:
+                        self.apply_figure(uid, tool)
+                    elif tool in FIGURES and event.type() == QEvent.MouseButtonPress:
+                        self.open_catalog("entidades", figure=tool)
+                    return True
+                if item and not uid and event.type() == QEvent.MouseButtonPress:
+                    self.open_catalog("entidades")
+                    return True
+        if event.type() == QEvent.DragLeave and self.custom_drag:
+            self.custom_drag = False
+            event.accept()
+            return True
+        if event.type() == QEvent.Drop:
+            self.custom_drag = False
         if event.type() not in (QEvent.DragEnter, QEvent.DragMove, QEvent.Drop):
             return super().eventFilter(obj, event)
-        if not self.project or event.source() is not self.gallery.grid or not event.mimeData().hasFormat(MIME):
+        if self.project and obj is self.view.viewport() and event.mimeData().hasFormat("application/x-pmnext-component"):
+            kind = bytes(event.mimeData().data("application/x-pmnext-component")).decode("utf-8")
+            node = self.view.itemAt(event.position().toPoint())
+            if kind in TOOLS and (event.type() == QEvent.DragEnter or isinstance(node,ModelNode) and node.kind == "location"):
+                self.custom_drag = event.type() != QEvent.Drop
+                event.acceptProposedAction()
+                if event.type() == QEvent.Drop:
+                    self.choose_graph_tool(kind)
+                    self.graph_add(node,kind,node.mapFromScene(self.view.mapToScene(event.position().toPoint())))
+            else:
+                event.ignore()
+            return True
+        if not self.project or event.source() not in (self.gallery.grid, self.quick_figures) or not event.mimeData().hasFormat(MIME):
             return False
         key = bytes(event.mimeData().data(MIME)).decode("ascii", "ignore")
         pos = event.position().toPoint()
@@ -968,46 +1482,83 @@ class WorkspacePage(QWidget):
             item = self.entity_cards.itemAt(pos)
             if item:
                 uid = item.data(Qt.UserRole)
-        if key not in FIGURES or (not uid and event.type() != QEvent.DragEnter):
+        empty = obj is self.entity_cards.viewport() or self.view.itemAt(pos) is None
+        if key not in FIGURES or (not uid and not empty and event.type() != QEvent.DragEnter):
             event.ignore()
             return True
+        self.custom_drag = event.type() != QEvent.Drop
         event.setDropAction(Qt.CopyAction)
         event.accept()
-        if event.type() == QEvent.Drop and assign(self.project.figuras, uid, key):
+        if event.type() == QEvent.Drop:
             self.gallery.reject()
-            self.catalog_changed.emit()
+            if uid:
+                self.apply_figure(uid, key)
+            else:
+                location = obj is self.view.viewport()
+                table = "locaciones" if location else "entidades"
+                position = self.view.mapToScene(pos) if location else None
+                project = self.project
+                def create_after_drop():
+                    if self.project is project:
+                        self.open_catalog(table, figure=key, position=position)
+                QTimer.singleShot(0, self, create_after_drop)
         return True
 
-    def open_catalog(self, tabla, index=None):
+    def open_catalog(self, tabla, index=None, figure=None, position=None):
         from ..widgets.catalog_editor import CatalogEditor
 
         if self.project is None:
             return
         dialog = CatalogEditor(self, tabla, index)
+        if figure:
+            dialog.figure = figure
+            dialog.update_figure()
+            dialog.inicial = dialog.snapshot()
         if dialog.exec():
+            if position is not None and tabla == "locaciones":
+                key = self.project.clave_grafica("location", len(self.project.locaciones)-1)
+                self.project.posiciones_graficas[key] = [position.x()-122, position.y()-47]
             self.catalog_changed.emit()
         dialog.deleteLater()
 
     def set_project(self, project):
+        self.view.motion.stop()
+        self.view.stop_pan()
+        same = project is not None and self.project is project
+        center = self.view.mapToScene(self.view.viewport().rect().center())
+        active = self.graph_active
+        restore = active and project is not None and self.project is project
+        tool = self.graph_tool
+        self.graph_exit()
+        self.tool_strip.setVisible(project is not None)
+        self.quick_figures.setVisible(project is not None)
+
         self.gallery.hide()
-        self.catalog.setEnabled(project is not None)
+        self.gallery_button.setEnabled(project is not None)
+        self.new_location.setVisible(project is not None)
+        self.new_location.raise_()
 
         self.project = project
         self.entity_cards.clear()
         for row in project.entidades if project else ():
-            icon = symbol(project.figuras.get(row["id"]))
+            icon = artwork(project.figuras.get(row["id"]), project.graficos.get(row["id"], {}))
             card = QListWidgetItem(make_icon("entities") if icon.isNull() else icon, row["nombre"])
             card.setData(Qt.UserRole, row["id"])
             card.setToolTip("Doble clic para editar la entidad")
             self.entity_cards.addItem(card)
-        self.entity_cards.setVisible(bool(self.entity_cards.count()))
+        if project is not None:
+            slot = QListWidgetItem(make_icon("catalog_add"), "Nueva entidad")
+            slot.setToolTip("Haz clic o suelta aquí una figura para crear una entidad")
+            self.entity_cards.addItem(slot)
+        self.entity_cards.setVisible(project is not None)
 
         self.connections.clear()
         self.nodes.clear()
 
         self.scene.clear()
 
-        self.view.reset_zoom()
+        if not same:
+            self.view.reset_zoom()
 
         if project is None:
 
@@ -1052,11 +1603,10 @@ class WorkspacePage(QWidget):
                 y,
             )
 
-            node.marker = project.marcadores.get(location["id"])
-            icon = symbol(project.figuras.get(location["id"]))
+            node.spec = deepcopy(project.graficos.get(location["id"], {}))
+            icon = artwork(project.figuras.get(location["id"]), node.spec)
             node.figure = None if icon.isNull() else icon
-            if not node.figure:
-                node.body.setWidth(180)
+
             locations[name] = node
 
         # ==========================================
@@ -1197,7 +1747,7 @@ class WorkspacePage(QWidget):
         )
 
         note = (
-            "Arrastra las locaciones para moverlas. Haz doble clic en una locación o entidad para editarla."
+            "Doble clic en el fondo para crear una locación sin figura. Doble clic en una locación o entidad para editarla."
         )
 
         if omitted:
@@ -1206,7 +1756,15 @@ class WorkspacePage(QWidget):
                 f" Referencias sin representar: {omitted}."
             )
 
-        self.note.setText(note)
+        if restore:
+            if tool in FIGURES:
+                self.quick_figures.setCurrentRow(list(FIGURES).index(tool))
+            self.choose_graph_tool(tool)
+        else:
+            self.note.setText(note)
+        if same and not self._needs_fit:
+            self.view.centerOn(center)
+            return
 
         self._needs_fit = True
 
@@ -1224,6 +1782,7 @@ class WorkspacePage(QWidget):
             self._needs_fit = False
 
             self.view.fit_model()
+            self.view.ensure_room(self.view.transform().m11())
 
     def showEvent(self, event):
 

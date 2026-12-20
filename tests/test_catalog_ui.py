@@ -1,5 +1,5 @@
 import pytest
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QPoint
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QPushButton
 from src.promodel_next.ui.pages.workspace_page import WorkspacePage
@@ -34,7 +34,7 @@ def test_ignorar_seleccion(page):
         dialog.reject()
 
     QTimer.singleShot(0, check)
-    page.catalog.findChildren(QPushButton)[0].click()
+    QTest.mouseDClick(page.view.viewport(), Qt.LeftButton, pos=page.view.viewport().rect().topLeft() + QPoint(20, 20))
     assert result == [(None, "")]
 
 

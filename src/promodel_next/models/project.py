@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, asdict, fields
 
 
 FORMAT_NAME = "promodel-next"
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 
 CAMPOS_TABLAS = {
@@ -48,7 +48,7 @@ class Project:
     archivo_origen: str = ""
     importacion_parcial: bool = False
 
-    marcadores: dict[str, str] = field(default_factory=dict)
+    graficos: dict[str, dict] = field(default_factory=dict)
     figuras: dict[str, str] = field(default_factory=dict)
     posiciones_graficas: dict[str, list[float]] = field(
         default_factory=dict
@@ -151,11 +151,13 @@ class Project:
                             f"Valor invalido: {tabla}[{indice}]"
                         )
 
-        if (not isinstance(self.marcadores, dict)
-                or not self.marcadores.keys() <= {r["id"] for r in self.locaciones}
-                or any(v not in ("izquierda", "centro", "derecha") for v in self.marcadores.values())):
-            raise ValueError("Marcador de entidad inválido")
         destinos = {r["id"] for r in self.locaciones + self.entidades}
+        locations = {r["id"] for r in self.locaciones}
+        if not isinstance(self.graficos, dict) or not self.graficos.keys() <= destinos:
+            raise ValueError("Destino gráfico inválido")
+        from .graphics import validate
+        for uid, spec in self.graficos.items():
+            validate(spec, uid in locations)
         if not isinstance(self.figuras, dict) or not self.figuras.keys() <= destinos:
             raise ValueError("Destino de figura inválido")
         for clave in self.figuras.values():
@@ -237,7 +239,7 @@ class Project:
 
         version = data.get("version_esquema")
 
-        if type(version) is not int or version not in (1, 2, 3, 4, SCHEMA_VERSION):
+        if type(version) is not int or version not in (1, 2, 3, 4, 5, SCHEMA_VERSION):
             raise ValueError(
                 f"Version de esquema no compatible: {version}"
             )
@@ -253,6 +255,17 @@ class Project:
             if "marcadores" in contenido:
                 raise ValueError("Marcadores en versión anterior")
             contenido = dict(contenido, marcadores={})
+        if version < 6:
+            contenido = dict(contenido)
+            old = contenido.pop("marcadores", None)
+            if "graficos" in contenido or not isinstance(old, dict):
+                raise ValueError("Marcadores inválidos")
+            positions = {"izquierda": 18, "centro": 50, "derecha": 82}
+            contenido["graficos"] = {}
+            for uid, side in old.items():
+                if not isinstance(side, str) or side not in positions:
+                    raise ValueError("Punto de entidad inválido")
+                contenido["graficos"][uid] = {"items": [["Punto de entidad", positions[side], 12, ""]]}
         if version < 4:
             if "figuras" in contenido:
                 raise ValueError("Campo inesperado en esquema anterior")

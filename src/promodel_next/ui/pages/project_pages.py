@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...models.project import CAMPOS_TABLAS
+from ..widgets.composer import artwork
 from ..widgets.gallery import assign, choose, FIGURES, symbol
 from ...models.builder import editar
 
@@ -445,6 +446,7 @@ class TablePage(QWidget):
             triggers = QAbstractItemView.EditTrigger
             self.table.setEditTriggers(triggers.EditKeyPressed | triggers.AnyKeyPressed | triggers.DoubleClicked)
             self.table.setItemDelegate(CatalogDelegate(self))
+            self.table.horizontalHeader().moveSection(len(self.fields)-1, 0)
             self.table.clicked.connect(self.start_edit)
             self.table.installEventFilter(self)
             note.setText(self.hint)
@@ -534,7 +536,7 @@ class TablePage(QWidget):
                 if field == "Figura":
                     value = project.figuras.get(record["id"])
                     item.setText(FIGURES.get(value, "Elegir…"))
-                    item.setIcon(symbol(value))
+                    item.setIcon(artwork(value, project.graficos.get(record["id"], {})))
                     item.setFlags(item.flags() & ~Qt.ItemIsEditable)
                 item.setTextAlignment(
                     Qt.AlignmentFlag.AlignLeft

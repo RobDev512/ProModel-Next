@@ -42,14 +42,12 @@ class CatalogEditor(QDialog):
         self.pick.setAutoDefault(False)
         self.pick.clicked.connect(self.choose_figure)
         form.addRow("Figura", self.pick)
+        self.spec = self.project.graficos.get(row.get("id"), {})
         self.update_figure()
-        self.marker = Selector()
-        self.marker.addItem("Sin marcador", None)
-        for pos in ("izquierda", "centro", "derecha"):
-            self.marker.addItem("X · " + pos.capitalize(), pos)
-        if tabla == "locaciones":
-            form.addRow("Posición de entidad", self.marker)
-            self.marker.setCurrentIndex(self.marker.findData(self.project.marcadores.get(row.get("id"))) if row.get("id") in self.project.marcadores else 0)
+        edit = QPushButton("Editar gráfico…")
+        edit.setAutoDefault(False)
+        edit.clicked.connect(self.compose)
+        form.addRow("Diseño", edit)
         self.inicial = self.snapshot()
         if not nuevo:
             aviso = QLabel("Al cambiar el nombre, revisa las expresiones de lógica. Solo se actualizan las referencias directas.")
@@ -74,16 +72,27 @@ class CatalogEditor(QDialog):
         self.guardar.clicked.connect(lambda: self.aplicar(False))
         self.nombre.setFocus()
 
+    def compose(self):
+        from .composer import Composer
+        dialog = Composer(self, self.figure, self.spec, self.tabla == "locaciones")
+        if dialog.exec():
+            if not dialog.spec.get("items"):
+                dialog.spec.pop("items", None)
+            self.spec = dialog.spec
+            self.update_figure()
+        dialog.deleteLater()
+
     def choose_figure(self):
         self.figure = choose(self, self.figure)
         self.update_figure()
 
     def update_figure(self):
         self.pick.setText(FIGURES.get(self.figure, "Elegir figura…"))
-        self.pick.setIcon(symbol(self.figure))
+        from .composer import artwork
+        self.pick.setIcon(artwork(self.figure, self.spec))
 
     def snapshot(self):
-        return self.valores(), self.figure, self.marker.currentData()
+        return self.valores(), self.figure, self.spec
 
     def valores(self):
         return {key: field.text() for key, field in self.inputs.items()}
@@ -118,8 +127,7 @@ class CatalogEditor(QDialog):
                 changed = editar(*args, **values)
                 uid = getattr(self.project, self.tabla)[-1 if self.indice is None else self.indice]["id"]
                 changed |= assign(self.project.figuras, uid, self.figure)
-                if self.tabla == "locaciones":
-                    changed |= assign(self.project.marcadores, uid, self.marker.currentData())
+                changed |= assign(self.project.graficos, uid, self.spec or None)
                 if not changed:
                     super().reject()
                     return

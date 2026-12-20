@@ -8,21 +8,30 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
-### Planeado - Pre-Alpha 4: Visual Builder
+### Visual Builder 15 · 2026-12-19
 
-- Biblioteca propia de elementos graficos SVG.
-- Iconos modernos de maquinaria industrial.
-- Iconos de almacenamiento, transporte y personas.
-- Robots, herramientas y equipos de produccion.
-- Figuras geometricas y elementos decorativos.
-- Contadores, indicadores y niveles visuales.
-- Paleta de herramientas de construccion.
-- Modos de visualizacion esquematico, grafico e hibrido.
-- Creacion, edicion y eliminacion de elementos.
-- Edicion de propiedades del modelo.
-- Conexiones manuales.
-- Identificadores permanentes de elementos.
-- Importacion de graficos personalizados.
+- Ajustar está junto a Alejar. Los deltas de desplazamiento de ambos ejes se consumen en el mismo evento, sin temporizador de inercia. El zoom sigue animado.
+- Vuelven la restauración de ventana, el redimensionamiento, el movimiento por la barra de título y el guardado de geometría. El mínimo se calcula por monitor. Se mantiene el cambio de pantalla por menú y atajo.
+- El esquema permanece en 6. Validación manual en docs/PRUEBAS_VB15.md.
+
+
+### Visual Builder 14 · 2026-12-19
+
+- Zoom progresivo, combinación de desplazamientos en dos ejes y margen adicional de navegación.
+- Selección, desplazamiento y ajuste en la barra izquierda. Biblioteca y zoom alineados con la paleta derecha. Nueva locación permanece fija en el lienzo.
+- Ver > Mover a la siguiente pantalla mediante Ctrl+Mayús+M. Conserva el modo maximizado.
+- Pruebas de regresión en docs/PRUEBAS_VB14.md. El formato de archivo sigue en 6.
+
+### Pre-Alpha 4 en desarrollo · Visual Builder 13 · 2026-12-19
+
+- VB13 reúne Seleccionar, Ajustar y la galería en una fila. Un segundo clic desactiva la figura elegida. La mano desplaza el lienzo incluso desde un bloque. Esc devuelve el control a Seleccionar.
+- Doble clic sobre el fondo en modo Seleccionar abre una locación sin figura en esa posición. Nueva entidad sigue en la barra inferior.
+- La ventana principal inicia maximizada en el área útil y bloquea la restauración manual. Los formularios conservan su tamaño independiente.
+- VB10–12 incorporaron paletas laterales, herramientas persistentes, borrador, color y creación por zona con clic o arrastre.
+- VB05–09 incorporaron 24 SVG, asignaciones desde tablas y formularios, editor gráfico e indicadores de locación.
+- VB01–04 incorporaron edición de catálogos, validaciones e identificadores persistentes.
+
+El esquema sigue en 6. La versión visible sigue en 0.1.0-prealpha.3 mientras se valida la siguiente entrega. Consulta docs/ROADMAP.md para los pendientes.
 
 ### Compatibilidad futura
 
@@ -100,8 +109,8 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [0.1.0-prealpha.2] - 2026-11-25
 
-**Nombre:** Project Foundation  
-**Estado:** Pre-Alpha #2  
+**Nombre:** Project Foundation<br>
+**Estado:** Pre-Alpha #2<br>
 **Distribución:** Interna
 
 ### Agregado
@@ -195,8 +204,8 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [0.1.0-prealpha.1] - 2026-11-25
 
-**Nombre:** The Beginning  
-**Estado:** Pre-Alpha #1  
+**Nombre:** The Beginning<br>
+**Estado:** Pre-Alpha #1<br>
 **Distribución:** Interna
 
 ### Agregado

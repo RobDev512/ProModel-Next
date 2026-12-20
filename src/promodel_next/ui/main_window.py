@@ -1,3 +1,4 @@
+from math import ceil, hypot, isfinite
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QSettings, QSize
@@ -36,6 +37,21 @@ from .pages.project_pages import OverviewPage, TablePage, titulo
 from .pages.workspace_page import WorkspacePage
 
 
+def window_minimum(pixels, available, millimeters):
+    """Estimate a 14.5-inch diagonal using Qt logical pixels and monitor dimensions."""
+    diagonal = hypot(millimeters.width(), millimeters.height()) / 25.4
+    if not (isfinite(diagonal) and 5 <= diagonal <= 150 and min(millimeters.width(), millimeters.height()) > 0):
+        diagonal = hypot(pixels.width(), pixels.height()) / 96
+    factor = 14.5 / diagonal
+    width = ceil(pixels.width() * factor)
+    height = ceil(pixels.height() * factor)
+    # Allow room to move the title bar on small displays.
+    limit = min(1, max(1, available.width()-48) / width,
+                max(1, available.height()-48) / height)
+    return QSize(min(available.width(), max(950, int(width * limit))),
+                 min(available.height(), max(640, int(height * limit))))
+
+
 class MainWindow(FramelessMainWindow):
 
     def __init__(self):
@@ -62,9 +78,9 @@ class MainWindow(FramelessMainWindow):
             type=list,
         )
 
+        self._sizing_screen = None
+        self._screen_hooked = False
         self.resize(1280, 800)
-        self.setMinimumSize(950, 600)
-
         self.create_actions()
         self.window_header = WindowHeader(self)
         self.setMenuWidget(self.window_header)
@@ -244,6 +260,14 @@ class MainWindow(FramelessMainWindow):
         self.theme_action.triggered.connect(self.toggle_theme)
 
         ver.addAction(self.theme_action)
+        self.monitor_action = QAction("Mover a la siguiente pantalla", self)
+        self.monitor_action.setShortcut(QKeySequence("Ctrl+Shift+M"))
+        self.monitor_action.triggered.connect(self.next_screen)
+        ver.addAction(self.monitor_action)
+        ver.aboutToShow.connect(self.update_monitor_action)
+        QApplication.instance().screenAdded.connect(self.update_monitor_action)
+        QApplication.instance().screenRemoved.connect(self.update_monitor_action)
+        self.update_monitor_action()
 
         ayuda = self.app_menu_bar.addMenu("Ayuda")
 
@@ -255,6 +279,60 @@ class MainWindow(FramelessMainWindow):
     # ==================================================
     # BARRA DE HERRAMIENTAS
     # ==================================================
+
+    def update_monitor_action(self):
+        self.monitor_action.setEnabled(len(QApplication.screens()) > 1)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        handle = self.windowHandle()
+        if handle and not self._screen_hooked:
+            handle.screenChanged.connect(self.sync_monitor)
+            self._screen_hooked = True
+        self.sync_monitor(self.screen())
+
+    def sync_monitor(self, screen):
+        if not screen:
+            return
+        if self._sizing_screen is not screen:
+            if self._sizing_screen is not None:
+                try:
+                    self._sizing_screen.availableGeometryChanged.disconnect(self.refresh_minimum)
+                    self._sizing_screen.physicalSizeChanged.disconnect(self.refresh_minimum)
+                except RuntimeError:
+                    pass
+            self._sizing_screen = screen
+            screen.availableGeometryChanged.connect(self.refresh_minimum)
+            screen.physicalSizeChanged.connect(self.refresh_minimum)
+        self.refresh_minimum()
+
+    def refresh_minimum(self):
+        screen = self._sizing_screen
+        area = screen.availableGeometry()
+        minimum = window_minimum(screen.size(), area.size(), screen.physicalSize())
+        self.setMinimumSize(minimum)
+        if not self.isMaximized() and not self.isMinimized():
+            self.resize(self.size().boundedTo(area.size()).expandedTo(minimum))
+
+    def next_screen(self):
+        screens = QApplication.screens()
+        if len(screens) < 2:
+            return
+        target = screens[(screens.index(self.screen()) + 1) % len(screens)]
+        maximized = self.isMaximized()
+        if maximized:
+            self.showNormal()
+        self.setMinimumSize(0, 0)
+        area = target.availableGeometry()
+        rect = self.geometry()
+        rect.setSize(rect.size().boundedTo(area.size()))
+        rect.moveCenter(area.center())
+        self.setGeometry(rect)
+        if self.screen() is not target:
+            self.windowHandle().setScreen(target)
+        self.sync_monitor(target)
+        if maximized:
+            self.showMaximized()
 
     def create_toolbar(self):
 

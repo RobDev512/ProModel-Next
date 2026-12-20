@@ -32,9 +32,37 @@ class Selector(QComboBox):
     def __init__(self):
         super().__init__()
         self.setObjectName("selector")
+        self.popup = QListWidget()
+        self.popup.setWindowFlags(Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        self.popup.setObjectName("categoryPopup")
+        self.destroyed.connect(self.popup.deleteLater)
+        self.popup.setItemDelegate(Options(self))
+        self.popup.setMouseTracking(True)
+        self.popup.itemClicked.connect(self.select_option)
+        self.popup.itemActivated.connect(self.select_option)
         self.setView(QListView())
         self.view().setMouseTracking(True)
         self.setItemDelegate(Options(self))
+
+    def select_option(self, item):
+        self.setCurrentIndex(self.popup.row(item))
+        self.popup.hide()
+
+    def showPopup(self):
+        from PySide6.QtGui import QPainterPath, QRegion
+        pop = self.popup
+        pop.clear()
+        pop.addItems([self.itemText(i) for i in range(self.count())])
+        pop.setCurrentRow(self.currentIndex())
+        point = self.mapToGlobal(QPoint(0, self.height()+3))
+        space = self.screen().availableGeometry().bottom()-point.y()
+        height = min(34*self.count()+12, max(46, space))
+        pop.setGeometry(point.x(), point.y(), self.width(), height)
+        path = QPainterPath()
+        path.addRoundedRect(0, 0, self.width(), height, 9, 9)
+        pop.setMask(QRegion(path.toFillPolygon().toPolygon()))
+        pop.show()
+        pop.setFocus()
 
     def paintEvent(self, event):
         super().paintEvent(event)
@@ -96,14 +124,11 @@ class Gallery(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 16, 18, 16)
         layout.setSpacing(10)
-        self.target = Selector()
-        self.target.setMinimumContentsLength(16)
-        self.target.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.target.setAccessibleName("Asignar a")
-        self.heading = QLabel("Elige un destino o arrastra una figura al bloque o tarjeta del lienzo")
+        self.fixed = False
+        self.current = None
+        self.heading = QLabel("Arrastra una figura a una locación o a una tarjeta de entidad.")
         self.heading.setWordWrap(True)
         layout.addWidget(self.heading)
-        layout.addWidget(self.target)
         filters = QHBoxLayout()
         self.search = QLineEdit()
         self.search.setPlaceholderText("Buscar figura…")
@@ -128,7 +153,7 @@ class Gallery(QDialog):
         actions = QHBoxLayout()
         self.remove = QPushButton("Quitar figura")
         self.apply = QPushButton("Aplicar")
-        cancel = QPushButton("Cancelar")
+        self.cancel = cancel = QPushButton("Cerrar")
         actions.addWidget(self.remove)
         actions.addStretch()
         actions.addWidget(self.apply)
@@ -139,27 +164,26 @@ class Gallery(QDialog):
         cancel.clicked.connect(self.reject)
         self.apply.clicked.connect(self.accept)
         self.remove.clicked.connect(self.clear_choice)
-        self.target.currentIndexChanged.connect(self.refresh)
         self.search.textChanged.connect(self.refresh)
         self.category.currentIndexChanged.connect(self.refresh)
         self.grid.currentItemChanged.connect(self.update_action)
 
-    def prepare(self, project):
-        self.grid.setDragDropMode(QListWidget.DragOnly)
-        self.saved = project.figuras.copy()
-        self.target.clear()
-        for label, rows in (("Locación", project.locaciones), ("Entidad", project.entidades)):
-            for row in rows:
-                self.target.addItem(f"{label} · {row['nombre']}", row["id"])
-        self.target.setCurrentIndex(-1)
-        self.target.setPlaceholderText("Selecciona una locación o entidad")
+    def prepare(self, project=None, *, fixed=False, current=None):
+        self.fixed = fixed
+        self.current = current
+        self.grid.setDragEnabled(not fixed)
+        self.remove.setVisible(fixed)
+        self.apply.setVisible(fixed)
+        self.cancel.setText("Cancelar" if fixed else "Cerrar")
+        if fixed:
+            self.heading.setText("Elige una figura")
         self.search.clear()
         self.category.setCurrentIndex(0)
         self.refresh()
 
     def refresh(self):
         self.grid.clear()
-        current = self.saved.get(self.target.currentData())
+        current = self.current
         group = GROUPS.get(self.category.currentText(), FIGURES)
         for key, name in group.items():
             if fold(self.search.text()) in fold(name):
@@ -170,45 +194,24 @@ class Gallery(QDialog):
                     self.grid.setCurrentItem(item)
         count = self.grid.count()
         status = f"{count} figuras" if count else "Sin coincidencias"
-        if self.target.currentData():
+        if self.fixed:
             status += "   ·   Figura actual: " + (FIGURES.get(current, "Desconocida") if current else "Ninguna")
-        elif not self.target.count():
-            status += "   ·   Crea una locación o entidad para asignarle una figura."
         self.info.setText(status)
         self.remove.setEnabled(bool(current))
         self.update_action()
 
     def update_action(self):
         item = self.grid.currentItem()
-        uid = self.target.currentData()
-        self.apply.setEnabled(bool(uid and item and item.data(Qt.UserRole) != self.saved.get(uid)))
+        self.apply.setEnabled(bool(self.fixed and item and item.data(Qt.UserRole) != self.current))
 
     def clear_choice(self):
         self.grid.setCurrentItem(None)
         self.accept()
 
-    def commit(self, project):
-        uid = self.target.currentData()
-        item = self.grid.currentItem()
-        if not uid:
-            return False
-        if item is None:
-            return project.figuras.pop(uid, None) is not None
-        key = item.data(Qt.UserRole)
-        if project.figuras.get(uid) == key:
-            return False
-        project.figuras[uid] = key
-        return True
-
 
 def choose(parent, current):
     dialog = Gallery(parent)
-    dialog.saved = {"fixed": current}
-    dialog.heading.setText("Elige una figura")
-    dialog.target.hide()
-    dialog.target.addItem("Elemento", "fixed")
-    dialog.grid.setDragEnabled(False)
-    dialog.refresh()
+    dialog.prepare(fixed=True, current=current)
     result = current
     if dialog.exec():
         item = dialog.grid.currentItem()

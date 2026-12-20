@@ -4,6 +4,23 @@ from PySide6.QtSvg import QSvgRenderer
 
 
 ICONS = {
+    "pan_cross": '<path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/>',
+    "fit_view": '<path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>',
+    "hand": '<path d="M7 13V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7c0 9-10 9-13 4l-4-6q-1-3 2-2l3 3Z"/>',
+    "gallery": '<rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="9" r="2"/><path d="m3 18 5-5 3 3 5-6 6 7"/>',
+    "graph_edit": '<path d="M4 3l15 10-7 1-3 7Z"/>',
+    "graph_point": '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 8 8 8m0-8-8 8"/>',
+    "graph_count": '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 9h3v6H7Zm7 0h3v6h-3Z"/>',
+    "graph_belt": '<rect x="2" y="7" width="20" height="10" rx="3"/><path d="M7 7v10m5-10v10m5-10v10"/>',
+    "graph_label": '<path d="M4 5h16M12 5v15M8 20h8"/>',
+    "graph_state": '<circle cx="12" cy="12" r="7"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2"/>',
+    "graph_region": '<path stroke-dasharray="3 3" d="M3 3h18v18H3Z"/>',
+    "bucket": '<path d="M3 13L13 3l8 8-10 10Z M6 2l8 8M4 13h15"/><path fill="#38bdf8" d="M20 15q-4 6 0 6t0-6Z"/>',
+    "eraser": '<path d="M3 14L14 3l7 7-10 11H9Z M8 9l7 7M10 21h11"/><path fill="#f48999" d="M3 14l5-5 7 7-5 5H9Z"/>',
+    "graph_color": '<path d="M12 3c-5 6-8 9-8 13a8 5 0 0 0 16 0c0-4-3-7-8-13Z"/>',
+    "graph_reset": '<path d="M4 10a8 8 0 1 1 1 8M4 3v7h7"/>',
+    "graph_delete": '<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
+
     "catalog_add": '<path d="M12 4v16M4 12h16"/>',
     "new": """
         <path d="M14 2H6a2 2 0 0 0-2 2v16

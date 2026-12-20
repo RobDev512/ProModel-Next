@@ -72,6 +72,6 @@ def eliminar(project, tabla, indice):
         raise ValueError("Este elemento está en uso en arribos o procesos.")
     if tabla == "locaciones":
         project.posiciones_graficas.pop(project.clave_grafica("location", indice), None)
-    project.marcadores.pop(rows[indice]["id"], None)
+    project.graficos.pop(rows[indice]["id"], None)
     project.figuras.pop(rows[indice]["id"], None)
     del rows[indice]

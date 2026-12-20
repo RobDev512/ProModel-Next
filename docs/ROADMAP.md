@@ -380,19 +380,19 @@ La compatibilidad sigue siendo experimental y parcial.
 
 ## Pre-Alpha #4 - Visual Builder
 
-- [ ] Biblioteca de elementos graficos originales.
-- [ ] Iconos industriales modernos.
+- [x] Biblioteca de elementos graficos originales.
+- [x] Iconos industriales modernos.
 - [ ] Figuras, textos y elementos decorativos.
 - [ ] Contadores e indicadores.
-- [ ] Paleta de herramientas graficas.
+- [x] Paleta de herramientas graficas.
 - [ ] Modo esquematico.
 - [ ] Modo grafico.
 - [ ] Modo hibrido.
-- [ ] Creacion y edicion de locaciones.
-- [ ] Creacion y edicion de entidades.
-- [ ] Eliminacion de elementos.
-- [ ] Edicion de propiedades.
-- [ ] Identificadores permanentes.
+- [x] Creacion y edicion de locaciones.
+- [x] Creacion y edicion de entidades.
+- [x] Eliminacion de elementos.
+- [x] Edicion de propiedades.
+- [x] Identificadores permanentes.
 - [ ] Conexiones manuales.
 - [ ] Graficos personalizados.
 
@@ -404,4 +404,13 @@ La compatibilidad sigue siendo experimental y parcial.
 - [ ] Validar archivos generados en ProModel 2016.
 - [ ] Comparar resultados de simulacion entre aplicaciones.
 
-Estado: pausa de desarrollo despues de Pre-Alpha #3.
+### Secuencia propuesta tras VB15 · 19 de diciembre de 2026
+
+1. Validar VB15 en Windows. Confirmar el gesto del touchpad, escalado al 125 y 150 %, minimizar, restaurar y arrastre sobre una locación. Ver docs/PRUEBAS_VB15.md.
+2. VB16 propuesto. Permitir componentes en toda la tarjeta. Preservar el aspecto de modelos antiguos. Comprobar creación, selección, movimiento, borrado, zoom y reapertura en ambas mitades. Si cambia el formato, versionar y probar la migración.
+3. Añadir controles de tamaño para región, correa y medidor. Incorporar deshacer y rehacer por operación completa, incluida una sola entrada por arrastre.
+4. Completar el catálogo con búsqueda lateral y más figuras. Definir los modos visuales y la importación de gráficos.
+5. Construir arribos y rutas editables con referencias estables y validación de destinos. Verificar guardado, reapertura y proyectos importados.
+6. Implementar motor de eventos discretos, ejecución reproducible e indicadores vinculados al estado real. Validar con modelos pequeños calculados a mano antes de comparar estadísticas.
+
+La selección de componentes y los indicadores actuales son gráficos. El contador y el medidor no leen una simulación. El cierre de Pre-Alpha 4 requiere revisar el alcance con Robert, completar pruebas de regresión y acordar versión y etiqueta.

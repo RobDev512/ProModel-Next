@@ -58,7 +58,7 @@ def test_migracion_esquema_1():
     for tabla in CAMPOS_TABLAS:
         for row in data["proyecto"][tabla]:
             del row["id"]
-    data["proyecto"].pop("marcadores")
+    data["proyecto"].pop("graficos")
     data["proyecto"].pop("figuras")
     data["version_esquema"] = 1
 
@@ -72,7 +72,7 @@ def test_migracion_esquema_1():
 
     assert project.to_dict()[
         "version_esquema"
-    ] == 5
+    ] == 6
 
 
 def test_guardar_posiciones(tmp_path):
