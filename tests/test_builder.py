@@ -8,11 +8,12 @@ def test_borrar_conserva_posicion(tmp_path):
     p = Project()
     for nombre in ("Fila", "Prensa"):
         editar(p, "locaciones", None, nombre, "inf")
-    p.posiciones_graficas = {"location:0": [45, 34], "location:1": [77, 88]}
+    clave = p.clave_grafica("location", 1)
+    p.posiciones_graficas = {p.clave_grafica("location", 0): [45, 34], clave: [77, 88]}
     eliminar(p, "locaciones", 0)
     path = tmp_path / "nuevo.pmnext"
     save_project(p, path)
-    assert load_project(path).posiciones_graficas == {"location:0": [77, 88]}
+    assert load_project(path).posiciones_graficas == {clave: [77, 88]}
 
 
 @pytest.mark.parametrize("nombre,cap", [("", "1"), ("EXIT", "1"), (" fila ", "1"),

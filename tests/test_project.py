@@ -80,6 +80,7 @@ def test_conservar_locaciones(tmp_path):
         "costos": "",
     })
 
+    project.asignar_ids()
     path = tmp_path / "Locaciones.pmnext"
 
     save_project(project, path)

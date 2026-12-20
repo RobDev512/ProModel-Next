@@ -1,8 +1,11 @@
+from copy import deepcopy
+from uuid import uuid4
+import re
 from dataclasses import dataclass, field, asdict, fields
 
 
 FORMAT_NAME = "promodel-next"
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 CAMPOS_TABLAS = {
@@ -49,6 +52,44 @@ class Project:
         default_factory=dict
     )
 
+    def asignar_ids(self):
+        """Completar registros nuevos o importados, conservando identidades existentes."""
+        for tabla in CAMPOS_TABLAS:
+            rows = getattr(self, tabla)
+            if not isinstance(rows, list):
+                raise ValueError(f"Tabla inválida: {tabla}")
+            for row in rows:
+                if not isinstance(row, dict):
+                    raise ValueError(f"Registro inválido: {tabla}")
+                if "id" not in row:
+                    row["id"] = uuid4().hex
+
+    def indice(self, tabla, identidad):
+        for i, row in enumerate(getattr(self, tabla)):
+            if row["id"] == identidad:
+                return i
+        raise ValueError("Registro desconocido")
+
+    def clave_grafica(self, tipo, indice):
+        if tipo == "exit":
+            return "exit:0"
+        filas = {"location": self.locaciones, "arrival": self.arribos}[tipo]
+        return f"{tipo}:{filas[indice]['id']}"
+
+    def migrar_indices(self):
+        """Convertir claves antiguas solo cuando corresponden a filas existentes."""
+        if not isinstance(self.posiciones_graficas, dict):
+            raise ValueError("Posiciones inválidas")
+        equivalencias = {"exit:0": "exit:0"}
+        for tipo, filas in (("location", self.locaciones), ("arrival", self.arribos)):
+            for i in range(len(filas)):
+                equivalencias[f"{tipo}:{i}"] = self.clave_grafica(tipo, i)
+        if not self.posiciones_graficas.keys() <= equivalencias.keys():
+            raise ValueError("Posición sin registro en proyecto anterior")
+        self.posiciones_graficas = {
+            equivalencias[key]: coord for key, coord in self.posiciones_graficas.items()
+        }
+
     def validar_estructura(self):
 
         campos_texto = (
@@ -75,6 +116,7 @@ class Project:
         if type(self.importacion_parcial) is not bool:
             raise ValueError("Indicador de importacion invalido")
 
+        vistos = set()
         for tabla, campos in CAMPOS_TABLAS.items():
 
             registros = getattr(self, tabla)
@@ -89,10 +131,17 @@ class Project:
                         f"Registro invalido: {tabla}[{indice}]"
                     )
 
-                if set(registro) != set(campos):
+                if set(registro) != set(campos) | {"id"}:
                     raise ValueError(
                         f"Campos invalidos: {tabla}[{indice}]"
                     )
+
+                identidad = registro["id"]
+                if not isinstance(identidad, str) or not re.fullmatch("[a-f0-9]{32}", identidad):
+                    raise ValueError(f"ID inválido en {tabla}[{indice}]")
+                if identidad in vistos:
+                    raise ValueError(f"ID duplicado en {tabla}[{indice}]")
+                vistos.add(identidad)
 
                 for valor in registro.values():
                     if not isinstance(valor, str):
@@ -111,12 +160,12 @@ class Project:
             )
 
         allowed = {
-            f"location:{index}"
+            self.clave_grafica("location", index)
             for index in range(len(self.locaciones))
         }
 
         allowed.update(
-            f"arrival:{index}"
+            self.clave_grafica("arrival", index)
             for index in range(len(self.arribos))
         )
 
@@ -176,7 +225,7 @@ class Project:
 
         version = data.get("version_esquema")
 
-        if type(version) is not int or version not in (1, SCHEMA_VERSION):
+        if type(version) is not int or version not in (1, 2, SCHEMA_VERSION):
             raise ValueError(
                 f"Version de esquema no compatible: {version}"
             )
@@ -208,7 +257,16 @@ class Project:
         if set(contenido) != esperados:
             raise ValueError("Estructura del proyecto incompleta o desconocida")
 
-        project = cls(**contenido)
+        project = cls(**deepcopy(contenido))
+        if version < 3:
+            for tabla, campos in CAMPOS_TABLAS.items():
+                rows = getattr(project, tabla)
+                if not isinstance(rows, list) or any(
+                    not isinstance(row, dict) or set(row) != set(campos) for row in rows
+                ):
+                    raise ValueError(f"Tabla anterior inválida: {tabla}")
+            project.asignar_ids()
+            project.migrar_indices()
         project.validar_estructura()
 
         return project

@@ -331,19 +331,20 @@ class CatalogDelegate(QStyledItemDelegate):
         source = index.data(Qt.ItemDataRole.UserRole)
         campo = page.fields[index.column()]
         rows = getattr(page.project, page.key)
-        data = rows[source].copy()
+        row_index = page.project.indice(page.key, source)
+        data = {key: rows[row_index][key] for key in page.fields}
         if data[campo] == editor.text():
             return
         data[campo] = editor.text()
         try:
-            changed = editar(page.project, page.key, source, **data)
+            changed = editar(page.project, page.key, row_index, **data)
         except ValueError as error:
             page.show_warning(source, index.column(), str(error))
             return
         if page.locked is None:
             page.note.setText(page.hint)
         if changed:
-            model.setData(index, rows[source][campo], Qt.ItemDataRole.EditRole)
+            model.setData(index, rows[row_index][campo], Qt.ItemDataRole.EditRole)
             page.record_changed.emit()
 
 
@@ -453,7 +454,7 @@ class TablePage(QWidget):
         if self.locked is None:
             self.locked = source
             self.table.setFocusPolicy(Qt.TabFocus)
-            name = getattr(self.project, self.key)[source]["nombre"]
+            name = getattr(self.project, self.key)[self.project.indice(self.key, source)]["nombre"]
             self.note.setText(f"Editando «{name}» · Enter para terminar · Esc para cancelar la celda · Tab para avanzar")
             self.table.horizontalHeader().setSectionsClickable(False)
 
@@ -475,7 +476,7 @@ class TablePage(QWidget):
     def show_warning(self, source, col, message):
         self.unlock()
         self.note.setText(f"{message} Se conservó el valor anterior.")
-        name = getattr(self.project, self.key)[source]["nombre"]
+        name = getattr(self.project, self.key)[self.project.indice(self.key, source)]["nombre"]
         box = QMessageBox(self)
         self.warning = box
         box.setIcon(QMessageBox.Warning)
@@ -523,7 +524,7 @@ class TablePage(QWidget):
                     | Qt.AlignmentFlag.AlignVCenter
                 )
 
-                item.setData(Qt.ItemDataRole.UserRole, row_index)
+                item.setData(Qt.ItemDataRole.UserRole, record["id"])
                 self.table.setItem(row_index, col_index, item)
 
         self.summary.setText(f"{len(rows)} registros")

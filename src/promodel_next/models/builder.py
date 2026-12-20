@@ -1,5 +1,6 @@
-"""Edición de catálogos y referencias directas del esquema 2."""
+"""Edición de catálogos y referencias directas del esquema 3."""
 import re
+from uuid import uuid4
 from .project import CAMPOS_TABLAS
 
 REFERENCIAS = {
@@ -31,7 +32,7 @@ def editar(project, tabla, indice, nombre, capacidad="1", **campos):
         row["capacidad"] = capacidad
         if indice is None:
             row["unidades"] = "1"
-    if campos.keys() - row.keys() or any(not isinstance(v, str) for v in campos.values()):
+    if "id" in campos or campos.keys() - row.keys() or any(not isinstance(v, str) for v in campos.values()):
         raise ValueError("Campos de catálogo inválidos.")
     if "unidades" in campos and campos["unidades"] != row["unidades"]:
         campos["unidades"] = campos["unidades"].strip()
@@ -53,6 +54,7 @@ def editar(project, tabla, indice, nombre, capacidad="1", **campos):
     anterior = row["nombre"]
     row["nombre"] = nombre
     if indice is None:
+        row["id"] = uuid4().hex
         rows.append(row)
     elif row == rows[indice]:
         return False
@@ -68,14 +70,6 @@ def eliminar(project, tabla, indice):
     rows = getattr(project, tabla)
     if any(referencias(project, tabla, rows[indice]["nombre"])):
         raise ValueError("Este elemento está en uso en arribos o procesos.")
-    del rows[indice]
     if tabla == "locaciones":
-        posiciones = {}
-        for key, pos in project.posiciones_graficas.items():
-            if key.startswith("location:"):
-                i = int(key.split(":")[1])
-                if i == indice:
-                    continue
-                key = f"location:{i - int(i > indice)}"
-            posiciones[key] = pos
-        project.posiciones_graficas = posiciones
+        project.posiciones_graficas.pop(project.clave_grafica("location", indice), None)
+    del rows[indice]

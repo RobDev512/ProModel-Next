@@ -47,6 +47,7 @@ def create_project():
 
     project.procesos.append(process)
 
+    project.asignar_ids()
     return project
 
 
@@ -54,6 +55,9 @@ def test_migracion_esquema_1():
 
     data = create_project().to_dict()
 
+    for tabla in CAMPOS_TABLAS:
+        for row in data["proyecto"][tabla]:
+            del row["id"]
     data["version_esquema"] = 1
 
     data["proyecto"].pop(
@@ -66,7 +70,7 @@ def test_migracion_esquema_1():
 
     assert project.to_dict()[
         "version_esquema"
-    ] == 2
+    ] == 3
 
 
 def test_guardar_posiciones(tmp_path):
@@ -74,8 +78,8 @@ def test_guardar_posiciones(tmp_path):
     project = create_project()
 
     project.posiciones_graficas = {
-        "location:0": [250.0, 100.0],
-        "location:1": [500.0, 220.0],
+        project.clave_grafica("location", 0): [250.0, 100.0],
+        project.clave_grafica("location", 1): [500.0, 220.0],
     }
 
     path = tmp_path / "Workspace.pmnext"
@@ -87,8 +91,8 @@ def test_guardar_posiciones(tmp_path):
     assert recovered == project
 
     assert recovered.posiciones_graficas == {
-        "location:0": [250.0, 100.0],
-        "location:1": [500.0, 220.0],
+        project.clave_grafica("location", 0): [250.0, 100.0],
+        project.clave_grafica("location", 1): [500.0, 220.0],
     }
 
 
@@ -106,7 +110,7 @@ def test_rechazar_posiciones_invalidas(positions):
 
     project = create_project()
 
-    project.posiciones_graficas = positions
+    project.posiciones_graficas = {project.clave_grafica("location", 0) if k == "location:0" else k: v for k, v in positions.items()}
 
     with pytest.raises(ValueError):
 
@@ -155,7 +159,7 @@ def test_movimiento_en_lienzo(tmp_path):
     assert changes
 
     assert project.posiciones_graficas[
-        "location:0"
+        project.clave_grafica("location", 0)
     ] == [350.0, 240.0]
 
     assert (

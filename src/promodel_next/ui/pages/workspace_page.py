@@ -418,14 +418,14 @@ class ModelConnection(QGraphicsPathItem):
 class WorkspaceView(QGraphicsView):
 
     zoom_changed = Signal(float)
-    edit_location = Signal(int)
+    edit_location = Signal(str)
 
     def mouseDoubleClickEvent(self, event):
         item = self.itemAt(event.position().toPoint())
         if (self.isInteractive() and event.button() == Qt.LeftButton
                 and isinstance(item, ModelNode) and item.kind == "location"):
             event.accept()
-            self.edit_location.emit(item.catalog_index)
+            self.edit_location.emit(item.position_key.split(":")[1])
             return
         super().mouseDoubleClickEvent(event)
 
@@ -701,7 +701,7 @@ class WorkspacePage(QWidget):
             "modelWorkspace"
         )
 
-        self.view.edit_location.connect(lambda i: self.open_catalog("locaciones", i))
+        self.view.edit_location.connect(lambda uid: self.open_catalog("locaciones", self.project.indice("locaciones", uid)))
         layout.addWidget(self.view, 1)
 
         # Los tipos de entidad no son estaciones del recorrido.
@@ -714,7 +714,7 @@ class WorkspacePage(QWidget):
         self.entity_cards.setHorizontalScrollMode(QListView.ScrollPerPixel)
         self.entity_cards.setAccessibleName("Entidades del modelo")
         self.entity_cards.itemDoubleClicked.connect(
-            lambda item: self.open_catalog("entidades", self.entity_cards.row(item)))
+            lambda item: self.open_catalog("entidades", self.project.indice("entidades", item.data(Qt.UserRole))))
         self.entity_cards.hide()
         layout.addWidget(self.entity_cards)
 
@@ -809,9 +809,9 @@ class WorkspacePage(QWidget):
             None,
         )
 
-        node.catalog_index = key[1]
-        position_key = f"{key[0]}:{key[1]}"
+        position_key = self.project.clave_grafica(*key)
 
+        node.position_key = position_key
         saved = self.project.posiciones_graficas.get(
             position_key
         )
@@ -873,7 +873,7 @@ class WorkspacePage(QWidget):
 
         self.update_connections()
 
-        position_key = f"{key[0]}:{key[1]}"
+        position_key = node.position_key
 
         position = [
             float(node.pos().x()),
@@ -929,6 +929,7 @@ class WorkspacePage(QWidget):
         self.entity_cards.clear()
         for row in project.entidades if project else ():
             card = QListWidgetItem(make_icon("entities"), row["nombre"])
+            card.setData(Qt.UserRole, row["id"])
             card.setToolTip("Doble clic para editar la entidad")
             self.entity_cards.addItem(card)
         self.entity_cards.setVisible(bool(self.entity_cards.count()))

@@ -124,6 +124,7 @@ def importar_mod(path):
             **convertir_tablas(data, binario=True),
         )
 
+        project.asignar_ids()
         project.validar_estructura()
 
         return project
@@ -174,6 +175,7 @@ def importar_txt(path):
             **convertir_tablas(data),
         )
 
+        project.asignar_ids()
         project.validar_estructura()
 
         return project
