@@ -21,8 +21,11 @@ def test_repeated_tools_and_sidebars():
     grid = page.quick_figures
     assert grid.count() == len(FIGURES)
     assert len({grid.visualItemRect(grid.item(i)).x() for i in range(grid.count())}) == 2
-    for widget in (grid, page.tool_strip):
-        assert widget.verticalScrollBar().maximum() > 0
+    assert grid.verticalScrollBar().maximum() > 0
+    # VB16: la barra de herramientas usa dos columnas y cabe sin desplazamiento.
+    buttons = [b for b in page.graph_buttons.values() if b.parent() is page.graph_panel] + [page.select_button]
+    assert len({b.x() for b in buttons}) == 2 and len(buttons) == 13
+    assert page.tool_strip.verticalScrollBar().maximum() == 0
     node = next(iter(page.nodes.values()))
     for kind in ("Punto de entidad", "Contador"):
         btn = page.graph_buttons[kind]

@@ -8,6 +8,20 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Visual Builder 16 · 2026-12-19
+
+- Los componentes se pueden colocar, seleccionar, mover y borrar en toda la tarjeta de la locación, no solo en el recuadro de la figura. Funciona igual en el lienzo y en el editor de formularios.
+- Esquema 7. Cada componente guarda su centro normalizado sobre la tarjeta, de 0 a 10000 en cada eje. La posición es relativa y se conserva si en el futuro cambia el tamaño de las locaciones.
+- Migración automática desde los esquemas 1 a 6. Los puntos antiguos se convierten sin desplazarse: el error máximo es de 0.013 unidades lógicas y el dibujo coincide píxel a píxel con VB15. El archivo original solo cambia si se guarda encima.
+- La geometría está centralizada en models/graphics.py: conversión, colocación, detección, borrador y Original. Dibujo de tarjeta compartido en ui/widgets/composer.py (render_card y paint_card_texts).
+- Cuando una locación tiene componentes, la categoría, el nombre y el detalle llevan un contorno delgado del color de la tarjeta: se leen sobre los componentes y estos siguen viéndose entre las letras. Sin componentes, la tarjeta se ve igual que en VB15. (Corrige la primera versión de VB16, cuyo respaldo opaco ocultaba etiquetas y correas.)
+- Al colocar o arrastrar, el componente queda completo dentro de la tarjeta. Los puntos migrados conservan su posición exacta aunque sobresalgan.
+- El editor de formularios muestra la tarjeta completa, con el nombre de la locación. Las entidades conservan el editor cuadrado de figura.
+- La barra de herramientas del lienzo usa dos columnas en la misma posición y cabe completa sin desplazamiento.
+- El menú (Archivo, Construir, Simulación, Ver y Ayuda) pasa a la barra de título, junto al nombre de la aplicación. El encabezado ocupa una sola franja y el título del modelo se recorta con puntos suspensivos si no cabe.
+- En el Lienzo gráfico, el título, el resumen y los controles de zoom comparten una fila y se reducen los márgenes superiores. El lienzo gana unos 58 píxeles de altura.
+- Pruebas nuevas en tests/test_canvas16.py; cinco pruebas existentes adaptadas. Las pruebas de VB16 no dependen de los ejemplos locales: generan su propio archivo de esquema 6 y omiten los ejemplos que no existan. Validación manual en docs/PRUEBAS_VB16.md.
+
 ### Visual Builder 15 · 2026-12-19
 
 - Ajustar está junto a Alejar. Los deltas de desplazamiento de ambos ejes se consumen en el mismo evento, sin temporizador de inercia. El zoom sigue animado.
@@ -31,7 +45,7 @@ experimentación, validación y preparación del lanzamiento.
 - VB05–09 incorporaron 24 SVG, asignaciones desde tablas y formularios, editor gráfico e indicadores de locación.
 - VB01–04 incorporaron edición de catálogos, validaciones e identificadores persistentes.
 
-El esquema sigue en 6. La versión visible sigue en 0.1.0-prealpha.3 mientras se valida la siguiente entrega. Consulta docs/ROADMAP.md para los pendientes.
+El esquema era 6 hasta VB15; VB16 lo eleva a 7. La versión visible sigue en 0.1.0-prealpha.3 mientras se valida la siguiente entrega. Consulta docs/ROADMAP.md para los pendientes.
 
 ### Compatibilidad futura
 

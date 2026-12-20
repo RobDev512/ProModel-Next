@@ -396,9 +396,9 @@ QLabel#titleBarText {
 }
 
 QMenuBar#appMenuBar {
-    background-color: @sidebar@;
+    background-color: transparent;
     border: none;
-    padding: 2px 8px;
+    padding: 0px 0px 0px 14px;
 }
 
 QToolButton#windowControlButton,

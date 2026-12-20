@@ -1,11 +1,12 @@
 from copy import deepcopy
 from math import sin, cos, radians
-from PySide6.QtCore import Qt, QRectF, QPointF
-from PySide6.QtGui import QPainter, QPen, QColor, QPixmap, QIcon, QFont
+from PySide6.QtCore import Qt, QRectF
+from PySide6.QtGui import QPainter, QPainterPath, QPen, QColor, QPixmap, QIcon, QFont, QFontMetrics
 from PySide6.QtWidgets import (QWidget, QDialog, QVBoxLayout, QHBoxLayout, QPushButton,
     QListWidget, QLabel, QSpinBox, QColorDialog, QInputDialog, QFormLayout)
 from .gallery import symbol
-from ...models.graphics import TOOLS
+from ...models.graphics import (TOOLS, CARD_WIDTH, CARD_HEIGHT, FIGURE_ORIGIN, FIGURE_SCALE,
+    FIGURE_BOX, GLYPH_SCALE, LABEL_TEXT_LIMIT, label_box_width, item_to_card, item_at, place)
 
 
 def artwork(key, spec):
@@ -35,46 +36,76 @@ def artwork(key, spec):
     return QIcon(pic)
 
 
-def render(q, icon, spec, selected=-1):
-    q.save()
-    q.setRenderHint(QPainter.Antialiasing)
-    q.setRenderHint(QPainter.SmoothPixmapTransform)
-    if icon and not icon.isNull():
-        q.drawPixmap(0, 0, 100, 100, icon.pixmap(320, 320))
+def component_font():
     font = QFont("Segoe UI")
     font.setPixelSize(10)
     font.setBold(True)
-    for i, (kind, x, y, text) in enumerate(spec.get("items", [])):
+    return font
+
+
+def label_width(kind, text):
+    """Ancho de dibujo de los componentes con texto, en unidades de dibujo."""
+    if kind not in ("Etiqueta", "Contador"):
+        return None
+    if kind == "Contador":
+        text = "00"
+    return label_box_width(QFontMetrics(component_font()).horizontalAdvance(text))
+
+
+def draw_glyph(q, kind, text):
+    """Dibuja un componente centrado en el origen, en unidades de dibujo."""
+    q.setPen(QPen(QColor("white"), 1))
+    q.setBrush(QColor("#142438"))
+    if kind == "Punto de entidad":
+        q.fillRect(-6,-6,12,12,QColor("#dc2626"))
+        q.setPen(QPen(QColor("white"),2))
+        q.drawLine(-5,-5,5,5)
+        q.drawLine(-5,5,5,-5)
+    elif kind == "Estado":
+        q.setBrush(QColor("#3585ff"))
+        q.drawEllipse(-6,-6,12,12)
+    elif kind == "Región":
+        q.setBrush(Qt.NoBrush)
+        q.setPen(QPen(QColor("#39cfe8"),1.5,Qt.DashLine))
+        q.drawRect(-18,-13,36,26)
+    elif kind == "Medidor":
+        q.drawRect(-5,-11,10,22)
+        q.fillRect(-4,0,8,10,QColor("#2dd4bf"))
+    elif kind == "Correa / fila":
+        q.drawRect(-20,-5,40,10)
+        for n in range(-16,20,4):
+            q.drawLine(n,-5,n,5)
+    else:
+        label = text if kind == "Etiqueta" else "00"
+        width = label_box_width(q.fontMetrics().horizontalAdvance(label))
+        box = QRectF(-width/2,-7,width,14)
+        q.drawRoundedRect(box,2,2)
+        q.drawText(box,Qt.AlignCenter,q.fontMetrics().elidedText(label,Qt.ElideRight,width-3))
+
+
+def render_figure(q, icon):
+    """Figura en el recuadro 0–100 del sistema actual de coordenadas."""
+    if icon and not icon.isNull():
+        q.drawPixmap(0, 0, FIGURE_BOX, FIGURE_BOX, icon.pixmap(320, 320))
+
+
+def render_card(q, icon, spec, selected=-1, surface=(CARD_WIDTH, CARD_HEIGHT)):
+    """Figura y componentes en coordenadas de la tarjeta (244 × 94)."""
+    q.save()
+    q.setRenderHint(QPainter.Antialiasing)
+    q.setRenderHint(QPainter.SmoothPixmapTransform)
+    q.save()
+    q.translate(*FIGURE_ORIGIN)
+    q.scale(FIGURE_SCALE, FIGURE_SCALE)
+    render_figure(q, icon)
+    q.restore()
+    q.setFont(component_font())
+    for i, item in enumerate(spec.get("items", [])):
+        kind, text = item[0], item[3]
         q.save()
-        q.translate(x, y)
-        q.setFont(font)
-        q.setPen(QPen(QColor("white"), 1))
-        q.setBrush(QColor("#142438"))
-        if kind == "Punto de entidad":
-            q.fillRect(-6,-6,12,12,QColor("#dc2626"))
-            q.setPen(QPen(QColor("white"),2))
-            q.drawLine(-5,-5,5,5)
-            q.drawLine(-5,5,5,-5)
-        elif kind == "Estado":
-            q.setBrush(QColor("#3585ff"))
-            q.drawEllipse(-6,-6,12,12)
-        elif kind == "Región":
-            q.setBrush(Qt.NoBrush)
-            q.setPen(QPen(QColor("#39cfe8"),1.5,Qt.DashLine))
-            q.drawRect(-18,-13,36,26)
-        elif kind == "Medidor":
-            q.drawRect(-5,-11,10,22)
-            q.fillRect(-4,0,8,10,QColor("#2dd4bf"))
-        elif kind == "Correa / fila":
-            q.drawRect(-20,-5,40,10)
-            for n in range(-16,20,4):
-                q.drawLine(n,-5,n,5)
-        else:
-            label = text if kind == "Etiqueta" else "00"
-            width = min(96,q.fontMetrics().horizontalAdvance(label)+6)
-            box = QRectF(-width/2,-7,width,14)
-            q.drawRoundedRect(box,2,2)
-            q.drawText(box,Qt.AlignCenter,q.fontMetrics().elidedText(label,Qt.ElideRight,width-3))
+        q.translate(*item_to_card(item, surface))
+        q.scale(GLYPH_SCALE, GLYPH_SCALE)
+        draw_glyph(q, kind, text)
         if i == selected:
             q.setPen(QPen(QColor("#ffbe44"),1))
             q.setBrush(Qt.NoBrush)
@@ -83,47 +114,136 @@ def render(q, icon, spec, selected=-1):
     q.restore()
 
 
+def draw_text(painter, rect, flags, text, color, halo=None):
+    """Texto con contorno del color de la tarjeta para leerse sobre componentes.
+
+    El contorno solo rodea las letras: lo que hay debajo sigue viéndose entre ellas.
+    """
+    if not halo:
+        painter.setPen(QColor(color))
+        painter.drawText(rect, flags, text)
+        return
+    metrics = QFontMetrics(painter.font())
+    x = rect.left()
+    if flags & Qt.AlignmentFlag.AlignRight:
+        x = rect.right() - metrics.horizontalAdvance(text)
+    elif flags & Qt.AlignmentFlag.AlignHCenter:
+        x = rect.center().x() - metrics.horizontalAdvance(text) / 2
+    baseline = rect.center().y() + (metrics.ascent() - metrics.descent()) / 2
+    path = QPainterPath()
+    path.addText(x, baseline, painter.font(), text)
+    outline = QColor(halo)
+    outline.setAlpha(235)
+    painter.save()
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.setBrush(Qt.NoBrush)
+    painter.setPen(QPen(outline, 2.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    painter.drawPath(path)
+    painter.setPen(Qt.NoPen)
+    painter.setBrush(QColor(color))
+    painter.drawPath(path)
+    painter.restore()
+
+
+def paint_card_texts(painter, category, name, detail, accent, text_color, muted,
+                     has_figure, halo=None):
+    """Categoría, nombre y detalle de una tarjeta, iguales en lienzo y editor."""
+    left = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+    font = QFont("Segoe UI")
+    font.setPixelSize(10)
+    font.setBold(True)
+    painter.setFont(font)
+    draw_text(painter, QRectF(27, 11, 143, 18), left, category, accent, halo)
+
+    font.setPixelSize(16)
+    font.setBold(True)
+    if has_figure:
+        while font.pixelSize() > 12 and QFontMetrics(font).horizontalAdvance(name) > 124:
+            font.setPixelSize(font.pixelSize()-1)
+    painter.setFont(font)
+    shown = QFontMetrics(font).elidedText(name, Qt.TextElideMode.ElideRight, 124 if has_figure else 140)
+    draw_text(painter, QRectF(27, 32, 143, 26), left, shown, text_color, halo)
+
+    font.setPixelSize(12)
+    font.setBold(False)
+    painter.setFont(font)
+    shown = QFontMetrics(font).elidedText(detail, Qt.TextElideMode.ElideRight, 140)
+    draw_text(painter, QRectF(27, 60, 143, 20), left, shown, muted, halo)
+
+
 class Board(QWidget):
+    """Superficie del editor. En locaciones muestra la tarjeta completa."""
+
+    CARD_SCALE = 2.5
+    CARD_PAD = 20
+    FIGURE_PIXELS = 360
+
     def __init__(self, owner):
         super().__init__()
         self.owner = owner
-        self.setFixedSize(360,360)
+        if owner.location:
+            self.setFixedSize(round(CARD_WIDTH*self.CARD_SCALE + 2*self.CARD_PAD),
+                              round(CARD_HEIGHT*self.CARD_SCALE + 2*self.CARD_PAD))
+        else:
+            self.setFixedSize(self.FIGURE_PIXELS, self.FIGURE_PIXELS)
         self.index = -1
         self.drag = False
 
     def paintEvent(self, event):
         q = QPainter(self)
-        q.fillRect(self.rect(), QColor("#162339"))
-        q.scale(3.6,3.6)
-        render(q, self.owner.icon, self.owner.spec, self.index)
+        q.setRenderHint(QPainter.Antialiasing)
+        q.fillRect(self.rect(), QColor("#0d1727"))
+        if not self.owner.location:
+            q.scale(self.FIGURE_PIXELS/FIGURE_BOX, self.FIGURE_PIXELS/FIGURE_BOX)
+            render_figure(q, self.owner.icon)
+            q.end()
+            return
+        q.translate(self.CARD_PAD, self.CARD_PAD)
+        q.scale(self.CARD_SCALE, self.CARD_SCALE)
+        q.setPen(QPen(QColor("#2b3d5a"), 1.2))
+        q.setBrush(QColor("#162339"))
+        q.drawRoundedRect(QRectF(0, 0, CARD_WIDTH, CARD_HEIGHT), 10, 10)
+        q.setPen(Qt.NoPen)
+        q.setBrush(QColor("#369cf4"))
+        q.drawRoundedRect(QRectF(12, 14, 5, 64), 2.5, 2.5)
+        q.setPen(QPen(QColor("#2b3d5a"), .6, Qt.DotLine))
+        q.setBrush(Qt.NoBrush)
+        q.drawRect(QRectF(*FIGURE_ORIGIN, FIGURE_BOX*FIGURE_SCALE, FIGURE_BOX*FIGURE_SCALE))
+        render_card(q, self.owner.icon, self.owner.spec, self.index)
+        items = self.owner.spec.get("items")
+        paint_card_texts(q, "LOCACIÓN", self.owner.title or "Nombre de la locación",
+                         "Capacidad", "#369cf4", "#f1f5f9", "#94a3b8",
+                         bool(self.owner.icon and not self.owner.icon.isNull()),
+                         "#162339" if items else None)
         q.end()
 
-    def coords(self, event):
-        return [max(6,min(94,round(v/3.6))) for v in (event.position().x(),event.position().y())]
+    def card_point(self, event):
+        p = event.position()
+        return ((p.x()-self.CARD_PAD)/self.CARD_SCALE, (p.y()-self.CARD_PAD)/self.CARD_SCALE)
 
     def mousePressEvent(self, event):
         if not self.owner.location:
             return
-        x,y = self.coords(event)
+        px, py = self.card_point(event)
         items = self.owner.spec["items"]
-        self.index = next((i for i in reversed(range(len(items)))
-                           if abs(items[i][1]-x)<=6 and abs(items[i][2]-y)<=6), -1)
+        self.index = item_at(items, px, py, tolerance=6)
         if self.index < 0 and event.button() == Qt.LeftButton:
             kind = TOOLS[self.owner.tools.currentRow()]
             text = ""
             if kind == "Etiqueta":
-                text, ok = QInputDialog.getText(self, "Etiqueta", "Texto (hasta 40 caracteres)")
+                text, ok = QInputDialog.getText(self, "Etiqueta", f"Texto (hasta {LABEL_TEXT_LIMIT} caracteres)")
                 if not ok or not text.strip():
                     return
-                text = text.strip()[:40]
-            items.append([kind,x,y,text])
+                text = text.strip()[:LABEL_TEXT_LIMIT]
+            items.append([kind, *place(kind, px, py, label_width(kind, text)), text])
             self.index = len(items)-1
         self.drag = self.index >= 0 and event.button() == Qt.LeftButton
         self.update()
 
     def mouseMoveEvent(self, event):
         if self.drag and self.index >= 0:
-            self.owner.spec["items"][self.index][1:3] = self.coords(event)
+            item = self.owner.spec["items"][self.index]
+            item[1:3] = place(item[0], *self.card_point(event), label_width(item[0], item[3]))
             self.update()
 
     def mouseReleaseEvent(self, event):
@@ -131,10 +251,10 @@ class Board(QWidget):
 
 
 class Composer(QDialog):
-    def __init__(self, parent, key, spec, location):
+    def __init__(self, parent, key, spec, location, title=""):
         super().__init__(parent)
         self.setWindowTitle("Editar gráfico")
-        self.key, self.location = key, location
+        self.key, self.location, self.title = key, location, title.strip()
         self.spec = deepcopy(spec)
         if location:
             self.spec.setdefault("items", [])
@@ -152,8 +272,8 @@ class Composer(QDialog):
             self.tools.setCurrentRow(0)
             self.tools.setFixedWidth(210)
             controls.addWidget(self.tools)
-            root.addWidget(QLabel("Clic para colocar · Arrastra para mover · Clic derecho para seleccionar"))
-            root.addWidget(QLabel("Los indicadores son muestras estáticas. Las dimensiones se expresan en % del recuadro."))
+            root.addWidget(QLabel("Clic para colocar en cualquier parte de la tarjeta · Arrastra para mover · Clic derecho para seleccionar"))
+            root.addWidget(QLabel("El nombre se mantiene legible sobre los componentes. Los indicadores son muestras estáticas. Ancho y alto se expresan en % del recuadro de la figura."))
         form = QFormLayout()
         controls.addLayout(form)
         for key, label in (("width","Ancho"), ("height","Alto"), ("angle","Giro")):

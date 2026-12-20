@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, asdict, fields
 
 
 FORMAT_NAME = "promodel-next"
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 
 CAMPOS_TABLAS = {
@@ -239,7 +239,7 @@ class Project:
 
         version = data.get("version_esquema")
 
-        if type(version) is not int or version not in (1, 2, 3, 4, 5, SCHEMA_VERSION):
+        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, SCHEMA_VERSION):
             raise ValueError(
                 f"Version de esquema no compatible: {version}"
             )
@@ -266,6 +266,14 @@ class Project:
                 if not isinstance(side, str) or side not in positions:
                     raise ValueError("Punto de entidad inválido")
                 contenido["graficos"][uid] = {"items": [["Punto de entidad", positions[side], 12, ""]]}
+        if version < 7:
+            # Esquema 7: componentes normalizados sobre toda la tarjeta.
+            graficos = contenido.get("graficos")
+            if not isinstance(graficos, dict):
+                raise ValueError("Gráficos inválidos en esquema anterior")
+            from .graphics import migrate_legacy
+            contenido = dict(contenido)
+            contenido["graficos"] = {uid: migrate_legacy(spec) for uid, spec in graficos.items()}
         if version < 4:
             if "figuras" in contenido:
                 raise ValueError("Campo inesperado en esquema anterior")

@@ -6,6 +6,7 @@ from src.promodel_next.ui.widgets.composer import Composer
 from src.promodel_next.ui.pages.project_pages import TablePage
 from src.promodel_next.models.project import Project
 from src.promodel_next.models.builder import editar
+from src.promodel_next.models.graphics import item_to_figure
 
 
 def test_points():
@@ -46,7 +47,8 @@ def test_legacy_points():
     data["proyecto"]["marcadores"] = {uid:"centro"}
     data["version_esquema"] = 5
     new = Project.from_dict(data)
-    assert new.graficos[uid]["items"][0][1] == 50
+    x, y = item_to_figure(new.graficos[uid]["items"][0])
+    assert round(x) == 50 and round(y) == 12
     new.graficos[uid]["items"][0][2] = -12
     with pytest.raises(ValueError):
         new.to_dict()

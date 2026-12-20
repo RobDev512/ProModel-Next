@@ -74,7 +74,7 @@ class CatalogEditor(QDialog):
 
     def compose(self):
         from .composer import Composer
-        dialog = Composer(self, self.figure, self.spec, self.tabla == "locaciones")
+        dialog = Composer(self, self.figure, self.spec, self.tabla == "locaciones", self.nombre.text())
         if dialog.exec():
             if not dialog.spec.get("items"):
                 dialog.spec.pop("items", None)

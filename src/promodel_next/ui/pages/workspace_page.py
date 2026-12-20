@@ -18,7 +18,7 @@ from PySide6.QtGui import (
 )
 
 from PySide6.QtWidgets import (
-    QScrollArea, QColorDialog, QInputDialog, QFrame, QWidget, QListWidget, QListWidgetItem, QListView,
+    QScrollArea, QGridLayout, QColorDialog, QInputDialog, QFrame, QWidget, QListWidget, QListWidgetItem, QListView,
     QLabel,
     QPushButton,
     QHBoxLayout,
@@ -30,10 +30,11 @@ from PySide6.QtWidgets import (
     QGraphicsPathItem,
 )
 
-from ..widgets.composer import artwork, render
+from ..widgets.composer import artwork, render_card, paint_card_texts, label_width
 from ..widgets.gallery import Symbols, Gallery, symbol, MIME, FIGURES, assign
 from PySide6.QtCore import QEvent, QSize, QMimeData
-from ...models.graphics import TOOLS
+from ...models.graphics import (TOOLS, FIGURE_SCALE, FIGURE_CENTER, place, item_at,
+    hit_box, on_region_border, LABEL_TEXT_LIMIT)
 from copy import deepcopy
 from ..icons import make_icon
 from ..theme import PALETTES
@@ -163,7 +164,7 @@ class ModelNode(QGraphicsObject):
             2.5,
         )
 
-        # Tipo de bloque.
+        # Tipo de bloque, figura, componentes y textos.
 
         categories = {
             "location": "LOCACIÓN",
@@ -171,87 +172,35 @@ class ModelNode(QGraphicsObject):
             "exit": "SALIDA",
         }
 
-        font = QFont("Segoe UI")
-        font.setPixelSize(10)
-        font.setBold(True)
-
-        painter.setFont(font)
-        painter.setPen(QColor(accent))
-
-        painter.drawText(
-            QRectF(27, 11, 143, 18),
-            Qt.AlignmentFlag.AlignLeft
-            | Qt.AlignmentFlag.AlignVCenter,
-            categories[self.kind],
-        )
-
+        spec = getattr(self, "spec", {})
         if self.kind == "location":
-            painter.save()
-            painter.translate(150, 1)
-            painter.scale(.92,.92)
-            render(painter, getattr(self, "figure", None), getattr(self, "spec", {}), getattr(self, "component_selected", -1))
-            painter.restore()
+            render_card(painter, getattr(self, "figure", None), spec,
+                        getattr(self, "component_selected", -1))
             if getattr(self, "editing", False):
                 painter.setPen(QPen(QColor("#3388ff"), 1.5))
                 painter.setBrush(QColor("#ffffff"))
                 for point in self.handles().values():
                     painter.drawRect(QRectF(point.x()-3, point.y()-3, 6, 6))
 
-        # Nombre principal.
-
-        font.setPixelSize(16)
-        font.setBold(True)
-        if getattr(self, "figure", None):
-            while font.pixelSize() > 12 and QFontMetrics(font).horizontalAdvance(self.name) > 124:
-                font.setPixelSize(font.pixelSize()-1)
-
-        painter.setFont(font)
-        painter.setPen(
-            QColor(palette["text"])
-        )
-
-        name = QFontMetrics(font).elidedText(
+        # Con componentes en la tarjeta, los textos llevan respaldo legible.
+        paint_card_texts(
+            painter,
+            categories[self.kind],
             self.name,
-            Qt.TextElideMode.ElideRight,
-            124 if getattr(self, "figure", None) else 140,
-        )
-
-        painter.drawText(
-            QRectF(27, 32, 143, 26),
-            Qt.AlignmentFlag.AlignLeft
-            | Qt.AlignmentFlag.AlignVCenter,
-            name,
-        )
-
-        # Informacion secundaria.
-
-        font.setPixelSize(12)
-        font.setBold(False)
-
-        painter.setFont(font)
-
-        painter.setPen(
-            QColor(palette["muted"])
-        )
-
-        detail = QFontMetrics(font).elidedText(
             self.detail,
-            Qt.TextElideMode.ElideRight,
-            140,
-        )
-
-        painter.drawText(
-            QRectF(27, 60, 143, 20),
-            Qt.AlignmentFlag.AlignLeft
-            | Qt.AlignmentFlag.AlignVCenter,
-            detail,
+            accent,
+            palette["text"],
+            palette["muted"],
+            bool(getattr(self, "figure", None)),
+            palette["surface"] if spec.get("items") else None,
         )
 
     def handles(self):
-        w = self.spec.get("width",100)*.92
-        h = self.spec.get("height",100)*.92
-        return { (a,b): QPointF(196+a*w/2,47+b*h/2)
-                 for a,b in ((-1,-1),(0,-1),(1,-1),(-1,0),(1,0),(-1,1),(0,1),(1,1)) } | {"rotate": QPointF(196, 47-h/2-9)}
+        w = self.spec.get("width",100)*FIGURE_SCALE
+        h = self.spec.get("height",100)*FIGURE_SCALE
+        cx, cy = FIGURE_CENTER
+        return { (a,b): QPointF(cx+a*w/2,cy+b*h/2)
+                 for a,b in ((-1,-1),(0,-1),(1,-1),(-1,0),(1,0),(-1,1),(0,1),(1,1)) } | {"rotate": QPointF(cx, cy-h/2-9)}
 
     def itemChange(self, change, value):
 
@@ -784,15 +733,13 @@ class WorkspacePage(QWidget):
 
         layout = QVBoxLayout(self)
 
+        # Encabezado compacto: título, resumen y zoom en una sola fila para
+        # dejar más altura al lienzo.
         layout.setContentsMargins(
-            24, 24, 24, 24
+            24, 12, 24, 18
         )
 
-        layout.setSpacing(12)
-
-        layout.addWidget(
-            titulo("Lienzo gráfico")
-        )
+        layout.setSpacing(10)
 
         self.summary = QLabel(
             "Abre o importa un modelo."
@@ -805,7 +752,9 @@ class WorkspacePage(QWidget):
         )
 
         header = QHBoxLayout()
-        header.addWidget(self.summary, 1)
+        header.setSpacing(18)
+        header.addWidget(titulo("Lienzo gráfico"))
+        header.addWidget(self.summary, 1, Qt.AlignmentFlag.AlignVCenter)
         layout.addLayout(header)
 
         # Herramientas.
@@ -863,7 +812,7 @@ class WorkspacePage(QWidget):
         canvas.setSpacing(6)
         layout.addLayout(canvas, 1)
         self.tool_strip = QScrollArea()
-        self.tool_strip.setFixedWidth(54)
+        self.tool_strip.setFixedWidth(92)
         self.tool_strip.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.tool_strip.setAlignment(Qt.AlignHCenter | Qt.AlignTop)
         canvas.addWidget(self.tool_strip)
@@ -911,31 +860,35 @@ class WorkspacePage(QWidget):
         self.graph_tool = None
         self.graph_panel = QFrame()
         self.graph_panel.setObjectName("graphPanel")
-        panel = QVBoxLayout(self.graph_panel)
+        panel = QGridLayout(self.graph_panel)
         panel.setContentsMargins(5,5,5,5)
         panel.setSpacing(3)
+        tools = []
         hand = QPushButton()
         self.configure_graph_button(hand, "Mover lienzo")
         hand.setCheckable(True)
         hand.clicked.connect(lambda: self.choose_graph_tool("Mover lienzo"))
         self.graph_buttons["Mover lienzo"] = hand
-        panel.addWidget(select)
-        panel.addWidget(hand)
+        tools += [select, hand]
         for label, kind in [("Editar gráfico", None), *[(t,t) for t in TOOLS]]:
             button = GraphTool(label, kind)
             button.setCheckable(True)
             self.graph_buttons[kind] = button
             button.clicked.connect(lambda checked=False,k=kind: self.choose_graph_tool(k))
             self.configure_graph_button(button, label)
-            panel.addWidget(button)
+            tools.append(button)
         for label in ("Color", "Borrar componente", "Original"):
             button = QPushButton()
             button.setCheckable(True)
             self.graph_buttons[label] = button
             self.configure_graph_button(button, label)
             button.clicked.connect(lambda checked=False, k=label: self.choose_graph_tool(k))
-            panel.addWidget(button)
-        self.graph_panel.setFixedSize(48, 13 * 36 + 12 * 3 + 12)
+            tools.append(button)
+        # Dos columnas en la misma posición: herramientas en orden de lectura.
+        for i, button in enumerate(tools):
+            panel.addWidget(button, i // 2, i % 2)
+        rows = (len(tools) + 1) // 2
+        self.graph_panel.setFixedSize(2 * 36 + 3 + 10, rows * 36 + (rows - 1) * 3 + 10)
         self.tool_strip.setWidget(self.graph_panel)
         self.tool_strip.hide()
         grid.hide()
@@ -1263,7 +1216,7 @@ class WorkspacePage(QWidget):
         if kind in ("Color", "Borrar componente"):
             self.note.setText(kind + (" · Haz clic en cada componente para borrarlo." if kind == "Borrar componente" else " · Haz clic en una figura del lienzo o de la fila de entidades.") + " Esc para salir.")
             return
-        self.note.setText(f"{kind} · Haz clic sobre la figura para colocar cada elemento. Usa Seleccionar para terminar." if kind else "Selecciona una locación para editar sus componentes, tamaño y giro.")
+        self.note.setText(f"{kind} · Haz clic en cualquier parte de la locación para colocar cada elemento. Usa Seleccionar para terminar." if kind else "Selecciona una locación para editar sus componentes, tamaño y giro.")
 
     def graph_exit(self):
         self.select_button.setChecked(True)
@@ -1303,15 +1256,13 @@ class WorkspacePage(QWidget):
             if not ok or not text.strip():
                 return
         self.graph_select(node)
-        x,y = self.graph_coords(pos)
-        node.spec.setdefault("items", []).append([kind,x,y,text.strip()[:40]])
+        text = text.strip()[:LABEL_TEXT_LIMIT]
+        x,y = place(kind, pos.x(), pos.y(), label_width(kind, text))
+        node.spec.setdefault("items", []).append([kind,x,y,text])
         self.graph_index = len(node.spec["items"])-1
         node.component_selected = self.graph_index
         self.graph_save(node)
 
-    @staticmethod
-    def graph_coords(pos):
-        return [max(0,min(100,round(v))) for v in ((pos.x()-150)/.92,(pos.y()-1)/.92)]
 
     def graph_press(self,event):
         if not getattr(self,"graph_active",False):
@@ -1338,14 +1289,13 @@ class WorkspacePage(QWidget):
         if self.graph_tool:
             self.graph_add(node,self.graph_tool,pos)
             return True
-        x,y = self.graph_coords(pos)
-        for i,item in reversed(list(enumerate(node.spec.get("items",[])))):
-            if abs(item[1]-x)<=8 and abs(item[2]-y)<=8:
-                self.graph_index = i
-                node.component_selected = i
-                node.update()
-                self.graph_drag = ("item",node)
-                return True
+        i = item_at(node.spec.get("items",[]), pos.x(), pos.y())
+        if i >= 0:
+            self.graph_index = i
+            node.component_selected = i
+            node.update()
+            self.graph_drag = ("item",node)
+            return True
         self.graph_index = -1
         node.component_selected = -1
         node.update()
@@ -1356,14 +1306,16 @@ class WorkspacePage(QWidget):
             return False
         handle,node = self.graph_drag
         pos = node.mapFromScene(self.view.mapToScene(event.position().toPoint()))
+        cx, cy = FIGURE_CENTER
         if handle == "item":
-            node.spec["items"][self.graph_index][1:3] = self.graph_coords(pos)
+            item = node.spec["items"][self.graph_index]
+            item[1:3] = place(item[0], pos.x(), pos.y(), label_width(item[0], item[3]))
         elif handle == "rotate":
-            node.spec["angle"] = round(math.degrees(math.atan2(pos.y()-47,pos.x()-196))+90)%360
+            node.spec["angle"] = round(math.degrees(math.atan2(pos.y()-cy,pos.x()-cx))+90)%360
         else:
             a,b = handle
-            w = max(20,min(100,round(abs(pos.x()-196)*2/.92)))
-            h = max(20,min(100,round(abs(pos.y()-47)*2/.92)))
+            w = max(20,min(100,round(abs(pos.x()-cx)*2/FIGURE_SCALE)))
+            h = max(20,min(100,round(abs(pos.y()-cy)*2/FIGURE_SCALE)))
             if a and b:
                 ratio = node.spec.get("width",100)/node.spec.get("height",100)
                 h = max(20,min(100,round(min(h,w/ratio))))
@@ -1387,29 +1339,20 @@ class WorkspacePage(QWidget):
                 self.apply_figure(node.position_key.split(":")[1], tool)
 
     def remove_region(self, node, pos):
-        x, y = (pos.x()-150)/.92, (pos.y()-1)/.92
         items = node.spec.get("items", [])
         for i in reversed(range(len(items))):
-            kind, cx, cy, _ = items[i]
-            if kind == "Región" and abs(max(abs(x-cx)-18, abs(y-cy)-13)) <= 3:
+            if on_region_border(items[i], pos.x(), pos.y()):
                 items.pop(i)
                 self.graph_save(node)
                 return True
         return False
 
     def erase_at(self, node, pos):
-        x, y = (pos.x()-150)/.92, (pos.y()-1)/.92
         items = node.spec.get("items", [])
         for i in reversed(range(len(items))):
-            kind, cx, cy, text = items[i]
-            w, h = {"Región": (18,13), "Correa / fila": (20,5),
-                    "Medidor": (5,11), "Contador": (10,7)}.get(kind, (6,6))
-            if kind == "Etiqueta":
-                font = QFont("Segoe UI")
-                font.setPixelSize(10)
-                font.setBold(True)
-                w = min(96, QFontMetrics(font).horizontalAdvance(text)+6)/2
-            if abs(x-cx) <= w+2 and abs(y-cy) <= h+2:
+            kind, text = items[i][0], items[i][3]
+            width = label_width(kind, text) if kind == "Etiqueta" else None
+            if hit_box(items[i], pos.x(), pos.y(), width):
                 items.pop(i)
                 self.graph_save(node)
                 if not any(n.spec.get("items") for n in self.nodes.values() if n.kind == "location"):

@@ -1,0 +1,23 @@
+# VB16 · Componentes en toda la tarjeta y esquema 7
+
+En la raíz, con el entorno activo, ejecuta `python -m pytest tests -q` y después `python -m src.promodel_next`. Resultado esperado: 126 passed y 3 skipped si examples solo contiene PrimerModelo; 129 passed si están los cuatro ejemplos. Los ejemplos de VB no están en el repositorio: copia PruebaVisualBuilderV5.pmnext desde la carpeta «ProModel Next - Contexto Claude\examples» a otra ubicación, por ejemplo `CopiaV5.pmnext`. No abras ni guardes los originales.
+
+0. **Menú en la barra de título.** Archivo, Construir, Simulación, Ver y Ayuda aparecen junto a «ProModel Next», en la misma franja que minimizar, maximizar y cerrar. Los menús abren igual que antes. Arrastrar el espacio vacío de la barra mueve la ventana y el doble clic maximiza o restaura. Con la ventana angosta, el título del modelo se recorta con «…».
+0. **Barra en dos columnas.** La barra izquierda del lienzo ocupa la misma posición, ahora con dos columnas de iconos: Seleccionar y Mover lienzo arriba; Original solo en la última fila. Todos los iconos se ven sin desplazamiento y conservan sus ayudas emergentes.
+
+1. **Migración sin desplazamiento.** Abre la copia de V5. En Fila, los cuatro puntos rojos y el contador deben verse exactamente donde estaban en VB15: esquinas de la figura y contador abajo al centro. Si tienes una captura de VB15, compárala.
+2. **Guardar como.** Guarda con Guardar como `CopiaV5_v7.pmnext`, cierra y abre ese archivo. Las posiciones no cambian. Abre el archivo en el Bloc de notas: `"version_esquema": 7`, y las coordenadas de los componentes son números grandes (0 a 10000), por ejemplo `9202` en lugar de `81`.
+3. **Mitad izquierda.** Elige Punto de entidad en la barra izquierda y haz clic en la zona del nombre, a la izquierda de la figura y cerca del borde izquierdo de la tarjeta. Cada clic crea un punto donde pulsaste. La herramienta sigue activa entre clics.
+4. **Bordes.** Haz clic muy cerca de una esquina de la tarjeta. El componente aparece completo dentro de la tarjeta, ligeramente desplazado hacia dentro, sin salirse del borde.
+5. **Legibilidad.** Coloca una Etiqueta y una Correa / fila encima del nombre y de «Capacidad». El nombre, la categoría y el detalle deben leerse gracias a un contorno delgado, y la etiqueta y la correa deben seguir viéndose alrededor de las letras. Una locación sin componentes se ve igual que en VB15.
+6. **Seleccionar y mover.** Pulsa Editar gráfico (la flecha, primera de la segunda fila), haz clic sobre un componente de la mitad derecha y arrástralo a la mitad izquierda. Repite en sentido contrario. El aro amarillo indica el seleccionado.
+7. **Zoom.** Repite los pasos 3 y 6 con zoom alejado (≈ 50 %) y acercado (≈ 200 %), usando los botones, Ctrl + rueda y el pellizco. Los componentes aparecen bajo el cursor en ambos niveles.
+8. **Borrador y Original.** Con Borrar componente, quita un componente de cada mitad. Al vaciar todas las locaciones, la herramienta vuelve a Seleccionar. Coloca una Región en la mitad izquierda y quítala con Original pulsando su borde punteado. Original sobre la figura sigue restaurando el color.
+9. **Editor de formularios.** Abre la locación (doble clic o tabla), pulsa el botón de la figura y Editar gráfico. El tablero muestra la tarjeta completa con el nombre de la locación. Coloca componentes en ambas mitades, arrastra uno de un lado al otro, borra uno con Borrar punto/objeto, prueba Ver, acepta y guarda. Lo que ves en el lienzo coincide con el editor.
+10. **Entidades.** Edita el gráfico de una entidad. El tablero sigue siendo el cuadro de la figura, sin componentes. Ancho, alto, giro, color y Original funcionan como antes.
+11. **Arrastre desde la barra.** Arrastra un componente de la barra izquierda hasta la mitad izquierda de una locación. Se coloca donde lo sueltas.
+12. **Regresión.** Repite asignación de figuras, creación por zona (lienzo y barra inferior), doble clic en el fondo, galería, Esc, cambio de pantalla con Ctrl + Mayús + M y Ajustar, según PRUEBAS_VB14 y PRUEBAS_VB15. Abre también copias de PrimerModelo, PruebaVisualBuilder y PruebaVisualBuilderV3 y guárdalas con Guardar como.
+
+Si algo falla, anota el paso, el nivel de zoom, la escala de Windows y, si puedes, una captura. Las pruebas automáticas usan Qt virtual: la respuesta del ratón, del touchpad y del escalado de Windows requiere esta comprobación manual.
+
+Límites conocidos de VB16: el tamaño de los componentes no escala todavía; la tarjeta sigue midiendo 244 × 94. Los indicadores siguen siendo gráficos, sin datos de simulación. Un archivo guardado con VB16 (esquema 7) no se abre en VB15.

@@ -7,6 +7,7 @@ from src.promodel_next.ui.pages.workspace_page import WorkspacePage
 from src.promodel_next.ui.widgets.catalog_editor import CatalogEditor
 from src.promodel_next.models.project import Project
 from src.promodel_next.models.builder import editar
+from src.promodel_next.models.graphics import figure_to_item
 
 
 @pytest.fixture
@@ -157,13 +158,15 @@ def test_original_region(canvas):
     w = canvas
     uid = w.project.locaciones[0]["id"]
     w.project.figuras[uid] = "box"
+    # Mismas posiciones que en VB15, expresadas con coordenadas del esquema 7.
+    a, b = figure_to_item(50,48), figure_to_item(20,20)
     w.project.graficos[uid] = dict(color="#335577",items=[
-        ["Punto de entidad",50,48,""],["Región",50,48,""],["Región",20,20,""]])
+        ["Punto de entidad",*a,""],["Región",*a,""],["Región",*b,""]])
     w.set_project(w.project)
     w.choose_graph_tool("Original")
     click(w,213)
     spec = w.project.graficos[uid]
-    assert spec["items"] == [["Punto de entidad",50,48,""],["Región",20,20,""]]
+    assert spec["items"] == [["Punto de entidad",*a,""],["Región",*b,""]]
     assert spec["color"] == "#335577"
     click(w,196)
     assert "color" not in w.project.graficos[uid]

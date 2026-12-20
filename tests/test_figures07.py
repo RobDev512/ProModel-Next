@@ -7,6 +7,7 @@ from src.promodel_next.ui.pages import project_pages
 from src.promodel_next.models.project import Project
 from src.promodel_next.models.builder import eliminar
 import pytest
+from src.promodel_next.models.graphics import figure_to_item
 
 
 @pytest.mark.parametrize("key", ["locaciones", "entidades"])
@@ -19,7 +20,7 @@ def test_figure_paths(key, monkeypatch):
     editor.nombre.setText("A")
     editor.figure = "box"
     if key == "locaciones":
-        editor.spec = {"items": [["Punto de entidad", 50, 12, ""]]}
+        editor.spec = {"items": [["Punto de entidad", *figure_to_item(50, 12), ""]]}
     editor.aplicar(False)
     uid = getattr(p, key)[0]["id"]
     assert p.figuras[uid] == "box"
@@ -40,7 +41,7 @@ def test_figure_paths(key, monkeypatch):
         view = page.view
         node = page.nodes["location", 0]
         point = view.mapFromScene(node.sceneBoundingRect().center())
-        assert Project.from_dict(p.to_dict()).graficos[uid]["items"][0][1] == 50
+        assert Project.from_dict(p.to_dict()).graficos[uid]["items"][0][1:3] == figure_to_item(50, 12)
     else:
         view = page.entity_cards
         point = view.visualItemRect(view.item(0)).center()

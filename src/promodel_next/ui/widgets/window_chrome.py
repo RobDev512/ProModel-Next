@@ -515,8 +515,25 @@ class TitleBar(QWidget):
         if title.startswith(prefix):
             title = title[len(prefix):]
 
-        self.title.setText(title)
+        self.full_title = title
         self.title.setToolTip(title)
+        self.fit_title()
+
+    def fit_title(self):
+
+        # Con el menú en la barra, el título se recorta si no cabe completo.
+        title = getattr(self, "full_title", "")
+        width = self.title.width()
+        metrics = self.title.fontMetrics()
+        self.title.setText(
+            metrics.elidedText(title, Qt.TextElideMode.ElideRight, width)
+            if width > metrics.horizontalAdvance("…") * 4 else ""
+        )
+
+    def resizeEvent(self, event):
+
+        super().resizeEvent(event)
+        self.fit_title()
 
     def update_maximize_button(self):
 
@@ -615,5 +632,17 @@ class WindowHeader(QWidget):
         self.menu_bar.setNativeMenuBar(False)
         self.menu_bar.setObjectName("appMenuBar")
 
+        # El menú comparte la barra de título, junto al nombre de la aplicación.
+        self.menu_bar.setSizePolicy(
+            QSizePolicy.Policy.Maximum,
+            QSizePolicy.Policy.Preferred,
+        )
+        title_layout = self.title_bar.layout()
+        title_layout.insertWidget(
+            title_layout.indexOf(self.title_bar.brand) + 1,
+            self.menu_bar,
+            0,
+            Qt.AlignmentFlag.AlignVCenter,
+        )
+
         layout.addWidget(self.title_bar)
-        layout.addWidget(self.menu_bar)

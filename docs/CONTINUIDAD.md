@@ -1,6 +1,6 @@
-# ProModel Next · Entrega de continuidad VB15
+# ProModel Next · Entrega de continuidad VB16
 
-Robert desarrolla una aplicación de escritorio gratuita y offline para simulación de eventos discretos. El objetivo inmediato es estabilizar el constructor visual. La última versión que Robert probó en Windows fue VB14 con 109 pruebas correctas. VB15 queda pendiente de verificación en su equipo.
+Robert desarrolla una aplicación de escritorio gratuita y offline para simulación de eventos discretos. El objetivo inmediato es estabilizar el constructor visual. Robert ejecutó las 111 pruebas de VB15 en Windows con éxito. VB16 se entrega con 129 pruebas (126 y 3 omitidas sin los ejemplos locales) que pasan en Qt virtual y queda pendiente de confirmar en su equipo. Los gestos físicos y los monitores se revisan por separado.
 
 ## Arranque en una copia independiente
 
@@ -13,29 +13,38 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m src.promodel_next
 ```
 
-En Linux sin pantalla para pruebas se puede usar QT_QPA_PLATFORM=offscreen y PYTEST_DISABLE_PLUGIN_AUTOLOAD=1. En esta revisión se usó PySide6 Essentials 6.12.1. Se conserva requirements.txt del proyecto Windows. El paquete incluye ejemplos y muestras MOD/TXT necesarias para los tests. No incluye entorno virtual ni historial Git. Los archivos de investigación ignorados por Git deben acompañar futuras copias si se quieren ejecutar todas las pruebas.
+En Linux sin pantalla para pruebas se puede usar QT_QPA_PLATFORM=offscreen y PYTEST_DISABLE_PLUGIN_AUTOLOAD=1. VB16 se revisó con PySide6 6.12.0 y Python 3.13. Se conserva requirements.txt del proyecto Windows. El paquete incluye ejemplos y muestras MOD/TXT necesarias para los tests. No incluye entorno virtual ni historial Git. Los archivos de investigación ignorados por Git deben acompañar futuras copias si se quieren ejecutar todas las pruebas.
 
 ## Mapa del código
 
 Rutas relativas a src/promodel_next.
 
 - __main__.py inicia la aplicación. ui/main_window.py conecta la navegación, el estado de cambios y el guardado. ui/widgets/window_chrome.py gestiona la ventana sin marco.
-- ui/pages/workspace_page.py contiene WorkspacePage, WorkspaceView y ModelNode. graph_tool controla el modo activo. Distinguir graph_active de graph_tool igual a None, que también representa edición. La cruz usa ScrollHandDrag. La mano activa Seleccionar.
+- ui/pages/workspace_page.py contiene WorkspacePage, WorkspaceView y ModelNode. La barra de herramientas (graph_panel) es una cuadrícula de dos columnas. graph_tool controla el modo activo. Distinguir graph_active de graph_tool igual a None, que también representa edición. La cruz usa ScrollHandDrag. La mano activa Seleccionar.
 - ui/widgets/gallery.py contiene FIGURES, la búsqueda y el formato de arrastre. ui/figures contiene los SVG. ui/icons.py contiene los iconos de controles.
 - ui/widgets/catalog_editor.py y ui/pages/project_pages.py gestionan formularios y tablas. models/builder.py aplica las validaciones y ediciones.
 - models/project.py centraliza esquema y migración. io/project_file.py guarda de forma atómica. io/importers/promodel.py implementa importación parcial.
-- models/graphics.py valida cada diseño. ui/widgets/composer.py dibuja figura y componentes. Revisar ambos y el lienzo al cambiar coordenadas.
+- models/graphics.py es la única fuente de geometría de componentes: medidas de la tarjeta, conversión, colocación (place), detección (item_at), borrador (hit_box), borde de región (on_region_border), migración (migrate_legacy) y validación. No depende de Qt.
+- ui/widgets/composer.py dibuja la tarjeta con render_card y los textos con paint_card_texts. Los usan el lienzo y el editor de formularios, así que ambos se ven igual. label_width mide etiquetas y contadores con la fuente real.
 
 ## Contrato y límites del modelo
 
-El archivo .pmnext usa JSON con version_esquema 6. Las figuras y diseños se asocian por ID, independientemente del nombre visible. Los componentes se guardan como [tipo, x, y, texto] con coordenadas enteras entre 0 y 100. En la tarjeta de 244 × 94 se dibujan en un espacio de 92 × 92 desplazado 150 a la derecha y 1 hacia abajo. Reinterpretar las coordenadas antiguas sobre todo el ancho desplazaría los puntos existentes. Mantener el mismo sistema en dibujo, detección, arrastre, borrador y Original. Preservar el editor de formularios y la compatibilidad con los esquemas previos.
+El archivo .pmnext usa JSON con version_esquema 7. Las figuras y diseños se asocian por ID, independientemente del nombre visible.
 
-En examples se incluye una copia de V5 con tres locaciones y tres entidades, cuatro puntos y un contador en Fila. Los originales de Robert quedan fuera de los cambios. No asumir que ha guardado V6 o posteriores.
+Los componentes se guardan como [tipo, u, v, texto]. u y v son enteros de 0 a 10000 que normalizan el centro del componente sobre toda la tarjeta: 0 es el borde izquierdo o superior y 10000 el derecho o inferior. En la tarjeta actual de 244 × 94, px = u · 244 / 10000 y py = v · 94 / 10000. Usar siempre item_to_card y place de models/graphics.py; no repetir fórmulas en la interfaz. Las funciones aceptan un parámetro surface para que una futura tarjeta redimensionable conserve la posición relativa.
+
+Los esquemas 5 y 6 guardaban [tipo, x, y, texto] con x e y de 0 a 100 dentro del recuadro de la figura, dibujado a escala 0.92 y desplazado 150 a la derecha y 1 hacia abajo. Al abrirlos, migrate_legacy convierte cada punto con figure_to_item. El error es menor de 0.013 unidades lógicas y una prueba compara el dibujo píxel a píxel con VB15. El original solo cambia si se guarda encima, así que se prueba con Guardar como.
+
+El tamaño visual de los componentes no cambia: se dibujan a escala 0.92, como en VB15. Al colocar o arrastrar, place mueve el centro lo justo para que el dibujo completo quede dentro de la tarjeta. Los puntos migrados no se ajustan y pueden sobresalir como antes. Con componentes presentes, los textos de la tarjeta se dibujan como trazado con un contorno delgado del color de la superficie (draw_text en composer.py); no se usa recuadro opaco para no ocultar componentes. Sin componentes, la tarjeta se dibuja igual que en VB15.
+
+La figura conserva su recuadro y sus asas de ancho, alto y giro en el centro (196, 47). Ancho y alto siguen expresados en porcentaje de ese recuadro. Preservar el editor de formularios y la compatibilidad con los esquemas previos.
+
+Los ejemplos de VB (PruebaVisualBuilder, V3 y V5) no están en el repositorio de Robert; viven en la carpeta «ProModel Next - Contexto Claude\examples». tests/test_canvas16.py genera su propio archivo de esquema 6 con los puntos de V5 y omite los ejemplos ausentes. V5 (esquema 6) tiene tres locaciones y tres entidades, cuatro puntos y un contador en Fila. Los originales de Robert quedan fuera de los cambios. No asumir que ha guardado V6 o posteriores.
 
 ## Flujo de entrega
 
-La rama de trabajo de Robert es feature/visual-builder. Verificar git status antes de proponer commits en su copia local. No cerrar la versión, fusionar ni etiquetar sin acuerdo. Entregar actualizaciones con archivos completos, rutas relativas a la raíz, instrucciones de PowerShell, pruebas manuales y resultados reales. Mantener el español y las preferencias de botones cuadrados con iconos y ayudas emergentes. Leer CHANGELOG.md, docs/ROADMAP.md y docs/PRUEBAS_VB15.md antes de cambiar el alcance. El documento PMNEXT_SCHEMA_3.md es histórico.
+La rama de trabajo de Robert es feature/visual-builder. Verificar git status antes de proponer commits en su copia local. Metodología acordada: Claude edita directamente los archivos de la carpeta de trabajo y resume los cambios; no hace commits ni push hasta que Robert compruebe en Windows que la entrega funciona. No cerrar la versión, fusionar ni etiquetar sin acuerdo. Reportar cada cambio con rutas relativas a la raíz, instrucciones de PowerShell, pruebas manuales y resultados reales. Mantener el español y las preferencias de botones cuadrados con iconos y ayudas emergentes. Leer CHANGELOG.md, docs/ROADMAP.md, docs/PRUEBAS_VB15.md y docs/PRUEBAS_VB16.md antes de cambiar el alcance. El documento PMNEXT_SCHEMA_3.md es histórico.
 
 ## Actualización de navegación VB15
 
-La ventana es redimensionable y el tamaño mínimo depende del monitor. Ajustar se ubica junto a Alejar. La navegación utiliza los dos ejes enviados por Qt sin retraso deliberado. La prueba automática examina los deltas antes de iniciar otra iteración del bucle. Revisar el estado real con git status y git remote -v en la copia de Robert. No inferir una URL ni asumir que existe un push. El ZIP conserva muestras de prueba que Git ignora.
+La ventana es redimensionable y el tamaño mínimo depende del monitor. Ajustar se ubica junto a Alejar. La navegación utiliza los dos ejes enviados por Qt sin retraso deliberado. La prueba automática examina los deltas antes de iniciar otra iteración del bucle. Revisar el estado real con git status y git remote -v en la copia de Robert. El registro confirma el push a https://github.com/RobDev512/ProModel-Next en feature/visual-builder, commit 4043e40. VB16 no tiene commit todavía. Verificar divergencias con main antes de integrar. El ZIP conserva muestras de prueba que Git ignora.
