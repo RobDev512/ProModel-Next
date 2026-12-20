@@ -372,8 +372,10 @@ def test_composer_board_covers_whole_card():
     def at(x, y):
         return QPoint(round(board.CARD_PAD + x * board.CARD_SCALE), round(board.CARD_PAD + y * board.CARD_SCALE))
 
+    d.choose_tool("Punto de entidad")
     for x, y in ((15, 47), (90, 45), (200, 47)):
         QTest.mouseClick(board, Qt.LeftButton, pos=at(x, y))
+    d.choose_tool("Seleccionar")
     spots = [item_to_card(i) for i in d.spec["items"]]
     assert spots == [pytest.approx(s, abs=.5) for s in ((15, 47), (90, 45), (200, 47))]
     QTest.mousePress(board, Qt.LeftButton, pos=at(90, 45))

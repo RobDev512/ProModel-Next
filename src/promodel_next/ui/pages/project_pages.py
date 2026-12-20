@@ -373,7 +373,18 @@ class TablePage(QWidget):
 
         self.summary = QLabel("Sin registros")
         self.summary.setObjectName("tableSummary")
-        layout.addWidget(self.summary)
+        self.add_button = None
+        if key in ("arribos", "procesos"):
+            from ..widgets.controls import square_button
+            header = QHBoxLayout()
+            header.addWidget(self.summary, 1)
+            self.add_button = square_button("Nuevo arribo" if key == "arribos" else "Nueva ruta", "catalog_add")
+            self.add_button.clicked.connect(lambda: self.open_flow(None))
+            self.add_button.setEnabled(False)
+            header.addWidget(self.add_button)
+            layout.addLayout(header)
+        else:
+            layout.addWidget(self.summary)
 
         self.table_frame = QFrame()
 
@@ -450,6 +461,10 @@ class TablePage(QWidget):
             self.table.clicked.connect(self.start_edit)
             self.table.installEventFilter(self)
             note.setText(self.hint)
+        if self.key in ("arribos", "procesos"):
+            self.table.doubleClicked.connect(self.edit_flow)
+            note.setText("Doble clic en un registro para editarlo o eliminarlo · + para agregar. "
+                         "También puedes crearlos en el Lienzo gráfico.")
         self.note = note
         self.project = None
         note.setWordWrap(True)
@@ -517,8 +532,24 @@ class TablePage(QWidget):
         if index.isValid() and self.table.state() != QAbstractItemView.State.EditingState:
             self.table.edit(index)
 
+    def edit_flow(self, index):
+        if index.isValid() and self.project is not None:
+            uid = index.data(Qt.ItemDataRole.UserRole)
+            self.open_flow(self.project.indice(self.key, uid))
+
+    def open_flow(self, indice):
+        from ..widgets.flow_editor import ArrivalDialog, ProcessDialog
+        if self.project is None:
+            return
+        dialog = (ArrivalDialog if self.key == "arribos" else ProcessDialog)(self, self.project, indice)
+        if dialog.exec():
+            self.record_changed.emit()
+        dialog.deleteLater()
+
     def set_project(self, project):
         self.project = project
+        if self.add_button is not None:
+            self.add_button.setEnabled(project is not None)
         if self.key in ("locaciones", "entidades"):
             self.unlock()
 

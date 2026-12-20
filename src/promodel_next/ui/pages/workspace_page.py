@@ -12,6 +12,7 @@ from PySide6.QtGui import (
     QColor,
     QPainter,
     QPainterPath,
+    QPainterPathStroker,
     QPen,
     QFont,
     QCursor, QFontMetrics, QDrag, QKeySequence, QShortcut,
@@ -28,6 +29,8 @@ from PySide6.QtWidgets import (
     QGraphicsObject,
     QGraphicsItem,
     QGraphicsPathItem,
+    QGraphicsLineItem,
+    QMenu,
 )
 
 from ..widgets.composer import artwork, render_card, paint_card_texts, label_width, on_resize_handle
@@ -107,6 +110,13 @@ class ModelNode(QGraphicsObject):
         return self.body.adjusted(
             -12, -16, 12, 12
         )
+
+    def shape(self):
+        # El área de clic es la tarjeta, no el margen de dibujo de las asas: así las
+        # flechas entre locaciones vecinas se pueden pulsar.
+        path = QPainterPath()
+        path.addRoundedRect(self.body, 10, 10)
+        return path
 
     def surface(self):
         """Tamaño lógico de la tarjeta, del que dependen figura y componentes."""
@@ -261,6 +271,9 @@ class ModelConnection(QGraphicsPathItem):
         self.source = source
         self.target = target
         self.arrival = arrival
+        # Registros que representa la flecha: IDs de procesos o el ID del arribo.
+        self.processes = []
+        self.arrival_id = None
 
         self.setToolTip(label)
 
@@ -298,6 +311,12 @@ class ModelConnection(QGraphicsPathItem):
             )
 
         self.setPen(pen)
+
+    def shape(self):
+        # Área de clic más ancha que la línea, para el borrador y el doble clic.
+        stroker = QPainterPathStroker()
+        stroker.setWidth(12)
+        return stroker.createStroke(self.path())
 
     def anchor(self, rect, toward):
 
@@ -436,6 +455,10 @@ class WorkspaceView(QGraphicsView):
 
     def mouseReleaseEvent(self, event):
         page = getattr(self, "editor", None)
+        if page and page.graph_drag and page.graph_drag[0] == "route":
+            page.finish_route(event.position().toPoint())
+            event.accept()
+            return
         if page and page.graph_drag:
             page.graph_drag = None
             page.positions_changed.emit()
@@ -466,6 +489,15 @@ class WorkspaceView(QGraphicsView):
             event.accept()
             self.edit_location.emit(item.position_key.split(":")[1])
             return
+        if page and page.project and event.button() == Qt.LeftButton:
+            if isinstance(item, ModelNode) and item.kind == "arrival":
+                event.accept()
+                page.open_arrival(page.arrival_index(item))
+                return
+            if isinstance(item, ModelConnection):
+                event.accept()
+                page.edit_connection(item, event.position().toPoint())
+                return
         super().mouseDoubleClickEvent(event)
 
 
@@ -912,6 +944,16 @@ class WorkspacePage(QWidget):
             self.configure_graph_button(button, label)
             button.clicked.connect(lambda checked=False, k=label: self.choose_graph_tool(k))
             tools.append(button)
+        # Arribos y rutas forman su propia fila, antes de Deshacer y Rehacer.
+        if len(tools) % 2:
+            tools.append(None)
+        for label in ("Nuevo arribo", "Nueva ruta"):
+            button = QPushButton()
+            button.setCheckable(True)
+            self.graph_buttons[label] = button
+            self.configure_graph_button(button, label)
+            button.clicked.connect(lambda checked=False, k=label: self.choose_graph_tool(k))
+            tools.append(button)
         # Deshacer y Rehacer comparten la última fila.
         self.undo_button, self.redo_button = QPushButton(), QPushButton()
         for button, label, slot in ((self.undo_button, "Deshacer", self.undo),
@@ -999,7 +1041,8 @@ class WorkspacePage(QWidget):
                  "Contador":"graph_count", "Medidor":"results", "Correa / fila":"graph_belt",
                  "Etiqueta":"graph_label", "Estado":"graph_state", "Región":"graph_region",
                  "Color":"bucket", "Original":"graph_reset", "Borrar componente":"eraser",
-                 "Mover lienzo":"pan_cross", "Seleccionar":"hand", "Deshacer":"undo", "Rehacer":"redo", "Ajustar":"fit_view", "Biblioteca gráfica":"gallery"}
+                 "Mover lienzo":"pan_cross", "Seleccionar":"hand", "Deshacer":"undo", "Rehacer":"redo",
+                 "Nuevo arribo":"arrivals", "Nueva ruta":"processes", "Ajustar":"fit_view", "Biblioteca gráfica":"gallery"}
         button.setObjectName("graphButton")
         button.setText("")
         button.setToolTip(label)
@@ -1271,8 +1314,14 @@ class WorkspacePage(QWidget):
         if kind == "Original":
             self.note.setText("Original · Pulsa el borde punteado para quitar una región o la figura para restaurar su color. Esc para salir.")
             return
+        if kind == "Nuevo arribo":
+            self.note.setText("Nuevo arribo · Haz clic en la locación donde llegan las entidades. Sobre un arribo existente, lo edita. Esc para salir.")
+            return
+        if kind == "Nueva ruta":
+            self.note.setText("Nueva ruta · Arrastra desde la locación de origen hasta el destino (otra locación o EXIT). Clic sin arrastrar: elige el destino en el formulario. Esc para salir.")
+            return
         if kind in ("Color", "Borrar componente"):
-            self.note.setText(kind + (" · Haz clic en cada componente para borrarlo." if kind == "Borrar componente" else " · Haz clic en una figura del lienzo o de la fila de entidades.") + " Esc para salir.")
+            self.note.setText(kind + (" · Haz clic en un componente, un arribo o una ruta para borrarlo." if kind == "Borrar componente" else " · Haz clic en una figura del lienzo o de la fila de entidades.") + " Esc para salir.")
             return
         self.note.setText(f"{kind} · Haz clic en cualquier parte de la locación para colocar cada elemento. Usa Seleccionar para terminar." if kind else "Selecciona una locación para editar sus componentes, tamaño y giro. Región, correa y medidor muestran un asa cuadrada para cambiar su tamaño. Ctrl+Z deshace y Ctrl+Y rehace.")
 
@@ -1326,6 +1375,27 @@ class WorkspacePage(QWidget):
         if not getattr(self,"graph_active",False):
             return False
         point = event.position().toPoint()
+        if self.graph_tool == "Nuevo arribo":
+            item = self.view.itemAt(point)
+            if isinstance(item, ModelNode) and item.kind == "arrival":
+                self.open_arrival(self.arrival_index(item))
+            else:
+                self.open_arrival(locacion=self.location_name(item))
+            return True
+        if self.graph_tool == "Nueva ruta":
+            item = self.view.itemAt(point)
+            origin = self.location_name(item)
+            if origin is None:
+                self.open_process()
+                return True
+            start = item.mapToScene(item.body.center())
+            self.route_line = QGraphicsLineItem(start.x(), start.y(), start.x(), start.y())
+            pen = QPen(QColor(self.colors["accent"]), 2, Qt.DashLine)
+            self.route_line.setPen(pen)
+            self.route_line.setZValue(3)
+            self.scene.addItem(self.route_line)
+            self.graph_drag = ("route", item)
+            return True
         if self.graph_tool in FIGURES or self.graph_tool in ("Color", "Original", "Borrar componente"):
             self.apply_at(point, self.graph_tool)
             return True
@@ -1376,6 +1446,11 @@ class WorkspacePage(QWidget):
         if not self.graph_drag:
             return False
         handle,node = self.graph_drag
+        if handle == "route":
+            end = self.view.mapToScene(event.position().toPoint())
+            line = self.route_line.line()
+            self.route_line.setLine(line.x1(), line.y1(), end.x(), end.y())
+            return True
         pos = node.mapFromScene(self.view.mapToScene(event.position().toPoint()))
         surface = node.surface()
         cx, cy = figure_center(surface)
@@ -1408,6 +1483,18 @@ class WorkspacePage(QWidget):
     def apply_at(self, point, tool):
         node = self.view.itemAt(point)
         scene_point = self.view.mapToScene(point)
+        if tool == "Borrar componente":
+            if isinstance(node, ModelNode) and node.kind == "arrival":
+                self.delete_flow("arribos", [node.position_key.split(":")[1]])
+                return
+            if isinstance(node, ModelConnection):
+                if node.arrival_id:
+                    self.delete_flow("arribos", [node.arrival_id])
+                else:
+                    chosen = self.pick_process(node, point, "Borrar ruta")
+                    if chosen:
+                        self.delete_flow("procesos", [chosen])
+                return
         if node is None and tool in FIGURES:
             self.open_catalog("locaciones", figure=tool, position=scene_point)
         elif isinstance(node, ModelNode) and node.kind == "location":
@@ -1560,14 +1647,14 @@ class WorkspacePage(QWidget):
         p = self.project
         if p is None:
             return None
-        return deepcopy((p.graficos, p.figuras, p.posiciones_graficas))
+        return deepcopy((p.graficos, p.figuras, p.posiciones_graficas, p.arribos, p.procesos))
 
     def history_signature(self):
         p = self.project
         if p is None:
             return None
         return tuple(tuple(row["id"] for row in getattr(p, tabla))
-                     for tabla in ("entidades", "locaciones", "arribos", "procesos"))
+                     for tabla in ("entidades", "locaciones"))
 
     def history_reset(self):
         self.undo_stack.clear()
@@ -1609,15 +1696,92 @@ class WorkspacePage(QWidget):
 
     def history_apply(self, state):
         project = self.project
-        figures_changed = state[1] != project.figuras
-        project.graficos, project.figuras, project.posiciones_graficas = deepcopy(state)
+        tables_changed = (state[1], state[3], state[4]) != (project.figuras, project.arribos, project.procesos)
+        (project.graficos, project.figuras, project.posiciones_graficas,
+         project.arribos, project.procesos) = deepcopy(state)
         self.history_last = deepcopy(state)
         self.graph_drag = None
         self.set_project(project)
         self.positions_changed.emit()
-        if figures_changed:
+        if tables_changed:
             self.catalog_changed.emit()
         self.update_history_buttons()
+
+    # ==================================================
+    # ARRIBOS Y RUTAS (VB19)
+    # ==================================================
+
+    def location_name(self, item):
+        """Nombre de la locación de un bloque del lienzo, o None."""
+        if isinstance(item, ModelNode) and item.kind == "location":
+            uid = item.position_key.split(":")[1]
+            return self.project.locaciones[self.project.indice("locaciones", uid)]["nombre"]
+        return None
+
+    def arrival_index(self, node):
+        return self.project.indice("arribos", node.position_key.split(":")[1])
+
+    def run_flow_dialog(self, dialog):
+        self.history_sync()
+        if dialog.exec():
+            self.catalog_changed.emit()
+            self.history_sync()
+        dialog.deleteLater()
+
+    def open_arrival(self, indice=None, locacion=None):
+        from ..widgets.flow_editor import ArrivalDialog
+        if self.project is not None:
+            self.run_flow_dialog(ArrivalDialog(self, self.project, indice, locacion))
+
+    def open_process(self, indice=None, locacion=None, destino=None):
+        from ..widgets.flow_editor import ProcessDialog
+        if self.project is not None:
+            self.run_flow_dialog(ProcessDialog(self, self.project, indice, locacion, destino))
+
+    def finish_route(self, point):
+        """Termina el arrastre de Nueva ruta y abre el formulario con origen y destino."""
+        _, source = self.graph_drag
+        self.graph_drag = None
+        if getattr(self, "route_line", None) is not None:
+            self.scene.removeItem(self.route_line)
+            self.route_line = None
+        item = self.view.itemAt(point)
+        destino = None
+        if isinstance(item, ModelNode) and item is not source:
+            destino = "EXIT" if item.kind == "exit" else self.location_name(item)
+        self.open_process(locacion=self.location_name(source), destino=destino)
+
+    def pick_process(self, connection, point, title):
+        """ID del proceso de una flecha. Si agrupa varios, se elige en un menú."""
+        ids = connection.processes
+        if len(ids) <= 1:
+            return ids[0] if ids else None
+        menu = QMenu(self)
+        menu.setTitle(title)
+        for uid in ids:
+            row = self.project.procesos[self.project.indice("procesos", uid)]
+            action = menu.addAction(f'{row["entidad"]}: {row["locacion"]} → {row["destino"]}'
+                                    + (f' · {row["operacion"]}' if row["operacion"] else ""))
+            action.setData(uid)
+        chosen = menu.exec(self.view.viewport().mapToGlobal(point))
+        return chosen.data() if chosen else None
+
+    def edit_connection(self, connection, point):
+        if connection.arrival_id:
+            self.open_arrival(self.project.indice("arribos", connection.arrival_id))
+            return
+        uid = self.pick_process(connection, point, "Editar ruta")
+        if uid:
+            self.open_process(self.project.indice("procesos", uid))
+
+    def delete_flow(self, tabla, ids):
+        from ...models.builder import eliminar_arribo, eliminar_proceso
+        self.history_sync()
+        remove = eliminar_arribo if tabla == "arribos" else eliminar_proceso
+        for uid in ids:
+            remove(self.project, self.project.indice(tabla, uid))
+        self.catalog_changed.emit()
+        self.history_sync()
 
     def set_project(self, project):
         same = project is not None and self.project is project
@@ -1778,6 +1942,7 @@ class WorkspacePage(QWidget):
                 ),
                 arrival=True,
             )
+            self.connections[-1].arrival_id = arrival["id"]
 
         # ==========================================
         # PROCESOS Y ENRUTAMIENTOS
@@ -1815,7 +1980,8 @@ class WorkspacePage(QWidget):
                 (
                     f'Entidad: {process["entidad"]}\n'
                     f'Operacion: {process["operacion"] or "-"}\n'
-                    f'Destino: {destination}'
+                    f'Destino: {destination}',
+                    process["id"],
                 )
             )
 
@@ -1827,8 +1993,9 @@ class WorkspacePage(QWidget):
             self.add_connection(
                 source,
                 target,
-                "\n\n".join(labels),
+                "\n\n".join(label for label, _ in labels),
             )
+            self.connections[-1].processes = [uid for _, uid in labels]
 
         # ==========================================
         # AJUSTAR ESPACIO DE TRABAJO

@@ -75,3 +75,119 @@ def eliminar(project, tabla, indice):
     project.graficos.pop(rows[indice]["id"], None)
     project.figuras.pop(rows[indice]["id"], None)
     del rows[indice]
+
+
+# ==================================================
+# ARRIBOS Y PROCESOS (VB19)
+# ==================================================
+
+REGLA_PREDETERMINADA = "FIRST 1"
+
+
+def nombre_en(project, tabla, nombre, campo):
+    """Nombre canónico de un registro existente, sin distinguir mayúsculas."""
+    nombre = (nombre or "").strip()
+    for row in getattr(project, tabla):
+        if row["nombre"].strip().casefold() == nombre.casefold():
+            return row["nombre"]
+    raise ValueError(f"{campo}: elige un registro existente.")
+
+
+def _parentesis(texto, campo):
+    nivel = 0
+    for caracter in texto:
+        nivel += {"(": 1, ")": -1}.get(caracter, 0)
+        if nivel < 0:
+            break
+    if nivel:
+        raise ValueError(f"{campo}: revisa los paréntesis.")
+    return texto
+
+
+def _guardar(project, tabla, indice, row):
+    rows = getattr(project, tabla)
+    if indice is None:
+        row["id"] = uuid4().hex
+        rows.append(row)
+        return True
+    row["id"] = rows[indice]["id"]
+    if row == rows[indice]:
+        return False
+    rows[indice] = row
+    return True
+
+
+def _limpiar_exit(project):
+    """La posición de EXIT solo existe mientras alguna ruta termina en EXIT."""
+    if not any(p["destino"].strip().upper() == "EXIT" for p in project.procesos):
+        project.posiciones_graficas.pop("exit:0", None)
+
+
+def editar_arribo(project, indice, entidad, locacion, cantidad="1", primera_vez="0",
+                  ocurrencias="INF", frecuencia="", logica=""):
+    """Crea (indice None) o modifica un arribo. Devuelve True si hubo cambios."""
+    cantidad = str(cantidad).strip()
+    if not re.fullmatch(r"[1-9][0-9]*", cantidad):
+        raise ValueError("Cantidad por arribo: usa un entero positivo.")
+    primera_vez = str(primera_vez).strip() or "0"
+    if not re.fullmatch(r"[0-9]+(?:[.,][0-9]+)?", primera_vez):
+        raise ValueError("Primera vez: usa un número mayor o igual que cero.")
+    ocurrencias = str(ocurrencias).strip().upper() or "INF"
+    if not re.fullmatch(r"INF|[1-9][0-9]*", ocurrencias):
+        raise ValueError("Ocurrencias: usa INF o un entero positivo.")
+    frecuencia = str(frecuencia).strip()
+    if not frecuencia:
+        raise ValueError("Frecuencia: escribe el tiempo entre arribos, por ejemplo e(5)min.")
+    row = {
+        "entidad": nombre_en(project, "entidades", entidad, "Entidad"),
+        "locacion": nombre_en(project, "locaciones", locacion, "Locación"),
+        "cantidad": cantidad,
+        "primera_vez": primera_vez.replace(",", "."),
+        "ocurrencias": ocurrencias,
+        "frecuencia": _parentesis(frecuencia, "Frecuencia"),
+        "logica": _parentesis(str(logica).strip(), "Lógica"),
+    }
+    return _guardar(project, "arribos", indice, row)
+
+
+def eliminar_arribo(project, indice):
+    row = project.arribos[indice]
+    project.posiciones_graficas.pop(f"arrival:{row['id']}", None)
+    del project.arribos[indice]
+
+
+def editar_proceso(project, indice, entidad, locacion, destino, operacion="",
+                   regla=REGLA_PREDETERMINADA, salida=None, movimiento="", bloque="1"):
+    """Crea (indice None) o modifica una ruta de proceso. Devuelve True si hubo cambios.
+
+    destino es una locación o EXIT. salida es la entidad que sale; por omisión,
+    la misma que entra.
+    """
+    entidad = nombre_en(project, "entidades", entidad, "Entidad")
+    destino = (destino or "").strip()
+    if destino.upper() == "EXIT":
+        destino = "EXIT"
+    else:
+        destino = nombre_en(project, "locaciones", destino, "Destino")
+    bloque = str(bloque).strip() or "1"
+    if not re.fullmatch(r"[1-9][0-9]*", bloque):
+        raise ValueError("Bloque: usa un entero positivo.")
+    row = {
+        "entidad": entidad,
+        "locacion": nombre_en(project, "locaciones", locacion, "Locación"),
+        "operacion": _parentesis(str(operacion).strip(), "Operación"),
+        "bloque": bloque,
+        "salida": nombre_en(project, "entidades", salida, "Salida") if salida else entidad,
+        "destino": destino,
+        "regla": str(regla).strip() or REGLA_PREDETERMINADA,
+        "movimiento": _parentesis(str(movimiento).strip(), "Movimiento"),
+    }
+    changed = _guardar(project, "procesos", indice, row)
+    _limpiar_exit(project)
+    return changed
+
+
+def eliminar_proceso(project, indice):
+    del project.procesos[indice]
+    _limpiar_exit(project)
+

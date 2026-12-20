@@ -18,6 +18,7 @@ def test_points():
     d = Composer(None, "rack", spec, True)
     d.show()
     app.processEvents()
+    d.choose_tool("Punto de entidad")
     for x in (90,180,270):
         QTest.mouseClick(d.board,Qt.LeftButton,pos=QPoint(x,180))
     d.change("angle",90)

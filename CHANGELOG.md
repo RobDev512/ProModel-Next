@@ -8,6 +8,18 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Visual Builder 19 · 2026-12-20
+
+- Arribos y rutas de proceso se crean, editan y eliminan. En el lienzo hay dos herramientas nuevas en su propia fila de la barra: Nuevo arribo (clic en la locación donde llegan las entidades; sobre un arribo existente, lo edita) y Nueva ruta (arrastrar desde la locación de origen hasta otra locación o EXIT; un clic sin arrastrar abre el formulario para elegir el destino). Las herramientas se quedan activas.
+- El borrador del lienzo también quita arribos y rutas. Si una flecha agrupa varias rutas, un menú pregunta cuál. Doble clic sobre un arribo o una flecha abre su formulario.
+- Formularios de arribo y de ruta con validación (nombres existentes, cantidad entera positiva, primera vez no negativa, INF o entero en ocurrencias, frecuencia obligatoria y paréntesis balanceados) y errores dentro del formulario. La ruta propone la entidad que llega a la locación de origen; «Sale como» la sigue.
+- Las tablas de Arribos y Procesos dejan el modo de consulta: doble clic para editar o eliminar y botón + para agregar.
+- Deshacer y rehacer también cubren arribos y rutas. El historial ahora solo se reinicia al cambiar entidades o locaciones.
+- La posición de EXIT se elimina cuando ya ninguna ruta termina en EXIT, y la de un arribo al borrarlo, para que el proyecto siempre se pueda guardar.
+- El área de clic de cada bloque es su tarjeta, sin el margen de las asas: las flechas entre locaciones vecinas se pueden pulsar.
+- Editor gráfico con herramientas persistentes como el lienzo: Seleccionar (mover y cambiar tamaño), los siete componentes, Color (clic en la figura), Borrar (clic en cada componente) y Original (borde de una región o figura sin color) se quedan activas hasta elegir otra. Abajo quedan Ver, Cancelar y Aceptar.
+- Esquema sin cambios (9). Pruebas nuevas en tests/test_flow19.py. Validación manual en docs/PRUEBAS_VB19.md.
+
 ### Visual Builder 18 · 2026-12-20
 
 - Las locaciones cambian de tamaño, de 244 × 94 (el original) a 720 × 360. En el lienzo, con Editar gráfico, la tarjeta seleccionada muestra un asa azul en su esquina inferior derecha; la esquina superior izquierda queda fija. En el editor gráfico del formulario hay campos de ancho y alto de la tarjeta.

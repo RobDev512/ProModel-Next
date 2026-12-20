@@ -1,4 +1,4 @@
-# ProModel Next · Entrega de continuidad VB18
+# ProModel Next · Entrega de continuidad VB19
 
 Robert desarrolla una aplicación de escritorio gratuita y offline para simulación de eventos discretos. El objetivo inmediato es estabilizar el constructor visual. Robert ejecutó las 111 pruebas de VB15 en Windows con éxito. VB16 se entrega con 129 pruebas (126 y 3 omitidas sin los ejemplos locales) que pasan en Qt virtual y queda pendiente de confirmar en su equipo. Los gestos físicos y los monitores se revisan por separado.
 
@@ -45,6 +45,10 @@ Los ejemplos de VB (PruebaVisualBuilder, V3 y V5) no están en el repositorio de
 ## Deshacer y rehacer (VB17)
 
 WorkspacePage guarda un historial del estado gráfico (graficos, figuras y posiciones_graficas). history_sync registra como un paso todo lo que cambió desde el último registro; se llama al pulsar y al soltar en el lienzo, tras asignar figuras, al cerrar formularios y en set_project. Así un arrastre completo es un paso y los cambios hechos desde tablas o formularios también se pueden deshacer. Si cambian los ID de los catálogos, o se abre otro proyecto, el historial se reinicia. set_project es un envoltorio de build_project que aplica esa regla.
+
+## Arribos y rutas (VB19)
+
+models/builder.py tiene editar_arribo, eliminar_arribo, editar_proceso y eliminar_proceso. Validan nombres contra los catálogos (devuelven el nombre canónico), normalizan EXIT y limpian las posiciones de EXIT y de arribos borrados. ui/widgets/flow_editor.py tiene ArrivalDialog y ProcessDialog sobre FlowDialog; los errores se muestran en el formulario. En el lienzo, ModelConnection guarda processes (IDs) o arrival_id, y su shape() es una franja de 12 px para el clic. ModelNode.shape() es la tarjeta. Las herramientas «Nuevo arribo» y «Nueva ruta» están en graph_buttons; la ruta se arrastra con graph_drag ("route", nodo) y termina en finish_route. pick_process elige entre rutas agrupadas en una flecha. El historial incluye arribos y procesos y su firma son solo los ID de entidades y locaciones.
 
 ## Flujo de entrega
 

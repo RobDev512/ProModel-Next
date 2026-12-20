@@ -9,7 +9,7 @@ from .gallery import symbol
 from ...models.graphics import (TOOLS, CARD_WIDTH, CARD_HEIGHT, FIGURE_ORIGIN, FIGURE_SCALE,
     FIGURE_BOX, GLYPH_SCALE, LABEL_TEXT_LIMIT, label_box_width, item_to_card, item_at, place,
     item_extent, glyph_extent, resize_handle, resize, card_size, figure_box, text_offset, text_width,
-    resized_card, CARD_MIN, CARD_MAX)
+    resized_card, CARD_MIN, CARD_MAX, hit_box, on_region_border)
 
 
 def artwork(key, spec):
@@ -272,28 +272,53 @@ class Board(QWidget):
         return ((p.x()-self.CARD_PAD)/self.CARD_SCALE, (p.y()-self.CARD_PAD)/self.CARD_SCALE)
 
     def mousePressEvent(self, event):
+        """Cada herramienta queda activa hasta elegir otra, como en el lienzo."""
         if not self.owner.location:
             return
         px, py = self.card_point(event)
         items = self.owner.spec["items"]
-        self.sizing = (0 <= self.index < len(items) and event.button() == Qt.LeftButton
-                       and on_resize_handle(items[self.index], px, py, 4, self.surface))
-        if self.sizing:
-            self.drag = True
-            return
-        self.index = item_at(items, px, py, 6, self.surface)
-        if self.index < 0 and event.button() == Qt.LeftButton:
-            kind = self.owner.current_tool
+        tool = self.owner.current_tool
+        self.drag = self.sizing = False
+        if event.button() == Qt.RightButton:
+            self.index = item_at(items, px, py, 6, self.surface)
+        elif tool == "Seleccionar":
+            self.sizing = (0 <= self.index < len(items)
+                           and on_resize_handle(items[self.index], px, py, 4, self.surface))
+            if not self.sizing:
+                self.index = item_at(items, px, py, 6, self.surface)
+            self.drag = self.index >= 0
+        elif tool in TOOLS:
             text = ""
-            if kind == "Etiqueta":
+            if tool == "Etiqueta":
                 text, ok = QInputDialog.getText(self, "Etiqueta", f"Texto (hasta {LABEL_TEXT_LIMIT} caracteres)")
                 if not ok or not text.strip():
                     return
                 text = text.strip()[:LABEL_TEXT_LIMIT]
-            items.append([kind, *place(kind, px, py, label_width(kind, text), self.surface), text])
-            self.index = len(items)-1
-        self.drag = self.index >= 0 and event.button() == Qt.LeftButton
+            items.append([tool, *place(tool, px, py, label_width(tool, text), self.surface), text])
+            self.index = len(items) - 1
+            self.drag = True
+        elif tool == "Borrar":
+            for i in reversed(range(len(items))):
+                width = label_width(items[i][0], items[i][3]) if items[i][0] == "Etiqueta" else None
+                if hit_box(items[i], px, py, width, surface=self.surface):
+                    items.pop(i)
+                    self.index = -1
+                    break
+        elif tool == "Original":
+            region = next((i for i in reversed(range(len(items)))
+                           if on_region_border(items[i], px, py, surface=self.surface)), None)
+            if region is not None:
+                items.pop(region)
+                self.index = -1
+            elif self.on_figure(px, py):
+                self.owner.reset_color()
+        elif tool == "Color" and self.on_figure(px, py):
+            self.owner.color()
         self.update()
+
+    def on_figure(self, px, py):
+        fx, fy, side = figure_box(self.surface)
+        return fx <= px <= fx + side and fy <= py <= fy + side
 
     def mouseMoveEvent(self, event):
         if self.drag and self.index >= 0:
@@ -325,7 +350,6 @@ class Composer(QDialog):
         self.setWindowTitle("Editar gráfico")
         self.key, self.location, self.title = key, location, title.strip()
         self.spec = deepcopy(spec)
-        self.current_tool = TOOLS[0]
         if location:
             self.spec.setdefault("items", [])
         root = QVBoxLayout(self)
@@ -338,18 +362,25 @@ class Composer(QDialog):
         row.addLayout(controls)
         self.board = Board(self)
         self.tool_buttons = {}
+        self.current_tool = "Seleccionar"
         if location:
-            # Componentes: botones cuadrados con los mismos iconos que la barra del lienzo.
-            controls.addWidget(self.section("Componentes"))
+            # Herramientas persistentes con los mismos iconos que la barra del lienzo.
+            controls.addWidget(self.section("Herramientas"))
             grid = QGridLayout()
             grid.setSpacing(3)
-            for i, kind in enumerate(TOOLS):
-                button = square_button(kind, COMPONENT_ICONS[kind], checkable=True)
+            tools = [("Seleccionar", "graph_edit")] + [(k, COMPONENT_ICONS[k]) for k in TOOLS]
+            tools += [("Color", "bucket"), ("Borrar", "eraser"), ("Original", "graph_reset")]
+            for i, (kind, icon) in enumerate(tools):
+                label = {"Seleccionar": "Seleccionar, mover y cambiar tamaño",
+                         "Color": "Color: clic en la figura",
+                         "Borrar": "Borrar: clic en cada componente",
+                         "Original": "Original: borde de una región o figura sin color"}.get(kind, kind)
+                button = square_button(label, icon, checkable=True)
                 button.clicked.connect(lambda checked=False, k=kind: self.choose_tool(k))
                 self.tool_buttons[kind] = button
                 grid.addWidget(button, i // 4, i % 4)
             controls.addLayout(grid)
-            self.choose_tool(TOOLS[0])
+            self.choose_tool("Seleccionar")
         form = QFormLayout()
         form.setHorizontalSpacing(12)
         form.setVerticalSpacing(6)
@@ -378,24 +409,24 @@ class Composer(QDialog):
         controls.addStretch()
         row.addWidget(self.board, 0, Qt.AlignmentFlag.AlignCenter)
         if location:
-            hint = QLabel("Clic: colocar · Arrastrar: mover · Clic derecho: seleccionar · "
-                          "Asa cuadrada: tamaño de región, correa y medidor")
+            hint = QLabel("La herramienta elegida queda activa hasta elegir otra · "
+                          "Seleccionar mueve y cambia tamaño con el asa cuadrada · Clic derecho selecciona")
             hint.setObjectName("pageDescription")
             root.addWidget(hint)
         actions = QHBoxLayout()
         actions.setSpacing(6)
         root.addLayout(actions)
         self.action_buttons = {}
-        for label, icon, slot in (("Color", "bucket", self.color),
-                                  ("Original: quitar el color", "graph_reset", self.reset_color),
-                                  ("Borrar el componente seleccionado", "eraser", self.remove),
-                                  ("Ver vista previa", "eye", self.preview)):
-            if label.startswith("Borrar") and not location:
-                continue
+        entries = [("Ver", "Ver vista previa", "eye", self.preview)]
+        if not location:
+            # Las entidades no tienen componentes: color y original se aplican al pulsar.
+            entries = [("Color", "Color", "bucket", self.color),
+                       ("Original", "Original: quitar el color", "graph_reset", self.reset_color)] + entries
+        for key, label, icon, slot in entries:
             button = square_button(label, icon)
             button.clicked.connect(slot)
             actions.addWidget(button)
-            self.action_buttons[label.split(":")[0].split(" ")[0]] = button
+            self.action_buttons[key] = button
         actions.addStretch()
         cancel = square_button("Cancelar", "close")
         cancel.clicked.connect(self.reject)
@@ -417,6 +448,9 @@ class Composer(QDialog):
         self.current_tool = kind
         for key, button in self.tool_buttons.items():
             button.setChecked(key == kind)
+        cursor = (Qt.CursorShape.CrossCursor if kind in TOOLS else
+                  Qt.CursorShape.ArrowCursor if kind == "Seleccionar" else Qt.CursorShape.PointingHandCursor)
+        self.board.setCursor(cursor)
 
     def refresh(self):
         self.icon = artwork(self.key,self.spec)

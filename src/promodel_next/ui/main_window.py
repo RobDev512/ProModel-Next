@@ -477,6 +477,8 @@ class MainWindow(FramelessMainWindow):
 
         for key in ("locaciones", "entidades"):
             self.table_pages[key].record_changed.connect(self.on_cell_changed)
+        for key in ("arribos", "procesos"):
+            self.table_pages[key].record_changed.connect(self.on_catalog_changed)
         self.workspace_page.catalog_changed.connect(self.on_catalog_changed)
         self.workspace_page.positions_changed.connect(
             self.mark_layout_dirty
