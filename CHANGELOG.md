@@ -1,0 +1,325 @@
+# ProModel Next - Changelog
+
+Historial de cambios y versiones de desarrollo de ProModel Next.
+
+La primera versión pública oficial será v1.0.0.
+Las versiones anteriores corresponden a hitos internos de desarrollo,
+experimentación, validación y preparación del lanzamiento.
+
+## [Unreleased]
+
+### Visual Builder 15 · 2026-12-19
+
+- Ajustar está junto a Alejar. Los deltas de desplazamiento de ambos ejes se consumen en el mismo evento, sin temporizador de inercia. El zoom sigue animado.
+- Vuelven la restauración de ventana, el redimensionamiento, el movimiento por la barra de título y el guardado de geometría. El mínimo se calcula por monitor. Se mantiene el cambio de pantalla por menú y atajo.
+- El esquema permanece en 6. Validación manual en docs/PRUEBAS_VB15.md.
+
+
+### Visual Builder 14 · 2026-12-19
+
+- Zoom progresivo, combinación de desplazamientos en dos ejes y margen adicional de navegación.
+- Selección, desplazamiento y ajuste en la barra izquierda. Biblioteca y zoom alineados con la paleta derecha. Nueva locación permanece fija en el lienzo.
+- Ver > Mover a la siguiente pantalla mediante Ctrl+Mayús+M. Conserva el modo maximizado.
+- Pruebas de regresión en docs/PRUEBAS_VB14.md. El formato de archivo sigue en 6.
+
+### Pre-Alpha 4 en desarrollo · Visual Builder 13 · 2026-12-19
+
+- VB13 reúne Seleccionar, Ajustar y la galería en una fila. Un segundo clic desactiva la figura elegida. La mano desplaza el lienzo incluso desde un bloque. Esc devuelve el control a Seleccionar.
+- Doble clic sobre el fondo en modo Seleccionar abre una locación sin figura en esa posición. Nueva entidad sigue en la barra inferior.
+- La ventana principal inicia maximizada en el área útil y bloquea la restauración manual. Los formularios conservan su tamaño independiente.
+- VB10–12 incorporaron paletas laterales, herramientas persistentes, borrador, color y creación por zona con clic o arrastre.
+- VB05–09 incorporaron 24 SVG, asignaciones desde tablas y formularios, editor gráfico e indicadores de locación.
+- VB01–04 incorporaron edición de catálogos, validaciones e identificadores persistentes.
+
+El esquema sigue en 6. La versión visible sigue en 0.1.0-prealpha.3 mientras se valida la siguiente entrega. Consulta docs/ROADMAP.md para los pendientes.
+
+### Compatibilidad futura
+
+- Investigacion adicional del formato binario MOD.
+- Recuperacion de propiedades graficas originales.
+- Exportacion directa al formato MOD.
+- Validacion de modelos exportados en ProModel original.
+- Exportacion de datos y graficos en formatos abiertos.
+
+---
+
+## [0.1.0-prealpha.3] - 2026-11-26
+
+**Nombre:** Model Workspace
+**Estado:** Pre-Alpha #3
+**Distribucion:** Interna
+
+### Agregado
+
+- Barra de titulo personalizada.
+- Controles vectoriales de ventana.
+- Esquinas redondeadas mediante DWM.
+- Animaciones de ventana.
+- Desplazamiento suave en la navegacion.
+- Logo vectorial de ProModel Next.
+- Icono personalizado de ventana.
+- Lienzo grafico interactivo.
+- Cuadricula de trabajo.
+- Zoom y desplazamiento del lienzo.
+- Herramientas de seleccion y ajuste.
+- Representacion automatica de locaciones.
+- Representacion automatica de arribos.
+- Representacion de salidas EXIT.
+- Conexiones automaticas de procesos.
+- Bloques seleccionables y arrastrables.
+- Actualizacion dinamica de conexiones.
+- Persistencia de posiciones graficas.
+- Esquema PMNEXT version 2.
+- Migracion desde el esquema 1.
+- Deteccion de cambios graficos sin guardar.
+
+### Mejorado
+
+- Interfaz clara y oscura.
+- Contenedores redondeados para tablas.
+- Distribucion adaptable de columnas.
+- Informacion responsiva del modelo.
+- Navegacion entre modulos.
+- Identidad visual de la aplicacion.
+
+### Validacion
+
+- 12 pruebas del formato nativo.
+- 8 pruebas de importadores.
+- 8 pruebas de persistencia y lienzo.
+- 28 pruebas automatizadas exitosas.
+- 0 pruebas fallidas.
+
+### Limitaciones
+
+- Importacion MOD parcial.
+- Exportacion MOD pendiente.
+- Posiciones originales MOD no recuperadas.
+- Biblioteca grafica avanzada pendiente.
+- Edicion completa de modelos pendiente.
+- Motor de simulacion pendiente.
+- Identificadores graficos basados en indices.
+- Zoom y posicion de camara no persistentes.
+
+### Documentacion
+
+- [Documentacion de Pre-Alpha 3](docs/versions/v0.1.0-prealpha.3.md)
+
+---
+
+## [0.1.0-prealpha.2] - 2026-11-25
+
+**Nombre:** Project Foundation<br>
+**Estado:** Pre-Alpha #2<br>
+**Distribución:** Interna
+
+### Agregado
+
+- Modelo de datos independiente de ProModel Next.
+- Formato nativo de proyectos `.pmnext`.
+- Esquema de almacenamiento JSON versión 1.
+- Guardado seguro mediante archivos temporales.
+- Apertura y validación de proyectos nativos.
+- Integración del importador experimental MOD.
+- Integración del importador TXT.
+- Creación de nuevos proyectos.
+- Apertura y cierre de proyectos.
+- Funciones Guardar y Guardar como.
+- Detección de cambios sin guardar.
+- Historial de los últimos diez proyectos.
+- Página de información general del modelo.
+- Edición del nombre y descripción del proyecto.
+- Tabla de entidades.
+- Tabla de locaciones.
+- Tabla de arribos.
+- Tabla de procesos.
+- Advertencias de importación parcial.
+- Barra de herramientas funcional.
+- Atajos de teclado.
+- Biblioteca propia de iconos vectoriales SVG.
+- Apertura maximizada por defecto.
+- Persistencia de la posición y tamaño de ventana.
+- Persistencia del tema seleccionado.
+
+### Mejorado
+
+- Diseño de la ventana principal.
+- Navegación lateral entre módulos.
+- Temas claro y oscuro.
+- Paleta de colores.
+- Tipografía y jerarquía visual.
+- Distribución de componentes.
+- Diseño de los botones de inicio.
+- Presentación de las tablas.
+- Distribución de columnas.
+- Tarjetas de información del modelo.
+- Apariencia de los controles deshabilitados.
+- Organización modular del código fuente.
+
+### Corregido
+
+- Problemas de importación de módulos durante las pruebas.
+- Inconsistencias visuales de los iconos estándar.
+- Falta de diferenciación de botones deshabilitados.
+- Distribución excesiva de los botones de inicio.
+- Posición inicial de la ventana principal.
+- Recuperación de preferencias de ventana.
+
+### Validación
+
+- 12 pruebas automatizadas del formato nativo.
+- 8 pruebas automatizadas de los importadores.
+- 20 pruebas automatizadas exitosas.
+- 0 pruebas automatizadas fallidas.
+- Última ejecución de Pytest: 0.17 segundos.
+- 20 modelos MOD verificados en el laboratorio.
+- 16 variantes controladas verificadas.
+- 4 modelos contrastados con exportaciones JSON.
+- Importación directa de modelos MOD desde la interfaz.
+- Validación manual de la administración de proyectos.
+- Validación manual de los temas claro y oscuro.
+- Validación manual de las preferencias de ventana.
+
+### Limitaciones conocidas
+
+- Importación MOD experimental y parcial.
+- Propiedades gráficas originales parcialmente desconocidas.
+- Tablas disponibles únicamente en modo de consulta.
+- Editor gráfico todavía no implementado.
+- Motor de simulación todavía no implementado.
+- Exportación directa MOD pendiente.
+- Barra de título nativa de Windows.
+- Las pruebas automatizadas aún no cubren toda la interfaz gráfica.
+
+### Historial de desarrollo
+
+- `9d5ae83` - Native Project Format.
+- `bb82a2e` - Desktop Project Management.
+
+### Documentación
+
+- [Documentación de Pre-Alpha #2](docs/versions/v0.1.0-prealpha.2.md)
+
+---
+
+## [0.1.0-prealpha.1] - 2026-11-25
+
+**Nombre:** The Beginning<br>
+**Estado:** Pre-Alpha #1<br>
+**Distribución:** Interna
+
+### Agregado
+
+- Arquitectura inicial del proyecto.
+- Entorno virtual Python 3.11.9.
+- PySide6 6.12.0.
+- Pytest 9.2.0.
+- Ventana principal.
+- Menú principal.
+- Navegación entre módulos.
+- Pantalla de bienvenida.
+- Implementación de temas claro y oscuro.
+- Roadmap de desarrollo.
+- Laboratorio de compatibilidad con ProModel 2016.
+- Inventario de archivos originales de ProModel.
+- Importador experimental TXT.
+- Importador experimental MOD.
+- Herramientas de lectura binaria.
+- Herramientas de análisis estructural.
+- Herramientas de comparación diferencial.
+- Herramientas de validación de modelos.
+- Especificación binaria inicial del formato MOD.
+
+### Investigación y compatibilidad
+
+- Identificación de ProModel 2016 versión 9.3.0.2051.
+- Inventario de 520 archivos originales.
+- Localización de 232 modelos de referencia.
+- Análisis inicial de la estructura binaria MOD.
+- Primera ronda de experimentos R00-R06.
+- Segunda ronda de experimentos R07-R15.
+- Identificación experimental de cadenas binarias.
+- Identificación de contadores de entidades y locaciones.
+- Recuperación experimental de capacidades.
+- Recuperación experimental de frecuencias de arribo.
+- Recuperación experimental de operaciones y enrutamientos.
+
+### Validación
+
+- Apertura de la aplicación en Windows.
+- 4 modelos TXT importados correctamente.
+- 20 modelos MOD analizados correctamente.
+- 16 variantes controladas verificadas.
+- 4 modelos contrastados con exportaciones JSON.
+- 0 fallos en el conjunto experimental.
+
+### Limitaciones conocidas
+
+- Administración de proyectos pendiente.
+- Formato nativo de proyectos pendiente.
+- Módulos visuales provisionales.
+- Editor visual pendiente.
+- Motor de simulación pendiente.
+- Importación MOD parcial y experimental.
+- Exportación MOD no implementada.
+- Compatibilidad general con ProModel no garantizada.
+
+### Historial de desarrollo
+
+- `f87be87` - Initial Project Foundation.
+
+### Documentación
+
+- [Documentación de Pre-Alpha #1](docs/versions/v0.1.0-prealpha.1.md)
+
+---
+
+## Política de versiones
+
+ProModel Next utilizará un sistema de versiones progresivo.
+
+### Pre-Alpha
+
+Construcción de las bases técnicas, arquitectónicas y visuales.
+Desarrollo experimental de funcionalidades.
+
+### Alpha
+
+Implementación progresiva de las funcionalidades principales
+del simulador.
+
+### Beta
+
+Validación integral, corrección de errores, optimización
+y pruebas de compatibilidad.
+
+### Release Candidate (RC)
+
+Preparación de versiones candidatas para el lanzamiento oficial.
+
+### Stable Release
+
+Versiones estables destinadas a distribución pública.
+
+La primera versión pública oficial será:
+
+**ProModel Next v1.0.0**
+
+---
+
+## Documentación general
+
+- [Roadmap de desarrollo](docs/ROADMAP.md)
+- [Especificación experimental MOD](research/promodel/specifications/MOD_FORMAT.md)
+- [Historial detallado de versiones](docs/versions/)
+
+## Consideraciones
+
+ProModel Next es un proyecto independiente de simulación
+de eventos discretos.
+
+No constituye una actualización oficial de ProModel.
+
+La compatibilidad con formatos externos se desarrolla
+progresivamente mediante investigación, experimentación
+y validación de modelos.
