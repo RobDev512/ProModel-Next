@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
     QGraphicsPathItem,
 )
 
-from ..widgets.gallery import Gallery
+from ..widgets.gallery import Gallery, symbol
 from ..icons import make_icon
 from ..theme import PALETTES
 from .project_pages import titulo
@@ -180,6 +180,9 @@ class ModelNode(QGraphicsObject):
             | Qt.AlignmentFlag.AlignVCenter,
             categories[self.kind],
         )
+
+        if getattr(self, "figure", None) and not self.figure.isNull():
+            painter.drawPixmap(139, 3, 30, 30, self.figure.pixmap(96, 96))
 
         # Nombre principal.
 
@@ -657,7 +660,7 @@ class WorkspacePage(QWidget):
             tools.addWidget(button)
         gallery = QPushButton("Biblioteca gráfica")
         self.gallery = Gallery(self)
-        gallery.clicked.connect(self.gallery.exec)
+        gallery.clicked.connect(self.open_gallery)
         tools.addWidget(gallery)
         tools.addStretch()
         self.catalog.setEnabled(False)
@@ -917,6 +920,13 @@ class WorkspacePage(QWidget):
 
             connection.update_path()
 
+    def open_gallery(self):
+        if self.project is None:
+            return
+        self.gallery.prepare(self.project)
+        if self.gallery.exec() and self.gallery.commit(self.project):
+            self.catalog_changed.emit()
+
     def open_catalog(self, tabla, index=None):
         from ..widgets.catalog_editor import CatalogEditor
 
@@ -933,7 +943,8 @@ class WorkspacePage(QWidget):
         self.project = project
         self.entity_cards.clear()
         for row in project.entidades if project else ():
-            card = QListWidgetItem(make_icon("entities"), row["nombre"])
+            icon = symbol(project.figuras.get(row["id"]))
+            card = QListWidgetItem(make_icon("entities") if icon.isNull() else icon, row["nombre"])
             card.setData(Qt.UserRole, row["id"])
             card.setToolTip("Doble clic para editar la entidad")
             self.entity_cards.addItem(card)
@@ -989,6 +1000,7 @@ class WorkspacePage(QWidget):
                 y,
             )
 
+            node.figure = symbol(project.figuras.get(location["id"]))
             locations[name] = node
 
         # ==========================================

@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, asdict, fields
 
 
 FORMAT_NAME = "promodel-next"
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 CAMPOS_TABLAS = {
@@ -48,6 +48,7 @@ class Project:
     archivo_origen: str = ""
     importacion_parcial: bool = False
 
+    figuras: dict[str, str] = field(default_factory=dict)
     posiciones_graficas: dict[str, list[float]] = field(
         default_factory=dict
     )
@@ -149,6 +150,12 @@ class Project:
                             f"Valor invalido: {tabla}[{indice}]"
                         )
 
+        destinos = {r["id"] for r in self.locaciones + self.entidades}
+        if not isinstance(self.figuras, dict) or not self.figuras.keys() <= destinos:
+            raise ValueError("Destino de figura inválido")
+        for clave in self.figuras.values():
+            if not isinstance(clave, str) or not re.fullmatch("[a-z][a-z0-9_]{0,63}", clave):
+                raise ValueError("Clave de figura inválida")
         self.validar_posiciones()
 
     def validar_posiciones(self):
@@ -225,7 +232,7 @@ class Project:
 
         version = data.get("version_esquema")
 
-        if type(version) is not int or version not in (1, 2, SCHEMA_VERSION):
+        if type(version) is not int or version not in (1, 2, 3, SCHEMA_VERSION):
             raise ValueError(
                 f"Version de esquema no compatible: {version}"
             )
@@ -236,6 +243,11 @@ class Project:
             raise ValueError("Contenido del proyecto invalido")
 
         esperados = {campo.name for campo in fields(cls)}
+
+        if version < 4:
+            if "figuras" in contenido:
+                raise ValueError("Campo inesperado en esquema anterior")
+            contenido = dict(contenido, figuras={})
 
         # Migracion de archivos PMNEXT de esquema 1.
         if version == 1:

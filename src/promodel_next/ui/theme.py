@@ -523,3 +523,10 @@ QGraphicsView#modelWorkspace {
     border-radius: 0px;
 }
 """
+
+STYLE += """
+QListWidget#figureGrid {background: @background@; border: 1px solid @border@;}
+QListWidget#figureGrid::item {border-radius: 6px; padding: 3px;}
+QListWidget#figureGrid::item:hover {background: @hover@;}
+QListWidget#figureGrid::item:selected {background: @selection@; color: @selected_text@;}
+"""
