@@ -8,6 +8,40 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Motor 06 · 2026-12-20
+
+- Selector de velocidad con indicador deslizante. Miniaturas sin círculo superpuesto y trayectos ajustados a los puntos manuales.
+- Se evita reaplicar el mismo tema global al crear ventanas. Limpieza de Qt al terminar pytest para investigar el error nativo posterior al resumen en Windows.
+
+### Motor 05 · 2026-12-20
+
+- Resumen adaptable con tres tablas y cinco gráficas, modos por formato y cinco velocidades visibles.
+- Ejecución cooperativa con QTimer para evitar el cruce de hilos durante la cancelación. Falta verificar el fallo nativo en Windows.
+
+### Motor 04 · 2026-12-20
+
+- Resultados incluye tablas, cinco gráficas y reproducción opcional del primer recorrido. Los traslados se registran al cambiar de locación, con ID de pieza y reloj del motor.
+- Pausa, velocidad por movimiento, paso, reinicio, búsqueda, puntos de entidad y ocupación dinámica. Límite visual de 50000 movimientos.
+- Nombre de ejecución, decimales visuales, pausa inicial, F10 y Guardar y ejecutar. Sin cambios de formato.
+
+### Motor 03 · 2026-12-20
+
+- Simulación desde F5, menú y barra. Duración, unidad, calentamiento, semilla y hasta 100 réplicas por sesión.
+- Validación previa, ejecución en segundo plano y cancelación. Resultados por locación, entidad y réplica con barras de utilización.
+- Se descartan resultados al cambiar el modelo lógico. Sin migración ni cambios de versión pública.
+
+### Motor 02 acumulativo · 2026-12-20
+
+- Instalación directa del ZIP sobre VB19 o Motor 01 con respaldo y verificación.
+- Simulación FIFO de archivos .pmnext con tiempos constantes o exponenciales, bloqueo, calentamiento y métricas en consola. Se conserva el esquema 9.
+- Corrección del lanzamiento a v1.0.0. Las actualizaciones funcionales empiezan en v1.1.0.
+
+### Motor 01 · 2026-12-20
+
+- Núcleo independiente de Qt con agenda, reloj, prioridades y flujos aleatorios reproducibles. Demostración por consola y 14 pruebas nuevas.
+- Lanzamiento previsto v1.0.0, con hasta cuatro alphas y tres betas por objetivo. Ver docs/ROADMAP.md.
+- Sin cambios en la interfaz ni en el esquema 9. El motor aún no ejecuta proyectos.
+
 ### Visual Builder 19 · 2026-12-20
 
 - Arribos y rutas de proceso se crean, editan y eliminan. En el lienzo hay dos herramientas nuevas en su propia fila de la barra: Nuevo arribo (clic en la locación donde llegan las entidades; sobre un arribo existente, lo edita) y Nueva ruta (arrastrar desde la locación de origen hasta otra locación o EXIT; un clic sin arrastrar abre el formulario para elegir el destino). Las herramientas se quedan activas.

@@ -1,0 +1,38 @@
+from PySide6.QtCore import QPointF
+from src.promodel_next.ui.pages.playback import slots_for
+from test_motor03 import window
+
+
+def test_selector(window):
+    speed = window.results.replay.speed
+    for i in (4, 0, 3):
+        button = speed.group.button(i)
+        button.click()
+        speed.slide.setCurrentTime(90)
+        assert speed.currentData() == speed.values[i]
+    speed.slide.setCurrentTime(180)
+    assert speed.marker.geometry() == button.geometry()
+
+
+def test_margenes():
+    spec = {"items":[["Punto de entidad",0,0,""],["Punto de entidad",10000,10000,""]]}
+    assert slots_for(spec,(244,94), True) == [QPointF(14,14),QPointF(230,80)]
+    assert spec["items"][0][1] == 0
+    assert all(p.x()+12 < 150 for p in slots_for({},(244,94),True))
+
+
+def test_trayecto(window):
+    p = window.project
+    loc = p.locaciones[0]["id"]
+    p.figuras[loc] = "forklift"
+    p.figuras[p.entidades[0]["id"]] = "drum"
+    p.graficos[loc] = {"items":[["Punto de entidad",6500,9900,""]]}
+    window.run_simulation()
+    stage = window.results.replay.stage
+    assert not stage.icons["Pieza"].isNull()
+    end = stage.anchor("Fila",0,True)
+    stage.seek(1)
+    assert stage.anchor("Fila",0) == end
+    assert stage.cards["Fila"][0].bottom()-end.y() >= 14
+    stage.fraction = 0.5
+    assert not stage.grab().isNull()

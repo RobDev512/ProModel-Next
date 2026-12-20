@@ -84,7 +84,30 @@ El objetivo es cubrir progresivamente las funcionalidades de simulación industr
   - Generación del ejecutable.
   - Finalización del primer hito interno de desarrollo.
 
-## 3. Roadmap de versiones
+## 3. Política de versiones y plan de lanzamiento
+
+La primera versión pública será **v1.0.0**. Los hitos internos anteriores se conservan para trazabilidad.
+
+| Tipo | Numeración | Uso |
+|---|---|---|
+| Oficial | vX.Y.Z | X empieza en 1. Y es 0 al lanzar cada ciclo y va de 1 a 9 para actualizaciones. Z empieza en 0. |
+| Parche | v1.0.1, v1.0.2, … | Correcciones sobre v1.0.0. Z aumenta sin límite fijado. |
+| Actualización | v1.1.0 a v1.9.0 | Nuevas funcionalidades. Z vuelve a cero. |
+| Siguiente ciclo | v2.0.0 | Tras v1.9.z cambia X y se reinicia Y en 0. |
+| Alpha | vX.Y.Z-alpha.1 a vX.Y.Z-alpha.4 | Hasta cuatro por versión objetivo, para integrar y probar funciones. |
+| Beta | vX.Y.Z-beta.1 a vX.Y.Z-beta.3 | Hasta tres por versión objetivo, para estabilización y regresión. |
+
+Los límites son máximos. Se puede acortar u omitir una fase. Cada serie empieza en 1 y se reinicia al cambiar la versión objetivo. Después de iniciar beta no se vuelve a alpha para el mismo objetivo. Si se agota el límite con defectos pendientes, se sigue trabajando internamente sin publicar hasta resolverlos. No se reutilizan etiquetas.
+
+Ejemplo de ciclo corto para el lanzamiento
+
+v1.0.0-alpha.1 → v1.0.0-alpha.2 → v1.0.0-beta.1 → v1.0.0 → v1.0.1
+
+VB19 y Motor 01–02 identifican entregas de trabajo. Los antiguos códigos v0 y Pre-Alpha son referencias internas históricas. Ninguno consume una alpha o beta de v1.0.0. El esquema .pmnext se numera por separado. Solo Robert autoriza los cierres y etiquetas.
+
+### Hitos internos previos al lanzamiento
+
+Los códigos siguientes conservan el alcance del plan original. No son versiones públicas.
 
 ### v0.1.0 - Foundation Release
 
@@ -207,7 +230,7 @@ Estado: Planeada.
 - Experimentación con parámetros.
 - Ejecuciones múltiples.
 
-### v1.0.0 - Stable Release
+### v1.0.0 - Lanzamiento oficial
 
 Estado: Planeada.
 
@@ -393,7 +416,7 @@ La compatibilidad sigue siendo experimental y parcial.
 - [x] Eliminacion de elementos.
 - [x] Edicion de propiedades.
 - [x] Identificadores permanentes.
-- [ ] Conexiones manuales.
+- [x] Conexiones manuales de una salida (VB19).
 - [ ] Graficos personalizados.
 
 ### Compatibilidad pendiente
@@ -404,15 +427,18 @@ La compatibilidad sigue siendo experimental y parcial.
 - [ ] Validar archivos generados en ProModel 2016.
 - [ ] Comparar resultados de simulacion entre aplicaciones.
 
-### Secuencia propuesta tras VB16 · 19 de diciembre de 2026
+### Secuencia propuesta tras VB19 · 20 de diciembre de 2026
 
-1. Validar VB15 y VB16 en Windows: gesto del touchpad, escalado al 125 y 150 %, minimizar, restaurar y dos monitores (docs/PRUEBAS_VB15.md). Además, componentes en toda la tarjeta, migración de una copia de V5 y legibilidad del nombre (docs/PRUEBAS_VB16.md). No hacer commit ni push hasta que Robert lo confirme.
-2. [x] VB16 · Componentes en toda la tarjeta, esquema 7 con coordenadas normalizadas y migración sin desplazamiento. Pendiente de confirmar en Windows.
-3. [x] VB17 · Tamaño de región, correa y medidor (esquema 8) y deshacer y rehacer por operación completa, con una sola entrada por arrastre. Pendiente de confirmar en Windows.
-4. [x] VB18 · Redimensionar locaciones (esquema 9). La figura crece con la altura, los componentes sobre la figura la siguen y los demás conservan su posición relativa; los componentes de tamaño fijo no escalan. Pendiente de confirmar en Windows.
-5. Completar el catálogo con búsqueda lateral y más figuras. Definir los modos visuales y la importación de gráficos.
-6. [x] VB19 · Arribos y rutas editables en el lienzo y en las tablas, con validación de destinos, deshacer y limpieza de posiciones. Probado en Windows el 20/12/2026 construyendo Actividad0 desde cero. Falta: rutas con varias salidas (ALT, probabilidades) y lógica de movimiento estructurada.
-7. Idea por evaluar · Casilla «Nuevo» como en ProModel. En ProModel, con «Nuevo» activo, cada gráfico colocado crea un registro nuevo en la tabla; sin él, se agrega a la locación seleccionada. En Next ya se distingue por zona (figura en vacío crea locación, sobre un bloque asigna; los componentes siempre pertenecen a la locación pulsada), así que no parece necesaria. Reconsiderar si aparece un caso que no se cubra, por ejemplo locaciones con varias unidades o gráficos múltiples por registro.
-8. Implementar motor de eventos discretos, ejecución reproducible e indicadores vinculados al estado real. Validar con modelos pequeños calculados a mano (Actividad0 como M/M/1) antes de comparar estadísticas.
+- [x] VB16–19. Componentes normalizados, tamaños ajustables, historial, arribos y rutas editables. Actividad0 construida en Windows. Mantener pruebas de gestos, escalado y monitores.
+- [x] Motor 01. Reloj, agenda, prioridades, pasos, horizonte y flujos reproducibles. Ver [pruebas](PRUEBAS_MOTOR01.md).
+- [x] Motor 02 acumulativo. Agenda, arribos, FIFO, bloqueo, capacidad finita e INF, FIRST 1, EXIT, constantes, exponencial, WAIT y métricas por consola. Ver [pruebas y comparación M/M/1](PRUEBAS_MOTOR02.md).
+- [x] Motor 03 · Simulación y resultados desde Qt. Configuración de duración, calentamiento y semilla, ejecución desde Qt y visor básico de resultados con errores de validación.
+- [x] Motor 04. Cinco gráficas, reproducción posterior de la primera réplica, indicadores de ocupación, nombre de ejecución, decimales visuales, pausa inicial, F10 y Guardar y ejecutar.
+- [x] Motor 05. Panel combinado adaptable, filtros por formato, velocidades directas y cancelación por bloques. Ver [pruebas](PRUEBAS_MOTOR05.md).
+- [x] Motor 06. Selector animado y trayectos entre puntos en la reproducción. Ver [pruebas](PRUEBAS_MOTOR06.md).
+- [ ] Configuración avanzada de referencia. Destino y formatos de exportación, reportes periódicos y por lotes, calendario semanal, precisión numérica del motor, series temporales, rastreo y comparación de escenarios con números aleatorios comunes.
+- [ ] Animación durante la ejecución, trayectorias con duración, selección de réplica y estado operativo detallado. Incorporar costos, turnos y redes cuando existan sus modelos. Revisar integraciones externas por separado.
 
-La selección de componentes y los indicadores actuales son gráficos. El contador y el medidor no leen una simulación. El cierre de Pre-Alpha 4 requiere revisar el alcance con Robert, completar pruebas de regresión y acordar versión y etiqueta.
+Agrupar funcionalidades que puedan probarse de principio a fin en una misma actualización. Los pasos técnicos se registran dentro de la entrega.
+
+Pendientes transversales: rutas ALT y probabilísticas, movimiento estructurado, búsqueda lateral, más figuras, modos visuales e importación de gráficos. La casilla Nuevo se aplaza porque el lienzo decide según la zona. El cierre de Pre-Alpha 4 sigue pendiente de revisión.

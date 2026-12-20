@@ -1,6 +1,8 @@
-# ProModel Next · Entrega de continuidad VB19
+# ProModel Next · Motor 06 sobre VB19
 
-Robert desarrolla una aplicación de escritorio gratuita y offline para simulación de eventos discretos. El objetivo inmediato es estabilizar el constructor visual. Robert ejecutó las 111 pruebas de VB15 en Windows con éxito. VB16 se entrega con 129 pruebas (126 y 3 omitidas sin los ejemplos locales) que pasan en Qt virtual y queda pendiente de confirmar en su equipo. Los gestos físicos y los monitores se revisan por separado.
+Robert desarrolla un simulador de eventos discretos gratuito y offline para Windows. Base de Git comprobada al iniciar esta entrega en feature/visual-builder, commit 0aeee4e. Motor 06 es una entrega interna sin etiqueta ni commit. El objetivo público es v1.0.0. Ver docs/ROADMAP.md.
+
+El núcleo vive en src/promodel_next/motor. Leer docs/PRUEBAS_MOTOR02.md y tests/test_motor02.py. No depende de Qt. El simulador ya ejecuta Actividad0 por consola. F5 ejecuta el modelo abierto en bloques mediante QTimer en el hilo de interfaz. ui/pages/simulation.py gestiona réplicas, cancelación y visor. Ver docs/PRUEBAS_MOTOR03.md. El esquema sigue en 9. Motor 04 usa registrar en motor/simulador.py para enviar movimientos a Trace en ui/pages/playback.py. Los cálculos se mantienen separados de la reproducción Qt. Ver docs/PRUEBAS_MOTOR04.md y docs/ROADMAP.md.
 
 ## Arranque en una copia independiente
 
@@ -56,4 +58,6 @@ La rama de trabajo de Robert es feature/visual-builder. Verificar git status ant
 
 ## Actualización de navegación VB15
 
-La ventana es redimensionable y el tamaño mínimo depende del monitor. Ajustar se ubica junto a Alejar. La navegación utiliza los dos ejes enviados por Qt sin retraso deliberado. La prueba automática examina los deltas antes de iniciar otra iteración del bucle. Revisar el estado real con git status y git remote -v en la copia de Robert. El registro confirma el push a https://github.com/RobDev512/ProModel-Next en feature/visual-builder, commit 4043e40. VB16 no tiene commit todavía. Verificar divergencias con main antes de integrar. El ZIP conserva muestras de prueba que Git ignora.
+La ventana es redimensionable y el tamaño mínimo depende del monitor. Ajustar se ubica junto a Alejar. La navegación utiliza los dos ejes enviados por Qt sin retraso deliberado. La prueba automática examina los deltas antes de iniciar otra iteración del bucle. Revisar el estado real con git status y git remote -v en la copia de Robert.
+Motor 05 reúne tablas y gráficas en dashboard.py. Ver docs/PRUEBAS_MOTOR05.md para validar cancelación y reproducción en Windows.
+Motor 06 cambia playback.py y añade limpieza al cierre de pytest. Ver docs/PRUEBAS_MOTOR06.md. Comprobar salida nativa de Windows después del resumen.

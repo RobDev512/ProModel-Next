@@ -244,7 +244,11 @@ class MainWindow(FramelessMainWindow):
 
         simulacion = self.app_menu_bar.addMenu("Simulación")
 
+        self.run_action.setShortcuts([QKeySequence("F5"), QKeySequence("F10")])
         simulacion.addAction(self.run_action)
+        self.save_run = QAction("Guardar y ejecutar", self)
+        self.save_run.triggered.connect(self.save_and_run)
+        simulacion.addAction(self.save_run)
 
         options = QAction("Configuración", self)
 
@@ -465,14 +469,18 @@ class MainWindow(FramelessMainWindow):
             "Recursos",
             "Redes de caminos",
             "Variables y atributos",
-            "Simulación",
-            "Resultados",
         ):
 
             self.stack.addWidget(
                 self.create_placeholder(text)
             )
 
+        from .pages.simulation import SimulationPage, ResultsPage
+        self.simulation = SimulationPage()
+        self.results = ResultsPage()
+        self.simulation.start.clicked.connect(self.run_simulation)
+        self.stack.addWidget(self.simulation)
+        self.stack.addWidget(self.results)
         self.workspace_page = WorkspacePage()
 
         for key in ("locaciones", "entidades"):
@@ -571,8 +579,7 @@ class MainWindow(FramelessMainWindow):
         layout.addSpacing(12)
 
         note = QLabel(
-            "Versión de desarrollo. El motor de simulación "
-            "y el editor gráfico todavía están pendientes."
+            "Abre un modelo y configura su ejecución en Simulación. F5 inicia la corrida."
         )
 
         note.setWordWrap(True)
@@ -609,6 +616,8 @@ class MainWindow(FramelessMainWindow):
 
     def set_project(self, project, path=None, dirty=False):
 
+        self.results.clear()
+        self.simulation.reset(project)
         self.project = project
 
         self.project_path = (
@@ -1008,6 +1017,11 @@ class MainWindow(FramelessMainWindow):
 
         active = self.project is not None
 
+        ready = active and not self.project.importacion_parcial
+        self.save_run.setEnabled(ready)
+        self.run_action.setEnabled(ready)
+        self.simulation.start.setEnabled(ready)
+        self.results.check(self.project)
         self.save_action.setEnabled(active)
         self.save_as_action.setEnabled(active)
         self.close_action.setEnabled(active)
@@ -1051,9 +1065,10 @@ class MainWindow(FramelessMainWindow):
 
     def apply_theme(self):
 
-        QApplication.instance().setStyleSheet(
-            get_theme(self.theme_mode)
-        )
+        app = QApplication.instance()
+        stylesheet = get_theme(self.theme_mode)
+        if app.styleSheet() != stylesheet:
+            app.setStyleSheet(stylesheet)
 
         self.workspace_page.set_theme(
             self.theme_mode
@@ -1090,13 +1105,22 @@ class MainWindow(FramelessMainWindow):
             str(error),
         )
 
+    def save_and_run(self):
+        if self.run_action.isEnabled() and self.save_current_project():
+            self.run_simulation()
+
     def run_simulation(self):
 
-        QMessageBox.information(
-            self,
-            "Simulación",
-            "El motor de simulación todavía no está disponible.",
-        )
+        if not self.run_action.isEnabled() or not self.finish_cell_edit():
+            return
+        self.navigation.setCurrentRow(10)
+        self.run_action.setEnabled(False)
+        self.simulation.start.setEnabled(False)
+        try:
+            if self.simulation.execute(self.project, self.results):
+                self.navigation.setCurrentRow(11)
+        finally:
+            self.update_window_state()
 
     def show_about(self):
 
