@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QGraphicsPathItem,
 )
 
+from ..widgets.gallery import Gallery
 from ..icons import make_icon
 from ..theme import PALETTES
 from .project_pages import titulo
@@ -654,6 +655,10 @@ class WorkspacePage(QWidget):
             button.setToolTip("Crear locación" if table == "locaciones" else "Crear entidad")
             button.clicked.connect(lambda checked=False, key=table: self.open_catalog(key))
             tools.addWidget(button)
+        gallery = QPushButton("Biblioteca gráfica")
+        self.gallery = Gallery(self)
+        gallery.clicked.connect(self.gallery.exec)
+        tools.addWidget(gallery)
         tools.addStretch()
         self.catalog.setEnabled(False)
         layout.addWidget(self.catalog)
