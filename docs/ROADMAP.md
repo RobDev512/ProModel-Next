@@ -408,7 +408,7 @@ La compatibilidad sigue siendo experimental y parcial.
 
 1. Validar VB15 y VB16 en Windows: gesto del touchpad, escalado al 125 y 150 %, minimizar, restaurar y dos monitores (docs/PRUEBAS_VB15.md). Además, componentes en toda la tarjeta, migración de una copia de V5 y legibilidad del nombre (docs/PRUEBAS_VB16.md). No hacer commit ni push hasta que Robert lo confirme.
 2. [x] VB16 · Componentes en toda la tarjeta, esquema 7 con coordenadas normalizadas y migración sin desplazamiento. Pendiente de confirmar en Windows.
-3. Añadir controles de tamaño para región, correa y medidor. Incorporar deshacer y rehacer por operación completa, con una sola entrada por arrastre.
+3. [x] VB17 · Tamaño de región, correa y medidor (esquema 8) y deshacer y rehacer por operación completa, con una sola entrada por arrastre. Pendiente de confirmar en Windows.
 4. Redimensionar locaciones. El esquema 7 ya guarda posiciones relativas. Falta decidir si el tamaño de los componentes escala con la tarjeta y cómo se reparte la zona de texto.
 5. Completar el catálogo con búsqueda lateral y más figuras. Definir los modos visuales y la importación de gráficos.
 6. Construir arribos y rutas editables con referencias estables y validación de destinos. Verificar guardado, reapertura y proyectos importados.

@@ -19,6 +19,8 @@ ICONS = {
     "eraser": '<path d="M3 14L14 3l7 7-10 11H9Z M8 9l7 7M10 21h11"/><path fill="#f48999" d="M3 14l5-5 7 7-5 5H9Z"/>',
     "graph_color": '<path d="M12 3c-5 6-8 9-8 13a8 5 0 0 0 16 0c0-4-3-7-8-13Z"/>',
     "graph_reset": '<path d="M4 10a8 8 0 1 1 1 8M4 3v7h7"/>',
+    "undo": '<path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    "redo": '<path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
     "graph_delete": '<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>',
 
     "catalog_add": '<path d="M12 4v16M4 12h16"/>',

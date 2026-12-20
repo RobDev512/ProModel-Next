@@ -33,6 +33,12 @@ EXTENTS = {
     "Contador": (10, 7),
 }
 DEFAULT_EXTENT = (6, 6)
+
+# Componentes con tamaño ajustable (esquema 8). Guardan además ancho y alto
+# completos, normalizados sobre la tarjeta igual que la posición:
+# [tipo, u, v, texto, ancho, alto]. Sin tamaño usan EXTENTS.
+RESIZABLE = ("Región", "Correa / fila", "Medidor")
+MIN_EXTENTS = {"Región": (6, 5), "Correa / fila": (8, 3), "Medidor": (3, 6)}
 LABEL_MAX_WIDTH = 96
 LABEL_TEXT_LIMIT = 40
 
@@ -114,14 +120,29 @@ def extent(kind, label_width=None):
     return w * GLYPH_SCALE, h * GLYPH_SCALE
 
 
-def place(kind, px, py, label_width=None, surface=(CARD_WIDTH, CARD_HEIGHT)):
+def item_extent(item, label_width=None, surface=(CARD_WIDTH, CARD_HEIGHT)):
+    """Semiextensión real de un componente guardado, con su tamaño si lo tiene."""
+    if len(item) == 6:
+        return (item[4] * surface[0] / NORMALIZED / 2,
+                item[5] * surface[1] / NORMALIZED / 2)
+    return extent(item[0], label_width)
+
+
+def glyph_extent(item, surface=(CARD_WIDTH, CARD_HEIGHT)):
+    """Semiextensión en unidades de dibujo, para dibujar un componente con tamaño."""
+    w, h = item_extent(item, surface=surface)
+    return w / GLYPH_SCALE, h / GLYPH_SCALE
+
+
+def place(kind, px, py, label_width=None, surface=(CARD_WIDTH, CARD_HEIGHT), half=None):
     """Posición guardable para un componente colocado o arrastrado a (px, py).
 
     Se acepta cualquier punto de la tarjeta. El centro se ajusta lo justo para que
-    el dibujo completo quede dentro de la superficie de la locación.
+    el dibujo completo quede dentro de la superficie de la locación. half es la
+    semiextensión real cuando el componente tiene tamaño propio.
     """
     w, h = surface
-    ex, ey = extent(kind, label_width)
+    ex, ey = half if half is not None else extent(kind, label_width)
     px = w / 2 if ex * 2 >= w else max(ex, min(w - ex, px))
     py = h / 2 if ey * 2 >= h else max(ey, min(h - ey, py))
     return card_to_item(px, py, surface)
@@ -140,7 +161,7 @@ def hit_box(item, px, py, label_width=None, margin=2 * GLYPH_SCALE,
             surface=(CARD_WIDTH, CARD_HEIGHT)):
     """Indica si el punto cae dentro del dibujo del componente (borrador)."""
     cx, cy = item_to_card(item, surface)
-    w, h = extent(item[0], label_width)
+    w, h = item_extent(item, label_width, surface)
     return abs(px - cx) <= w + margin and abs(py - cy) <= h + margin
 
 
@@ -150,8 +171,40 @@ def on_region_border(item, px, py, tolerance=3 * GLYPH_SCALE,
     if item[0] != "Región":
         return False
     cx, cy = item_to_card(item, surface)
-    w, h = extent("Región")
+    w, h = item_extent(item, surface=surface)
     return abs(max(abs(px - cx) - w, abs(py - cy) - h)) <= tolerance
+
+
+def resize_handle(item, surface=(CARD_WIDTH, CARD_HEIGHT)):
+    """Asa de tamaño (esquina inferior derecha) de un componente ajustable, o None."""
+    if item[0] not in RESIZABLE:
+        return None
+    cx, cy = item_to_card(item, surface)
+    w, h = item_extent(item, surface=surface)
+    return cx + w, cy + h
+
+
+def resize(item, px, py, surface=(CARD_WIDTH, CARD_HEIGHT)):
+    """Cambia el tamaño arrastrando la esquina inferior derecha hasta (px, py).
+
+    La esquina superior izquierda queda fija; el componente no sale de la tarjeta
+    ni baja del tamaño mínimo de su tipo. Modifica item y lo devuelve.
+    """
+    if item[0] not in RESIZABLE:
+        raise ValueError("Este componente no cambia de tamaño")
+    sw, sh = surface
+    cx, cy = item_to_card(item, surface)
+    w, h = item_extent(item, surface=surface)
+    left, top = cx - w, cy - h
+    mw, mh = (m * GLYPH_SCALE * 2 for m in MIN_EXTENTS[item[0]])
+    right = max(left + mw, min(sw, px))
+    bottom = max(top + mh, min(sh, py))
+    width, height = min(right - left, sw), min(bottom - top, sh)
+    u, v = card_to_norm(left + width / 2, top + height / 2, surface)
+    size = [max(1, min(NORMALIZED, round(width * NORMALIZED / sw))),
+            max(1, min(NORMALIZED, round(height * NORMALIZED / sh)))]
+    item[1:] = [u, v, item[3], *size]
+    return item
 
 
 # --------------------------------------------------
@@ -195,7 +248,10 @@ def validate(spec, location):
     if not isinstance(items, list) or (items and not location):
         raise ValueError("Componentes de locación inválidos")
     for item in items:
-        if (not isinstance(item, list) or len(item) != 4 or item[0] not in TOOLS
+        if (not isinstance(item, list) or len(item) not in (4, 6) or item[0] not in TOOLS
                 or any(type(n) is not int or not 0 <= n <= NORMALIZED for n in item[1:3])
                 or not isinstance(item[3], str) or len(item[3]) > LABEL_TEXT_LIMIT):
             raise ValueError("Componente gráfico inválido")
+        if len(item) == 6 and (item[0] not in RESIZABLE or any(
+                type(n) is not int or not 1 <= n <= NORMALIZED for n in item[4:6])):
+            raise ValueError("Tamaño de componente inválido")

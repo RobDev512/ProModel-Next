@@ -1,12 +1,13 @@
 from copy import deepcopy
 from math import sin, cos, radians
-from PySide6.QtCore import Qt, QRectF
+from PySide6.QtCore import Qt, QRectF, QPointF
 from PySide6.QtGui import QPainter, QPainterPath, QPen, QColor, QPixmap, QIcon, QFont, QFontMetrics
 from PySide6.QtWidgets import (QWidget, QDialog, QVBoxLayout, QHBoxLayout, QPushButton,
     QListWidget, QLabel, QSpinBox, QColorDialog, QInputDialog, QFormLayout)
 from .gallery import symbol
 from ...models.graphics import (TOOLS, CARD_WIDTH, CARD_HEIGHT, FIGURE_ORIGIN, FIGURE_SCALE,
-    FIGURE_BOX, GLYPH_SCALE, LABEL_TEXT_LIMIT, label_box_width, item_to_card, item_at, place)
+    FIGURE_BOX, GLYPH_SCALE, LABEL_TEXT_LIMIT, label_box_width, item_to_card, item_at, place,
+    item_extent, glyph_extent, resize_handle, resize)
 
 
 def artwork(key, spec):
@@ -52,8 +53,11 @@ def label_width(kind, text):
     return label_box_width(QFontMetrics(component_font()).horizontalAdvance(text))
 
 
-def draw_glyph(q, kind, text):
-    """Dibuja un componente centrado en el origen, en unidades de dibujo."""
+def draw_glyph(q, kind, text, half=None):
+    """Dibuja un componente centrado en el origen, en unidades de dibujo.
+
+    half es la semiextensión (ancho, alto) de los componentes con tamaño propio.
+    """
     q.setPen(QPen(QColor("white"), 1))
     q.setBrush(QColor("#142438"))
     if kind == "Punto de entidad":
@@ -65,16 +69,21 @@ def draw_glyph(q, kind, text):
         q.setBrush(QColor("#3585ff"))
         q.drawEllipse(-6,-6,12,12)
     elif kind == "Región":
+        w, h = half or (18, 13)
         q.setBrush(Qt.NoBrush)
         q.setPen(QPen(QColor("#39cfe8"),1.5,Qt.DashLine))
-        q.drawRect(-18,-13,36,26)
+        q.drawRect(QRectF(-w,-h,2*w,2*h))
     elif kind == "Medidor":
-        q.drawRect(-5,-11,10,22)
-        q.fillRect(-4,0,8,10,QColor("#2dd4bf"))
+        w, h = half or (5, 11)
+        q.drawRect(QRectF(-w,-h,2*w,2*h))
+        q.fillRect(QRectF(-w+1,0,2*w-2,h-1),QColor("#2dd4bf"))
     elif kind == "Correa / fila":
-        q.drawRect(-20,-5,40,10)
-        for n in range(-16,20,4):
-            q.drawLine(n,-5,n,5)
+        w, h = half or (20, 5)
+        q.drawRect(QRectF(-w,-h,2*w,2*h))
+        n = -w + 4
+        while n < w:
+            q.drawLine(QPointF(n,-h),QPointF(n,h))
+            n += 4
     else:
         label = text if kind == "Etiqueta" else "00"
         width = label_box_width(q.fontMetrics().horizontalAdvance(label))
@@ -105,13 +114,33 @@ def render_card(q, icon, spec, selected=-1, surface=(CARD_WIDTH, CARD_HEIGHT)):
         q.save()
         q.translate(*item_to_card(item, surface))
         q.scale(GLYPH_SCALE, GLYPH_SCALE)
-        draw_glyph(q, kind, text)
+        draw_glyph(q, kind, text, glyph_extent(item, surface) if len(item) == 6 else None)
         if i == selected:
             q.setPen(QPen(QColor("#ffbe44"),1))
             q.setBrush(Qt.NoBrush)
             q.drawEllipse(-9,-9,18,18)
         q.restore()
+        if i == selected and resize_handle(item, surface):
+            draw_resize_handle(q, *resize_handle(item, surface))
     q.restore()
+
+
+RESIZE_HANDLE = 3.5
+
+
+def draw_resize_handle(q, x, y):
+    """Asa cuadrada para cambiar el tamaño del componente seleccionado."""
+    q.save()
+    q.setPen(QPen(QColor("#ffbe44"), 1))
+    q.setBrush(QColor("#142438"))
+    q.drawRect(QRectF(x-RESIZE_HANDLE, y-RESIZE_HANDLE, 2*RESIZE_HANDLE, 2*RESIZE_HANDLE))
+    q.restore()
+
+
+def on_resize_handle(item, px, py, tolerance=6):
+    """Indica si el punto de la tarjeta está sobre el asa de tamaño del componente."""
+    handle = resize_handle(item)
+    return bool(handle) and abs(handle[0]-px) <= tolerance and abs(handle[1]-py) <= tolerance
 
 
 def draw_text(painter, rect, flags, text, color, halo=None):
@@ -226,6 +255,11 @@ class Board(QWidget):
             return
         px, py = self.card_point(event)
         items = self.owner.spec["items"]
+        self.sizing = (0 <= self.index < len(items) and event.button() == Qt.LeftButton
+                       and on_resize_handle(items[self.index], px, py, tolerance=4))
+        if self.sizing:
+            self.drag = True
+            return
         self.index = item_at(items, px, py, tolerance=6)
         if self.index < 0 and event.button() == Qt.LeftButton:
             kind = TOOLS[self.owner.tools.currentRow()]
@@ -243,11 +277,16 @@ class Board(QWidget):
     def mouseMoveEvent(self, event):
         if self.drag and self.index >= 0:
             item = self.owner.spec["items"][self.index]
-            item[1:3] = place(item[0], *self.card_point(event), label_width(item[0], item[3]))
+            if getattr(self, "sizing", False):
+                resize(item, *self.card_point(event))
+            else:
+                item[1:3] = place(item[0], *self.card_point(event), label_width(item[0], item[3]),
+                                  half=item_extent(item) if len(item) == 6 else None)
             self.update()
 
     def mouseReleaseEvent(self, event):
         self.drag = False
+        self.sizing = False
 
 
 class Composer(QDialog):
@@ -272,7 +311,7 @@ class Composer(QDialog):
             self.tools.setCurrentRow(0)
             self.tools.setFixedWidth(210)
             controls.addWidget(self.tools)
-            root.addWidget(QLabel("Clic para colocar en cualquier parte de la tarjeta · Arrastra para mover · Clic derecho para seleccionar"))
+            root.addWidget(QLabel("Clic para colocar en cualquier parte de la tarjeta · Arrastra para mover · Clic derecho para seleccionar · Región, correa y medidor: arrastra el asa cuadrada para cambiar su tamaño"))
             root.addWidget(QLabel("El nombre se mantiene legible sobre los componentes. Los indicadores son muestras estáticas. Ancho y alto se expresan en % del recuadro de la figura."))
         form = QFormLayout()
         controls.addLayout(form)

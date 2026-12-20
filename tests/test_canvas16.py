@@ -170,8 +170,8 @@ def test_schema_validation():
     p = Project()
     editar(p, "locaciones", None, "A")
     data = p.to_dict()
-    assert data["version_esquema"] == SCHEMA_VERSION == 7
-    data["version_esquema"] = 8
+    assert data["version_esquema"] == SCHEMA_VERSION == 8
+    data["version_esquema"] = 9
     with pytest.raises(ValueError):
         Project.from_dict(data)
 
@@ -191,7 +191,7 @@ def test_v5_example_migrates_saves_and_reopens(tmp_path):
     target = tmp_path / "CopiaV5_v7.pmnext"
     save_project(project, target)
     saved = json.loads(target.read_text(encoding="utf-8"))
-    assert saved["version_esquema"] == 7
+    assert saved["version_esquema"] == SCHEMA_VERSION
     assert load_project(target).graficos == project.graficos
     assert hashlib.sha256(copy.read_bytes()).hexdigest() == digest
 

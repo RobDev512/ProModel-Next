@@ -8,6 +8,13 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Visual Builder 17 · 2026-12-20
+
+- Región, Correa / fila y Medidor cambian de tamaño. Al seleccionarlos con Editar gráfico aparece un asa cuadrada en su esquina inferior derecha; la esquina opuesta queda fija. Cada tipo tiene un tamaño mínimo y el componente no sale de la tarjeta. Funciona igual en el editor de formularios.
+- Esquema 8. Los componentes ajustables pueden guardar ancho y alto normalizados sobre la tarjeta: [tipo, u, v, texto, ancho, alto]. Sin tamaño propio conservan el de siempre. Los archivos del esquema 7 abren sin conversión; uno guardado con VB17 no abre en VB16.
+- Deshacer y rehacer en el lienzo con Ctrl+Z, Ctrl+Y (o Ctrl+Mayús+Z) y dos botones nuevos al final de la barra izquierda. Cada operación completa es un solo paso: colocar, arrastrar un componente o una locación, cambiar tamaño, borrar, asignar figura o color, y los cambios gráficos hechos desde formularios o tablas. El historial guarda hasta 100 pasos y se reinicia al abrir otro proyecto o al cambiar los catálogos.
+- Pruebas nuevas en tests/test_canvas17.py. Validación manual en docs/PRUEBAS_VB17.md.
+
 ### Visual Builder 16 · 2026-12-19
 
 - Los componentes se pueden colocar, seleccionar, mover y borrar en toda la tarjeta de la locación, no solo en el recuadro de la figura. Funciona igual en el lienzo y en el editor de formularios.

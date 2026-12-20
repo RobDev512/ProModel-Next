@@ -14,7 +14,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPen,
     QFont,
-    QCursor, QFontMetrics, QDrag,
+    QCursor, QFontMetrics, QDrag, QKeySequence, QShortcut,
 )
 
 from PySide6.QtWidgets import (
@@ -30,11 +30,11 @@ from PySide6.QtWidgets import (
     QGraphicsPathItem,
 )
 
-from ..widgets.composer import artwork, render_card, paint_card_texts, label_width
+from ..widgets.composer import artwork, render_card, paint_card_texts, label_width, on_resize_handle
 from ..widgets.gallery import Symbols, Gallery, symbol, MIME, FIGURES, assign
 from PySide6.QtCore import QEvent, QSize, QMimeData
 from ...models.graphics import (TOOLS, FIGURE_SCALE, FIGURE_CENTER, place, item_at,
-    hit_box, on_region_border, LABEL_TEXT_LIMIT)
+    hit_box, on_region_border, LABEL_TEXT_LIMIT, item_extent, resize)
 from copy import deepcopy
 from ..icons import make_icon
 from ..theme import PALETTES
@@ -399,6 +399,8 @@ class WorkspaceView(QGraphicsView):
         self.motion.stop()
         self.stop_pan()
         page = getattr(self, "editor", None)
+        if page:
+            page.history_sync()
         if page and self.isInteractive() and event.button() == Qt.LeftButton:
             if page.graph_press(event):
                 event.accept()
@@ -412,12 +414,17 @@ class WorkspaceView(QGraphicsView):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
-        if getattr(self, "editor", None) and self.editor.graph_drag:
-            self.editor.graph_drag = None
-            self.editor.positions_changed.emit()
+        page = getattr(self, "editor", None)
+        if page and page.graph_drag:
+            page.graph_drag = None
+            page.positions_changed.emit()
+            page.history_sync()
             event.accept()
             return
         super().mouseReleaseEvent(event)
+        if page:
+            # Un arrastre completo (componente o locación) es un solo paso.
+            page.history_sync()
 
     def mouseDoubleClickEvent(self, event):
         if not self.isInteractive():
@@ -884,10 +891,31 @@ class WorkspacePage(QWidget):
             self.configure_graph_button(button, label)
             button.clicked.connect(lambda checked=False, k=label: self.choose_graph_tool(k))
             tools.append(button)
+        # Deshacer y Rehacer comparten la última fila.
+        self.undo_button, self.redo_button = QPushButton(), QPushButton()
+        for button, label, slot in ((self.undo_button, "Deshacer", self.undo),
+                                    (self.redo_button, "Rehacer", self.redo)):
+            self.configure_graph_button(button, label)
+            button.clicked.connect(slot)
+            button.setEnabled(False)
+        self.undo_button.setToolTip("Deshacer (Ctrl+Z)")
+        self.redo_button.setToolTip("Rehacer (Ctrl+Y)")
+        if len(tools) % 2:
+            tools.append(None)
+        tools += [self.undo_button, self.redo_button]
         # Dos columnas en la misma posición: herramientas en orden de lectura.
         for i, button in enumerate(tools):
-            panel.addWidget(button, i // 2, i % 2)
+            if button is not None:
+                panel.addWidget(button, i // 2, i % 2)
         rows = (len(tools) + 1) // 2
+        self.undo_stack, self.redo_stack = [], []
+        self.history_last, self.history_ids = None, None
+        for keys, slot in (((QKeySequence.StandardKey.Undo,), self.undo),
+                           ((QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")), self.redo)):
+            for key in keys:
+                shortcut = QShortcut(QKeySequence(key), self)
+                shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+                shortcut.activated.connect(slot)
         self.graph_panel.setFixedSize(2 * 36 + 3 + 10, rows * 36 + (rows - 1) * 3 + 10)
         self.tool_strip.setWidget(self.graph_panel)
         self.tool_strip.hide()
@@ -950,7 +978,7 @@ class WorkspacePage(QWidget):
                  "Contador":"graph_count", "Medidor":"results", "Correa / fila":"graph_belt",
                  "Etiqueta":"graph_label", "Estado":"graph_state", "Región":"graph_region",
                  "Color":"bucket", "Original":"graph_reset", "Borrar componente":"eraser",
-                 "Mover lienzo":"pan_cross", "Seleccionar":"hand", "Ajustar":"fit_view", "Biblioteca gráfica":"gallery"}
+                 "Mover lienzo":"pan_cross", "Seleccionar":"hand", "Deshacer":"undo", "Rehacer":"redo", "Ajustar":"fit_view", "Biblioteca gráfica":"gallery"}
         button.setObjectName("graphButton")
         button.setText("")
         button.setToolTip(label)
@@ -1208,7 +1236,7 @@ class WorkspacePage(QWidget):
             self.note.setText(f"{FIGURES[kind]} · Espacio libre del lienzo → locación · Barra inferior → entidad · Sobre un elemento → reemplazar")
             return
         if kind == "Región":
-            self.note.setText("Región · Marca un área visual con un rectángulo punteado. Para quitarlo, pulsa su borde con Original.")
+            self.note.setText("Región · Marca un área visual con un rectángulo punteado. Con Editar gráfico, arrastra su asa cuadrada para cambiar el tamaño. Para quitarla, pulsa su borde con Original.")
             return
         if kind == "Original":
             self.note.setText("Original · Pulsa el borde punteado para quitar una región o la figura para restaurar su color. Esc para salir.")
@@ -1216,7 +1244,7 @@ class WorkspacePage(QWidget):
         if kind in ("Color", "Borrar componente"):
             self.note.setText(kind + (" · Haz clic en cada componente para borrarlo." if kind == "Borrar componente" else " · Haz clic en una figura del lienzo o de la fila de entidades.") + " Esc para salir.")
             return
-        self.note.setText(f"{kind} · Haz clic en cualquier parte de la locación para colocar cada elemento. Usa Seleccionar para terminar." if kind else "Selecciona una locación para editar sus componentes, tamaño y giro.")
+        self.note.setText(f"{kind} · Haz clic en cualquier parte de la locación para colocar cada elemento. Usa Seleccionar para terminar." if kind else "Selecciona una locación para editar sus componentes, tamaño y giro. Región, correa y medidor muestran un asa cuadrada para cambiar su tamaño. Ctrl+Z deshace y Ctrl+Y rehace.")
 
     def graph_exit(self):
         self.select_button.setChecked(True)
@@ -1275,6 +1303,12 @@ class WorkspacePage(QWidget):
         node = self.graph_node
         if node is not None and not self.graph_tool:
             pos = node.mapFromScene(scene_pos)
+            items = node.spec.get("items", [])
+            # Tolerancia del asa en píxeles de pantalla, para que sea fácil de atinar con cualquier zoom.
+            tolerance = max(6, 11 / max(self.view.transform().m11(), .01))
+            if 0 <= self.graph_index < len(items) and on_resize_handle(items[self.graph_index], pos.x(), pos.y(), tolerance):
+                self.graph_drag = ("size", node)
+                return True
             for handle, point in node.handles().items():
                 if (point-pos).manhattanLength() < 9:
                     self.graph_drag = (handle,node)
@@ -1307,9 +1341,12 @@ class WorkspacePage(QWidget):
         handle,node = self.graph_drag
         pos = node.mapFromScene(self.view.mapToScene(event.position().toPoint()))
         cx, cy = FIGURE_CENTER
-        if handle == "item":
+        if handle == "size":
+            resize(node.spec["items"][self.graph_index], pos.x(), pos.y())
+        elif handle == "item":
             item = node.spec["items"][self.graph_index]
-            item[1:3] = place(item[0], pos.x(), pos.y(), label_width(item[0], item[3]))
+            item[1:3] = place(item[0], pos.x(), pos.y(), label_width(item[0], item[3]),
+                              half=item_extent(item) if len(item) == 6 else None)
         elif handle == "rotate":
             node.spec["angle"] = round(math.degrees(math.atan2(pos.y()-cy,pos.x()-cx))+90)%360
         else:
@@ -1463,8 +1500,93 @@ class WorkspacePage(QWidget):
                 self.project.posiciones_graficas[key] = [position.x()-122, position.y()-47]
             self.catalog_changed.emit()
         dialog.deleteLater()
+        self.history_sync()
+
+    # ==================================================
+    # DESHACER Y REHACER
+    # ==================================================
+    # El historial guarda el estado gráfico del modelo: diseños, figuras y
+    # posiciones. Cada operación completa (clic, arrastre, asignación o edición
+    # de formulario) queda como un solo paso. Si cambian los catálogos, el
+    # historial se reinicia porque los pasos anteriores podrían citar registros
+    # que ya no existen.
+
+    HISTORY_LIMIT = 100
+
+    def history_state(self):
+        p = self.project
+        if p is None:
+            return None
+        return deepcopy((p.graficos, p.figuras, p.posiciones_graficas))
+
+    def history_signature(self):
+        p = self.project
+        if p is None:
+            return None
+        return tuple(tuple(row["id"] for row in getattr(p, tabla))
+                     for tabla in ("entidades", "locaciones", "arribos", "procesos"))
+
+    def history_reset(self):
+        self.undo_stack.clear()
+        self.redo_stack.clear()
+        self.history_last = self.history_state()
+        self.history_ids = self.history_signature()
+        self.update_history_buttons()
+
+    def history_sync(self):
+        """Registra como un paso cualquier cambio gráfico desde el último registro."""
+        if self.project is None:
+            return
+        if self.history_signature() != self.history_ids:
+            self.history_reset()
+            return
+        state = self.history_state()
+        if state != self.history_last:
+            self.undo_stack.append(self.history_last)
+            del self.undo_stack[:-self.HISTORY_LIMIT]
+            self.redo_stack.clear()
+            self.history_last = state
+        self.update_history_buttons()
+
+    def update_history_buttons(self):
+        self.undo_button.setEnabled(bool(self.undo_stack))
+        self.redo_button.setEnabled(bool(self.redo_stack))
+
+    def undo(self):
+        self.history_sync()
+        if self.undo_stack:
+            self.redo_stack.append(self.history_last)
+            self.history_apply(self.undo_stack.pop())
+
+    def redo(self):
+        self.history_sync()
+        if self.redo_stack:
+            self.undo_stack.append(self.history_last)
+            self.history_apply(self.redo_stack.pop())
+
+    def history_apply(self, state):
+        project = self.project
+        figures_changed = state[1] != project.figuras
+        project.graficos, project.figuras, project.posiciones_graficas = deepcopy(state)
+        self.history_last = deepcopy(state)
+        self.graph_drag = None
+        self.set_project(project)
+        self.positions_changed.emit()
+        if figures_changed:
+            self.catalog_changed.emit()
+        self.update_history_buttons()
 
     def set_project(self, project):
+        same = project is not None and self.project is project
+        self.build_project(project)
+        # Otro proyecto empieza con historial vacío; el mismo proyecto registra
+        # como paso lo que haya cambiado fuera del lienzo (tablas, formularios).
+        if same:
+            self.history_sync()
+        else:
+            self.history_reset()
+
+    def build_project(self, project):
         self.view.motion.stop()
         self.view.stop_pan()
         same = project is not None and self.project is project
