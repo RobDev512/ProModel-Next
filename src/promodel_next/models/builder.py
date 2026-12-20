@@ -37,6 +37,18 @@ def editar(project, tabla, indice, nombre, capacidad="1", **campos):
         campos["unidades"] = campos["unidades"].strip()
         if not re.fullmatch(r"[1-9][0-9]*", campos["unidades"]):
             raise ValueError("Las unidades deben ser un entero positivo.")
+    # Validar únicamente valores nuevos o modificados. Así se pueden corregir
+    # registros antiguos campo a campo sin reescribir expresiones importadas.
+    for key in ("velocidad", "costos"):
+        if key not in campos or campos[key] == row[key]:
+            continue
+        value = campos[key].strip()
+        if value:
+            if not re.fullmatch(r"[0-9]+(?:[.,][0-9]+)?", value):
+                raise ValueError(f"{key.capitalize()}: usa un número sin signo ni separadores de miles, o deja el campo vacío.")
+            if key == "velocidad" and not re.search("[1-9]", value):
+                raise ValueError("La velocidad debe ser mayor que cero o quedar vacía.")
+        campos[key] = value.replace(",", ".")
     row.update(campos)
     anterior = row["nombre"]
     row["nombre"] = nombre
