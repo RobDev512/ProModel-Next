@@ -136,6 +136,8 @@ def test_invalido(window, col, text):
     insertar(window, "locaciones", 0, col, text)
     assert page.table.item(0,col).text() == old
     assert "anterior" in page.note.text()
+    assert page.warning.isVisible()
+    page.warning.accept()
     assert not window.dirty
 
 

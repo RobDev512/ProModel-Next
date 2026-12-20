@@ -640,7 +640,8 @@ class MainWindow(FramelessMainWindow):
         )
 
     def save_current_project(self):
-        self.finish_cell_edit()
+        if not self.finish_cell_edit():
+            return False
 
         if self.project is None:
             return False
@@ -651,7 +652,8 @@ class MainWindow(FramelessMainWindow):
         return self.write_project(self.project_path)
 
     def save_project_as(self):
-        self.finish_cell_edit()
+        if not self.finish_cell_edit():
+            return False
 
         if self.project is None:
             return False
@@ -746,7 +748,12 @@ class MainWindow(FramelessMainWindow):
             table = self.table_pages[key].table
             if editor is not None and table.viewport().isAncestorOf(editor):
                 table.setFocus()
-                break
+            page = self.table_pages[key]
+            if page.warning is not None:
+                return False
+            if page.locked is not None:
+                page.unlock()
+        return True
 
     def on_catalog_changed(self):
         self.dirty = True
@@ -780,7 +787,8 @@ class MainWindow(FramelessMainWindow):
         self.update_window_state()
 
     def confirm_unsaved(self):
-        self.finish_cell_edit()
+        if not self.finish_cell_edit():
+            return False
 
         if self.project is None or not self.dirty:
             return True

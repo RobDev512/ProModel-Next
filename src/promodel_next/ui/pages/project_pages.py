@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QScrollArea,
     QLayout,
+    QMessageBox,
     QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
@@ -295,10 +296,32 @@ class CatalogDelegate(QStyledItemDelegate):
         self.page = page
 
     def createEditor(self, parent, option, index):
+        source = index.data(Qt.UserRole)
+        if self.page.locked not in (None, source) or self.page.warning is not None:
+            return None
         editor = QLineEdit(parent)
+        editor.textEdited.connect(lambda _: self.page.lock_row(source))
         editor.setMaxLength(max(32767, len(index.data() or "")))
         editor.setStyleSheet("QLineEdit { padding: 0 6px; border: 2px solid #4285eb; border-radius: 4px; }")
         return editor
+
+    def eventFilter(self, editor, event):
+        if event.type() == QEvent.KeyPress:
+            key = event.key()
+            if key in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape):
+                self.page.unlock()
+            elif key in (Qt.Key_Tab, Qt.Key_Backtab) and self.page.locked is not None:
+                # Conservar el registro al ordenar por el campo recién editado.
+                table = self.page.table
+                source = self.page.locked
+                delta = -1 if key == Qt.Key_Backtab or event.modifiers() & Qt.ShiftModifier else 1
+                col = (table.currentColumn() + delta) % table.columnCount()
+                self.commitData.emit(editor)
+                self.closeEditor.emit(editor)
+                if self.page.warning is None:
+                    self.page.select_field(source, col)
+                return True
+        return super().eventFilter(editor, event)
 
     def setModelData(self, editor, model, index):
         page = self.page
@@ -315,9 +338,10 @@ class CatalogDelegate(QStyledItemDelegate):
         try:
             changed = editar(page.project, page.key, source, **data)
         except ValueError as error:
-            page.note.setText(f"{error} Se conservó el valor anterior.")
+            page.show_warning(source, index.column(), str(error))
             return
-        page.note.setText(page.hint)
+        if page.locked is None:
+            page.note.setText(page.hint)
         if changed:
             model.setData(index, rows[source][campo], Qt.ItemDataRole.EditRole)
             page.record_changed.emit()
@@ -331,6 +355,8 @@ class TablePage(QWidget):
     def __init__(self, key):
         super().__init__()
 
+        self.locked = None
+        self.warning = None
         self.key = key
         self.fields = CAMPOS_TABLAS[key]
 
@@ -416,11 +442,61 @@ class TablePage(QWidget):
             self.table.setEditTriggers(triggers.EditKeyPressed | triggers.AnyKeyPressed | triggers.DoubleClicked)
             self.table.setItemDelegate(CatalogDelegate(self))
             self.table.clicked.connect(self.start_edit)
+            self.table.installEventFilter(self)
             note.setText(self.hint)
         self.note = note
         self.project = None
         note.setWordWrap(True)
         layout.addWidget(note)
+
+    def lock_row(self, source):
+        if self.locked is None:
+            self.locked = source
+            self.table.setFocusPolicy(Qt.TabFocus)
+            name = getattr(self.project, self.key)[source]["nombre"]
+            self.note.setText(f"Editando «{name}» · Enter para terminar · Esc para cancelar la celda · Tab para avanzar")
+            self.table.horizontalHeader().setSectionsClickable(False)
+
+    def unlock(self):
+        self.table.setFocusPolicy(Qt.StrongFocus)
+        self.locked = None
+        self.note.setText(self.hint)
+        self.table.horizontalHeader().setSectionsClickable(True)
+
+    def select_field(self, source, col):
+        for row in range(self.table.rowCount()):
+            item = self.table.item(row, col)
+            if item.data(Qt.UserRole) == source:
+                self.table.setCurrentItem(item)
+                self.table.setFocus()
+                self.start_edit(self.table.currentIndex())
+                break
+
+    def show_warning(self, source, col, message):
+        self.unlock()
+        self.note.setText(f"{message} Se conservó el valor anterior.")
+        name = getattr(self.project, self.key)[source]["nombre"]
+        box = QMessageBox(self)
+        self.warning = box
+        box.setIcon(QMessageBox.Warning)
+        box.setWindowTitle("Valor no válido")
+        box.setTextFormat(Qt.PlainText)
+        box.setText(f"{name} · {COLUMNAS[self.fields[col]]}")
+        box.setInformativeText(f"{message} Se conservó el valor anterior.")
+        box.addButton("Aceptar", QMessageBox.AcceptRole)
+        box.finished.connect(self.dismiss_warning)
+        box.open()
+
+    def dismiss_warning(self):
+        box = self.warning
+        self.warning = None
+        box.deleteLater()
+        self.table.setFocus()
+
+    def hideEvent(self, event):
+        if self.locked is not None:
+            self.unlock()
+        super().hideEvent(event)
 
     def start_edit(self, index):
         if index.isValid() and self.table.state() != QAbstractItemView.State.EditingState:
@@ -429,7 +505,7 @@ class TablePage(QWidget):
     def set_project(self, project):
         self.project = project
         if self.key in ("locaciones", "entidades"):
-            self.note.setText(self.hint)
+            self.unlock()
 
         rows = getattr(project, self.key) if project else []
 
@@ -546,6 +622,21 @@ class TablePage(QWidget):
                 )
 
     def eventFilter(self, watched, event):
+        if self.locked is not None:
+            if watched is self.table.viewport() and event.type() in (
+                QEvent.MouseButtonPress, QEvent.MouseButtonDblClick, QEvent.MouseButtonRelease
+            ):
+                target = self.table.indexAt(event.position().toPoint())
+                if not target.isValid() or target.data(Qt.UserRole) != self.locked:
+                    if event.type() == QEvent.MouseButtonPress:
+                        self.note.setText("Termina la fila con Enter o cancela la celda con Esc antes de cambiar de fila.")
+                    return True
+            if watched is self.table and event.type() == QEvent.KeyPress:
+                if event.key() in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape):
+                    self.unlock()
+                    return True
+                if event.key() in (Qt.Key_Up, Qt.Key_Down, Qt.Key_PageUp, Qt.Key_PageDown):
+                    return True
 
         if (
             hasattr(self, "table")
