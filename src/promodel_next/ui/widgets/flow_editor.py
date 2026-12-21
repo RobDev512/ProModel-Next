@@ -3,12 +3,14 @@
 Ambos usan los botones cuadrados del lienzo. Los errores de validación se
 muestran dentro del formulario, sin ventanas adicionales.
 """
+import re
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QVBoxLayout)
 
 from ...models.builder import (REGLA_PREDETERMINADA, editar_arribo, editar_proceso,
     eliminar_arribo, eliminar_proceso)
+from .gallery import Selector
 from .controls import Stepper, square_button
 
 
@@ -66,7 +68,7 @@ class FlowDialog(QDialog):
         self.guardar.setEnabled(ready)
 
     def combo(self, label, names, value=""):
-        box = QComboBox()
+        box = Selector()
         box.addItems(names)
         box.setMinimumHeight(36)
         if value in names:
@@ -142,14 +144,64 @@ class ProcessDialog(FlowDialog):
         entidad = row.get("entidad") or entidad or entidad_sugerida(project, locacion)
         self.entidad = self.combo("Entidad", self.names("entidades"), entidad)
         self.locacion = self.combo("Desde", locaciones, locacion)
-        self.operacion = self.line("Operación", row.get("operacion", ""), "Por ejemplo wait e(4)min")
+        self.operacion = self.line("Operación", row.get("operacion", ""), "WAIT e(4)min o USE Operario FOR 5 min")
+        if project.recursos:
+            self.recurso = self.combo("Recurso", ["Sin recurso", *project.recursos])
+            self.sync_resource(self.operacion.text())
+            self.recurso.currentIndexChanged.connect(self.use_resource)
+            self.operacion.textChanged.connect(self.sync_resource)
         self.destino = self.combo("Hacia", locaciones + ["EXIT"], row.get("destino") or destino or "EXIT")
         self.salida = self.combo("Sale como", self.names("entidades"), row.get("salida") or entidad)
         self.regla = self.line("Regla", row.get("regla", REGLA_PREDETERMINADA), REGLA_PREDETERMINADA)
-        self.movimiento = self.line("Movimiento", row.get("movimiento", ""))
+        shortcuts = QHBoxLayout()
+        from PySide6.QtWidgets import QPushButton, QInputDialog
+        for text in ("FIRST 1","ALT","PROB"):
+            btn = QPushButton(text)
+            btn.setAutoDefault(False)
+            btn.clicked.connect(lambda _, t=text: self.set_rule(t))
+            shortcuts.addWidget(btn)
+        self.form.addRow("",shortcuts)
+        self.movimiento = self.line("Movimiento", row.get("movimiento", ""), "MOVE FOR 2 min")
+        self.regla.setToolTip("FIRST 1 y luego ALT por disponibilidad, o PROB 70% y PROB 30%.")
+        self.movimiento.setToolTip("Reserva el destino mientras viaja. Ejemplos: 30 seg, MOVE FOR e(2)min, MOVE DIST 150 (velocidad por minuto).")
         self.bloque = row.get("bloque", "1")
         self.entidad.currentTextChanged.connect(self.follow_entity)
+        self.operacion.setToolTip("Ejemplo: GET 2 Operario; WAIT 5 min; FREE 2 Operario")
         self.operacion.setFocus()
+
+    def sync_resource(self, text):
+        match = re.match(r"\s*(?:use|get|free)\s+(?:\d+\s+)?(\w+)\b", text, re.I)
+        key = match[1].casefold() if match else ""
+        self.recurso.blockSignals(True)
+        self.recurso.setCurrentIndex(next((i for i in range(1,self.recurso.count())
+            if self.recurso.itemText(i).casefold()==key),0))
+        self.recurso.blockSignals(False)
+
+    def use_resource(self, index):
+        op = self.operacion.text().strip()
+        match = re.fullmatch(r"(?:wait|use\s+\w+\s+for)\s+(.+)", op, re.I)
+        if ";" in op or re.match(r"(?:get|free|use\s+\d+)\s",op,re.I):
+            self.sync_resource(op)
+            self.show_error("Edita las instrucciones directamente en Operación para conservar cantidades y orden.")
+            return
+        if op and not match:
+            self.sync_resource(op)
+            self.show_error("Revisa la operación antes de asignar un recurso.")
+            return
+        duration = match[1] if match else "1 min"
+        prefix = f"USE {self.recurso.currentText()} FOR " if index else "WAIT "
+        self.operacion.setText(prefix + duration)
+        self.operacion.setSelection(len(prefix), len(duration))
+        self.operacion.setFocus()
+
+    def set_rule(self, name):
+        if name == "PROB":
+            from PySide6.QtWidgets import QInputDialog
+            value, ok = QInputDialog.getDouble(self,"Probabilidad","Porcentaje",50,0.01,100,2)
+            if not ok:
+                return
+            name = f"PROB {value:g}%"
+        self.regla.setText(name)
 
     def follow_entity(self, name):
         # La salida sigue a la entidad elegida; después se puede cambiar.

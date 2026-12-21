@@ -1,5 +1,6 @@
 """Configuración por sesión, trabajador de réplicas y visor de resultados."""
 from copy import deepcopy
+from time import perf_counter
 from statistics import mean
 
 from PySide6.QtCore import Qt, QTimer, QRegularExpression
@@ -10,8 +11,11 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QAbstractItemView, QHeaderView, QScrollArea,
 )
 from PySide6.QtWidgets import QCheckBox, QLineEdit, QStackedWidget
-from .playback import Trace, Replay
+from .playback import Activity, next_time, FRAME_MS, FrameClock, Trace, Replay, Stage, Speed, play_state, make_icon
+from PySide6.QtWidgets import QMessageBox, QFileDialog, QFrame
 from .dashboard import Dashboard
+from .visual_controls import Switch
+from ..widgets.gallery import Selector
 from ...motor.simulador import por_bloques, validar, Cancelada
 from ..widgets.controls import Stepper, square_button
 
@@ -28,16 +32,24 @@ class Replicas:
         self.project = deepcopy(project)
         self.minutes, self.warm, self.seed, self.count = minutes, warm, seed, count
         self.trace = Trace()
+        self.traces = []
+        self.active = 0
         self.rows = []
         self.error = ""
 
     def steps(self):
         try:
             for i in range(self.count):
+                self.active = i
+                current = None
+                if self.trace is not None:
+                    current = self.trace if not i else Trace()
+                    current.live = self.trace.live
+                    self.traces.append(current)
                 result = yield from por_bloques(self.project, self.minutes, self.seed+i,
-                                                self.warm, registrar=self.trace if i == 0 else None)
+                                                self.warm, registrar=current)
                 self.rows.append(result)
-                if i+1 < self.count:
+                if i+1 < self.count or getattr(self,"live",False) or getattr(current,"live",False):
                     yield
         except Exception as exc:
             self.error = f"Réplica {len(self.rows)+1}: {exc}"
@@ -52,34 +64,196 @@ class Progress(QDialog):
         super().__init__(parent)
         self.job = job
         self.setWindowTitle("Simulación en curso")
-        self.setMinimumWidth(360)
+        self.setMinimumWidth(400)
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("Procesando réplicas…"))
+        self.status = QLabel("Procesando réplicas…")
+        layout.addWidget(self.status)
+        self.live = getattr(job,"live",False)
+        self.frames = FrameClock()
+        self.pending_time = None
+        self.tail = None
+        self.now = 0
+        if self.live:
+            self.adaptive = job.adaptive
+            self.window_time = None
+            job.trace.live = not self.adaptive
+            self.resize(min(940,self.screen().availableGeometry().width()-50),min(530,self.screen().availableGeometry().height()-70))
+            self.setWindowTitle("Simulación · "+job.label)
+            from .resource_strip import ResourceStrip
+            self.resources = ResourceStrip()
+            self.resources.load(job.project.recursos)
+            layout.addWidget(self.resources)
+            self.stage = Stage()
+            self.stage.load(job)
+            layout.addWidget(self.stage,1)
+            row = QHBoxLayout()
+            self.toggle = square_button("Pausa","pause",accent=True)
+            self.toggle.clicked.connect(self.toggle_play)
+            self.speed = Speed()
+            self.fast = QPushButton("Terminar sin animación")
+            self.fast.clicked.connect(self.finish_fast)
+            row.addWidget(self.toggle)
+            row.addWidget(self.speed)
+            row.addStretch()
+            row.addWidget(self.fast)
+            layout.addLayout(row)
+            self.running = not job.start_paused
+            play_state(self.toggle,self.running)
         self.bar = QProgressBar()
         self.bar.setRange(0, job.count)
         self.bar.setValue(0)
-        self.bar.setFormat("%v de %m")
+        self.bar.setFormat("%v de %m réplicas")
+        self.bar.setStyleSheet("QProgressBar {background:#1e3048;color:white;text-align:center;border:0;border-radius:5px;min-height:22px} QProgressBar::chunk {background:#13677a;border-radius:5px}")
+        if self.live:
+            self.bar.setRange(0,1000)
+            self.bar.setFormat("%p% de la réplica actual")
         layout.addWidget(self.bar)
-        button = QPushButton("Cancelar")
+        self.cancel_button = button = QPushButton("Cancelar")
         layout.addWidget(button)
         button.clicked.connect(self.reject)
         self.steps = job.steps()
         self.timer = QTimer(self)
+        self.timer.setTimerType(Qt.PreciseTimer)
         self.timer.timeout.connect(self.advance)
         self.done_running = False
 
     def exec(self):
-        self.timer.start(1)
+        if self.live:
+            self.draw_clock()
+            if self.running:
+                self.start_frames()
+        else:
+            self.timer.start(1)
         try:
             return super().exec()
         finally:
             self.timer.stop()
             self.steps.close()
 
+    def start_frames(self):
+        self.frames.start()
+        self.timer.start(FRAME_MS)
+
+    def toggle_play(self):
+        self.running = not self.running
+        play_state(self.toggle,self.running)
+        if self.running:
+            self.start_frames()
+        else:
+            self.timer.stop()
+
+    def finish_fast(self):
+        self.tail = None
+        self.live = self.job.trace.live = False
+        self.stage.trace.live = False
+        self.bar.setRange(0,self.job.count)
+        self.bar.setValue(len(self.job.rows))
+        self.bar.setFormat("%v de %m réplicas")
+        self.status.setText("Completando réplicas…")
+        for child in (self.resources,self.stage,self.toggle,self.speed,self.fast):
+            child.hide()
+        self.timer.start(1)
+
+    def draw_clock(self):
+        j = self.job
+        w = self.window_time
+        ratio = w.ratio(self.now) if w else self.now/j.minutes
+        label = w.label(j.scale,j.unit,j.precision) if w else ""
+        self.bar.setValue(int(1000*ratio))
+        self.resources.show_state(self.stage)
+        self.stage.update()
+        self.status.setText(f"Réplica {j.active+1} de {j.count}    ·    {label}Reloj  {self.now/j.scale:.{j.precision}f} / "
+                            f"{j.minutes/j.scale:g} {j.unit}    ·    Salidas {self.stage.exits}    ·    "
+                            f"En tránsito {len(self.stage.travel)}")
+
+    def finish_replica(self, dt):
+        """Mantiene el 100 % visible solo después de completar el horizonte."""
+        self.tail += dt
+        job = self.job
+        last = len(job.rows) == job.count
+        self.now = self.window_time.end if self.window_time else job.minutes
+        self.draw_clock()
+        self.bar.setFormat("100%  ·  " + ("Simulación completada" if last else
+                            f"Réplica {job.active+1} de {job.count} completada"))
+        elapsed = self.tail
+        if last:
+            for child in (self.toggle, self.speed, self.fast, self.cancel_button):
+                child.setEnabled(False)
+        hold = .55 if last else .32
+        if elapsed < hold:
+            return True
+        if last and self.isVisible():
+            fade = min(1., (elapsed-hold)/.22)
+            self.setWindowOpacity(1-fade*fade)
+            if fade < 1:
+                return True
+        self.tail = None
+        self.window_time = None
+        if not last:
+            self.bar.setFormat("%p% de la réplica actual")
+        return False
+
     def advance(self):
-        from time import perf_counter
         deadline = perf_counter() + 0.008
         try:
+            if self.live:
+                stage = self.stage
+                dt = self.frames.seconds()
+                if self.tail is not None:
+                    if self.finish_replica(dt):
+                        return
+                job = self.job
+                if self.adaptive:
+                    # Calcular solo la réplica actual, en bloques cancelables.
+                    if self.window_time is None:
+                        while True:
+                            next(self.steps)
+                            if stage.trace is not job.traces[-1]:
+                                stage.trace = job.traces[-1]
+                                stage.rewind()
+                                self.bar.setValue(0)
+                            if len(job.rows) > job.active:
+                                break
+                            if perf_counter() >= deadline:
+                                self.status.setText(f"Preparando réplica {job.active+1} de {job.count}…")
+                                return
+                        self.window_time = w = Activity(job,job.active)
+                        stage.visual_end = w.end
+                        stage.flash_span = (w.end-w.start)*.24/w.seconds
+                        self.now = w.start
+                        self.bar.setFormat("%p% de la actividad")
+                    w = self.window_time
+                    self.now = w.advance(self.now,dt,self.speed.currentData())
+                    stage.at_time(self.now)
+                    if self.now >= w.end:
+                        self.tail = 0.
+                        self.finish_replica(0)
+                    else:
+                        self.draw_clock()
+                    return
+                target = next_time(self.now, job.minutes, dt, self.speed.currentData())
+                while self.pending_time is None or self.pending_time <= target:
+                    self.pending_time = next(self.steps)
+                    current = job.traces[-1]
+                    if current is not stage.trace:
+                        stage.trace = current
+                        stage.rewind()
+                        self.now = 0
+                        self.draw_clock()
+                        return
+                    if len(job.rows) > job.active:
+                        self.now = job.minutes
+                        stage.at_time(self.now)
+                        self.tail = 0.0
+                        self.finish_replica(0)
+                        return
+                    if perf_counter() >= deadline:
+                        target = min(target, self.pending_time if self.pending_time is not None else self.now)
+                        break
+                self.now = target
+                stage.at_time(self.now)
+                self.draw_clock()
+                return
             while perf_counter() < deadline:
                 next(self.steps)
                 self.bar.setValue(len(self.job.rows))
@@ -89,6 +263,11 @@ class Progress(QDialog):
             self.accept()
 
     def reject(self):
+        if self.tail is not None and len(self.job.rows)==self.job.count:
+            self.timer.stop()
+            self.done_running = True
+            self.accept()
+            return
         if not self.done_running:
             self.timer.stop()
             self.steps.close()
@@ -118,8 +297,8 @@ class SimulationPage(QWidget):
         form = QFormLayout()
         form.setVerticalSpacing(12)
         self.duration = Stepper(1, 10000000, 480, label="duración")
-        self.unit = QComboBox()
-        for label, scale in (("Minutos", 1), ("Horas", 60), ("Segundos", 1/60)):
+        self.unit = Selector()
+        for label, scale in (("Minutos", 1), ("Horas", 60), ("Segundos", 1/60), ("Días", 1440)):
             self.unit.addItem(label, scale)
         self.warm = Stepper(0, 10000000, 0, label="calentamiento")
         self.seed = Stepper(0, 2147483647, 42, label="semilla")
@@ -135,18 +314,51 @@ class SimulationPage(QWidget):
         form.addRow("Calentamiento incluido", self.warm)
         form.addRow("Semilla inicial", self.seed)
         form.addRow("Réplicas", self.count)
-        self.record = QCheckBox("Registrar animación de la primera réplica")
-        self.record.setToolTip("Hasta 50 000 movimientos. Las estadísticas cubren toda la corrida.")
-        self.paused = QCheckBox("Abrir animación en pausa")
+        self.record = Switch("Registrar animación de todas las réplicas")
+        self.record.setToolTip("Las trazas grandes usan archivos temporales hasta cerrar los resultados.")
+        self.paused = Switch("Abrir animación en pausa")
         self.record.toggled.connect(self.paused.setEnabled)
+        self.record.toggled.connect(lambda on: self.live.setChecked(False) if not on else None)
         self.decimals = Stepper(0, 6, 3, label="decimales del reloj")
         form.addRow("Decimales del reloj visual", self.decimals)
-        form.addRow(self.record)
-        form.addRow(self.paused)
-        panel = QWidget()
-        panel.setMaximumWidth(550)
-        panel.setLayout(form)
-        layout.addWidget(panel)
+        self.live = Switch("Ver animación durante todas las réplicas")
+        self.initial = Switch("Iniciar la corrida en pausa")
+        self.live.toggled.connect(self.initial.setEnabled)
+        self.record.toggled.connect(self.live.setEnabled)
+        self.adapt = Switch("Ajustar animación a la actividad de cada réplica")
+        self.record.toggled.connect(self.adapt.setEnabled)
+        self.export = Switch("Guardar resumen CSV al terminar")
+        self.open_results = Switch("Abrir resultados al finalizar")
+        self.live.toggled.connect(lambda on: self.paused.setEnabled(not on and self.record.isChecked()))
+        self.paused.setText("Iniciar la reproducción posterior en pausa")
+        self.record.setText("Registrar movimientos de todas las réplicas")
+        self.initial.setText("Pausar al inicio de la animación en vivo")
+        self.export.setText("Elegir dónde guardar el CSV al finalizar")
+        panels = QHBoxLayout()
+        panels.setSpacing(18)
+        def section(name):
+            frame = QFrame()
+            frame.setObjectName("runCard")
+            frame.setStyleSheet("QFrame#runCard {border:1px solid #334760;border-radius:10px;}")
+            group = QVBoxLayout(frame)
+            group.setContentsMargins(18,16,18,16)
+            group.setSpacing(14)
+            heading = QLabel(name)
+            heading.setStyleSheet("font-size:16px;font-weight:600;color:#60a5fa")
+            group.addWidget(heading)
+            panels.addWidget(frame,1)
+            return group
+        times = section("Parámetros de la corrida")
+        times.addLayout(form)
+        times.addStretch()
+        view = section("Animación y resultados")
+        for check in (self.record,self.adapt,self.live,self.initial,self.paused,self.open_results,self.export):
+            view.addWidget(check)
+        help_text = QLabel("El ajuste reproduce del primer al último movimiento. La barra mide la actividad y las estadísticas cubren la duración total. Desactívalo para ver todo el reloj.")
+        help_text.setWordWrap(True)
+        view.addWidget(help_text)
+        view.addStretch()
+        layout.addLayout(panels)
         note = QLabel("Cada réplica suma 1 a la semilla inicial. El calentamiento se excluye de los promedios. "
                       "La configuración se conserva mientras el modelo esté abierto.")
         note.setWordWrap(True)
@@ -168,7 +380,13 @@ class SimulationPage(QWidget):
         self.message.clear()
         self.decimals.setValue(3)
         self.run_name.clear()
+        self.live.setChecked(False)
+        self.initial.setChecked(False)
+        self.initial.setEnabled(False)
+        self.export.setChecked(False)
+        self.open_results.setChecked(True)
         self.record.setChecked(True)
+        self.adapt.setChecked(True)
         self.paused.setChecked(True)
         self.unit.setCurrentIndex(0)
         for field, value in ((self.duration, 480), (self.warm, 0), (self.seed, 42), (self.count, 1)):
@@ -178,8 +396,8 @@ class SimulationPage(QWidget):
         elif project.importacion_parcial:
             self.hint.setText("Ejecución desactivada para importaciones parciales.")
         else:
-            self.hint.setText("Configura la corrida. Se admite una ruta FIRST 1 por entidad y locación, "
-                              "con espera constante o exponencial y destino final EXIT.")
+            self.hint.setText("Rutas por orden de fila (FIRST 1 y ALT) o por porcentaje (PROB 70% y PROB 30%). "
+                              "Operación común en la primera fila. Movimiento opcional, por ejemplo MOVE FOR 2 min.")
             if project.duracion:
                 unit = (project.unidad_duracion or project.unidades_tiempo).strip().lower()
                 index = {"minutos":0, "min":0, "horas":1, "h":1, "segundos":2, "s":2}.get(unit)
@@ -188,6 +406,13 @@ class SimulationPage(QWidget):
                     self.duration.setValue(int(project.duracion))
                 else:
                     self.message.setText("Revisa la duración original. Se proponen 480 minutos.")
+
+    def report_error(self, text):
+        self.message.setText(text)
+        box = QMessageBox(QMessageBox.Warning,"No se pudo simular",text,QMessageBox.Ok,self)
+        box.setTextFormat(Qt.PlainText)
+        box.setAttribute(Qt.WA_DeleteOnClose)
+        box.open()
 
     def execute(self, project, results):
         self.message.clear()
@@ -198,7 +423,7 @@ class SimulationPage(QWidget):
                 raise ValueError("El calentamiento debe ser menor que la duración total.")
             validar(project)
         except (ValueError, KeyError, TypeError) as exc:
-            self.message.setText(f"Revisa el modelo o la configuración. {exc}")
+            self.report_error(f"Revisa el modelo o la configuración. {exc}")
             return False
         scale = self.unit.currentData()
         job = Replicas(project, self.duration.value()*scale, self.warm.value()*scale,
@@ -206,16 +431,29 @@ class SimulationPage(QWidget):
         if not self.record.isChecked():
             job.trace = None
         job.label = self.run_name.text().strip() or "Escenario base"
-        job.autoplay = not self.paused.isChecked()
+        job.adaptive = self.adapt.isChecked()
+        job.live = self.live.isChecked() and job.trace is not None
+        job.start_paused = self.initial.isChecked()
+        job.scale, job.unit = scale, self.unit.currentText().lower()
+        job.autoplay = self.open_results.isChecked() and not job.live and not self.paused.isChecked()
         job.precision = self.decimals.value()
+        job.display_mode = self.window().workspace_page.display.currentText()
         job.coords = {k: (node.x(), node.y()) for k, node in self.window().workspace_page.nodes.items()}
         dialog = Progress(self.window(), job)
         dialog.exec()
         dialog.deleteLater()
         if job.error or len(job.rows) != job.count:
-            self.message.setText(job.error or "Simulación cancelada.")
+            for trace in job.traces:
+                trace.moves.close()
+            if job.error and "cancelada" not in job.error:
+                self.report_error(job.error)
+            else:
+                self.message.setText("Simulación cancelada.")
             return False
         results.render(job)
+        self.message.setText("Corrida finalizada. Consulta Resultados.")
+        if self.export.isChecked():
+            results.save_csv()
         return True
 
 
@@ -244,8 +482,11 @@ class ResultsPage(QWidget):
         self.views = QStackedWidget()
         self.replay = Replay()
         self.buttons = []
+        from .report import Report
+        self.report = Report()
         self.views.addWidget(self.dashboard)
         self.views.addWidget(self.replay)
+        self.views.addWidget(self.report)
         for index, label in enumerate(("Resumen", "Gráficas", "Animación", "Tablas")):
             button = QPushButton(label)
             button.setCheckable(True)
@@ -254,6 +495,15 @@ class ResultsPage(QWidget):
             self.buttons.append(button)
             buttons.insertWidget((0, 1, 2, 1)[index], button)
         buttons.addStretch()
+        animation = self.buttons[2]
+        buttons.removeWidget(animation)
+        animation.setText("  Ver animación")
+        animation.setIcon(make_icon("play","#ffffff"))
+        animation.setStyleSheet("QPushButton{background:#126a79;color:white;font-weight:600;padding:9px 20px} QPushButton:hover,QPushButton:checked{background:#178699} QPushButton:disabled{background:#334155;color:#96a7bb}")
+        buttons.addWidget(animation)
+        save = QPushButton("Exportar CSV")
+        save.clicked.connect(self.save_csv)
+        buttons.addWidget(save)
         layout.addWidget(self.modes)
         layout.addWidget(self.views, 1)
         self.note = QLabel()
@@ -261,10 +511,19 @@ class ResultsPage(QWidget):
         layout.addWidget(self.note)
         self.clear()
 
+    def save_csv(self):
+        path,kind = QFileDialog.getSaveFileName(self,"Guardar resultados","Resultados.csv","Indicadores CSV (*.csv);;Detalle CSV (*.csv)")
+        if path:
+            try:
+                self.report.export(path,kind.startswith("Detalle"))
+            except OSError as exc:
+                QMessageBox.warning(self,"Error de escritura",str(exc))
+
     def switch(self, index):
-        self.views.setCurrentIndex(int(index == 2))
-        if index != 2:
-            self.dashboard.mode(index)
+        self.report.kpi.setVisible(index==0)
+        self.views.setCurrentIndex(2 if index in (0,1) else int(index == 2))
+        if index==3:
+            self.dashboard.arrange()
         for i, button in enumerate(self.buttons):
             button.setChecked(index == i)
         self.note.setVisible(index != 2)
@@ -284,7 +543,7 @@ class ResultsPage(QWidget):
     def check(self, project):
         if self.source is not None and (project is None or any(
                 getattr(project, k) != getattr(self.source, k)
-                for k in ("entidades", "locaciones", "arribos", "procesos", "unidades_tiempo", "nombre"))):
+                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "unidades_tiempo", "nombre"))):
             self.clear()
             self.caption.setText("El modelo cambió. Vuelve a ejecutar con F5.")
 
@@ -346,14 +605,26 @@ class ResultsPage(QWidget):
             entities.append((name, sum(x["generadas"] for x in data), sum(x["salidas"] for x in data),
                              n, number(sum(x["tiempo"] for x in data)/n if n else None)))
         self.table("Entidades", ["Entidad", "Generadas", "Salidas", "Medidas", "Media (min)"], entities)
-        self.table("Réplicas", ["Semilla", "Generadas", "Salidas", "Externas al fin", "Medidas", "Media (min)"],
-                   [(job.seed+i, r["generadas"], r["salidas"], r["externas"], r["salidas_medidas"],
+        self.table("Réplicas", ["Semilla", "Generadas", "Salidas", "Externas al fin", "En tránsito", "Medidas", "Media (min)"],
+                   [(job.seed+i, r["generadas"], r["salidas"], r["externas"], r["en_transito"], r["salidas_medidas"],
                      number(r["tiempo_medio"])) for i, r in enumerate(rows)])
         self.note.setText("Los conteos suman todas las réplicas. El tiempo medio incluye la espera externa "
                           "de cada salida medida. La utilización incluye bloqueo. — indica que no hubo salidas medidas.")
         self.views.show()
         self.modes.show()
-        self.dashboard.load(rows)
+        self.report.load(rows)
+        if any(r["movimiento"].strip() or r["regla"].strip().upper() not in ("", "FIRST 1")
+               for r in job.project.procesos):
+            self.table("Rutas · traslados iniciados", ["Ruta", "Total", "Media por réplica"],
+                       [(k, sum(row["rutas"][k] for row in rows),
+                         number(mean(row["rutas"][k] for row in rows))) for k in rows[0]["rutas"]])
+        if job.project.recursos:
+            self.table("Recursos por réplica · capturas y liberaciones en unidades, espera por solicitud atendida",
+                       ["Réplica","Recurso","Unidades","Capturas","Liberaciones","Libres al fin","En cola al fin","Espera (min)","Utilización"],
+                       [(i,n,g["unidades"],g["capturas"],g["liberaciones"],g["disponibles"],
+                         g["en_cola"],number(g["espera_media"]),f'{100*g["utilizacion"]:.2f} %')
+                        for i,r in enumerate(rows,1) for n,g in r["recursos"].items()])
+        self.dashboard.arrange()
         self.buttons[2].setEnabled(job.trace is not None)
         if job.trace is not None:
             self.replay.load(job)

@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, asdict, fields
 
 
 FORMAT_NAME = "promodel-next"
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 
 CAMPOS_TABLAS = {
@@ -54,6 +54,21 @@ class Project:
         default_factory=dict
     )
 
+    recursos: dict[str, int] = field(default_factory=dict)
+
+    def validar_recursos(self):
+        if not isinstance(self.recursos, dict):
+            raise ValueError("Catálogo de recursos inválido.")
+        vistos = set()
+        for nombre, unidades in self.recursos.items():
+            if not isinstance(nombre,str) or not re.fullmatch(r"[^\W\d]\w{0,63}",nombre):
+                raise ValueError("Usa un nombre sin espacios de hasta 64 caracteres, por ejemplo Operario_1.")
+            if nombre.casefold() in vistos:
+                raise ValueError(f"Recurso repetido: {nombre}")
+            vistos.add(nombre.casefold())
+            if type(unidades) is not int or not 1 <= unidades <= 9999:
+                raise ValueError("Cada recurso requiere entre 1 y 9999 unidades.")
+
     def asignar_ids(self):
         """Completar registros nuevos o importados, conservando identidades existentes."""
         for tabla in CAMPOS_TABLAS:
@@ -93,6 +108,7 @@ class Project:
         }
 
     def validar_estructura(self):
+        self.validar_recursos()
 
         campos_texto = (
             "nombre",
@@ -239,7 +255,7 @@ class Project:
 
         version = data.get("version_esquema")
 
-        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, SCHEMA_VERSION):
+        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, SCHEMA_VERSION):
             raise ValueError(
                 f"Version de esquema no compatible: {version}"
             )
@@ -251,6 +267,10 @@ class Project:
 
         esperados = {campo.name for campo in fields(cls)}
 
+        if version < 10:
+            if contenido.get("recursos", {}) != {}:
+                raise ValueError("Recursos en versión anterior")
+            contenido = dict(contenido, recursos={})
         if version < 5:
             if "marcadores" in contenido:
                 raise ValueError("Marcadores en versión anterior")

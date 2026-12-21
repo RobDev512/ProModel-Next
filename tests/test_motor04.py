@@ -59,16 +59,17 @@ def test_visor(model):
     w.run_simulation()
     r = w.results
     r.switch(1)
-    for i in range(5):
-        assert r.dashboard.plots[i].data
-        assert not r.dashboard.plots[i].grab().isNull()
+    for plot in (r.report.occupancy,r.report.utilization,r.report.chart):
+        assert plot.items
+        assert not plot.grab().isNull()
+    assert [v[1] for v in r.report.chart.items[:2]] == [94,94]
     r.switch(2)
     replay = r.replay
     replay.step()
     assert replay.stage.index == 1
     replay.tick()
     assert not replay.stage.grab().isNull()
-    replay.jump(287)
+    replay.scrub(replay.slider.maximum())
     assert replay.stage.exits == 94
     assert len(replay.stage.contents["Fila"]) == 3
     assert len(replay.stage.contents["Prensa"]) == 1

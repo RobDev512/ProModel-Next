@@ -1,8 +1,10 @@
-# ProModel Next · Motor 06 sobre VB19
+# ProModel Next · VB20 sobre Motor 11
 
-Robert desarrolla un simulador de eventos discretos gratuito y offline para Windows. Base de Git comprobada al iniciar esta entrega en feature/visual-builder, commit 0aeee4e. Motor 06 es una entrega interna sin etiqueta ni commit. El objetivo público es v1.0.0. Ver docs/ROADMAP.md.
+Motor 11 validado en Windows con 305 aprobadas y 3 omitidas. Confirmar VB20 con docs/PRUEBAS_VB20.md. Próximo bloque propuesto VB21 para gráficos personalizados, textos y decoración. Revisar los indicadores dinámicos antes del cierre de Pre-Alpha 4.
 
-El núcleo vive en src/promodel_next/motor. Leer docs/PRUEBAS_MOTOR02.md y tests/test_motor02.py. No depende de Qt. El simulador ya ejecuta Actividad0 por consola. F5 ejecuta el modelo abierto en bloques mediante QTimer en el hilo de interfaz. ui/pages/simulation.py gestiona réplicas, cancelación y visor. Ver docs/PRUEBAS_MOTOR03.md. El esquema sigue en 9. Motor 04 usa registrar en motor/simulador.py para enviar movimientos a Trace en ui/pages/playback.py. Los cálculos se mantienen separados de la reproducción Qt. Ver docs/PRUEBAS_MOTOR04.md y docs/ROADMAP.md.
+Robert desarrolla un simulador de eventos discretos gratuito y offline para Windows. Base de Git comprobada al iniciar esta entrega en feature/visual-builder, commit 8f3d321 (Motor 06). Motor 11 es una entrega interna sin etiqueta ni commit. El objetivo público es v1.0.0. Ver docs/ROADMAP.md.
+
+El núcleo vive en src/promodel_next/motor. Leer docs/PRUEBAS_MOTOR02.md y tests/test_motor02.py. No depende de Qt. El simulador ya ejecuta Actividad0 por consola. F5 ejecuta el modelo abierto en bloques mediante QTimer en el hilo de interfaz. ui/pages/simulation.py gestiona réplicas, cancelación y visor. Ver docs/PRUEBAS_MOTOR03.md. El esquema actual es 10. Motor 04 usa registrar en motor/simulador.py para enviar movimientos a Trace en ui/pages/playback.py. Los cálculos se mantienen separados de la reproducción Qt. Ver docs/PRUEBAS_MOTOR04.md y docs/ROADMAP.md.
 
 ## Arranque en una copia independiente
 
@@ -32,7 +34,7 @@ Rutas relativas a src/promodel_next.
 
 ## Contrato y límites del modelo
 
-El archivo .pmnext usa JSON con version_esquema 9. Las figuras y diseños se asocian por ID, independientemente del nombre visible.
+El archivo .pmnext usa JSON con version_esquema 10. Las figuras y diseños se asocian por ID, independientemente del nombre visible.
 
 Los componentes se guardan como [tipo, u, v, texto] o, desde el esquema 8, como [tipo, u, v, texto, ancho, alto] para Región, Correa / fila y Medidor (graphics.RESIZABLE). Ancho y alto son el tamaño completo normalizado de 1 a 10000 sobre la tarjeta; resize mantiene fija la esquina superior izquierda y respeta MIN_EXTENTS. Usar item_extent para cualquier medida de un componente guardado. u y v son enteros de 0 a 10000 que normalizan el centro del componente sobre toda la tarjeta: 0 es el borde izquierdo o superior y 10000 el derecho o inferior. En la tarjeta actual de 244 × 94, px = u · 244 / 10000 y py = v · 94 / 10000. Usar siempre item_to_card y place de models/graphics.py; no repetir fórmulas en la interfaz. Las funciones aceptan un parámetro surface para que una futura tarjeta redimensionable conserve la posición relativa.
 
@@ -61,3 +63,21 @@ La rama de trabajo de Robert es feature/visual-builder. Verificar git status ant
 La ventana es redimensionable y el tamaño mínimo depende del monitor. Ajustar se ubica junto a Alejar. La navegación utiliza los dos ejes enviados por Qt sin retraso deliberado. La prueba automática examina los deltas antes de iniciar otra iteración del bucle. Revisar el estado real con git status y git remote -v en la copia de Robert.
 Motor 05 reúne tablas y gráficas en dashboard.py. Ver docs/PRUEBAS_MOTOR05.md para validar cancelación y reproducción en Windows.
 Motor 06 cambia playback.py y añade limpieza al cierre de pytest. Ver docs/PRUEBAS_MOTOR06.md. Comprobar salida nativa de Windows después del resumen.
+
+Motor 07 mantiene esquema 9. Revisar docs/PRUEBAS_MOTOR07.md y tests/test_motor07.py. La validación de Windows de Motor 06 terminó con 220 aprobadas, 3 omitidas y salida 0. Motor 07 validado en Windows con 239 aprobadas, 3 omitidas y salida 0.
+
+Motor 08 conserva el esquema 9. Ver docs/PRUEBAS_MOTOR08.md, tests/test_motor08.py y ui/pages/report.py. La ejecución en vivo usa el reloj del generador y la traza de la primera réplica. Verificar salida nativa en Windows.
+
+Motor 09 registra todas las réplicas con temporales por sesión. Ver docs/PRUEBAS_MOTOR09.md, tests/test_motor09.py, report.py, playback.py, movements.py y visual_controls.py. No se ha cambiado el esquema ni el cálculo de estadísticas.
+
+Motor 09 validado en Windows con 260 pruebas aprobadas, 3 omitidas y salida 0. Motor 09.1 cambia el ritmo visual en vivo y el cierre de selectores. Ver docs/PRUEBAS_MOTOR09_1.md. Recursos sigue pendiente.
+
+Motor 09.1 validado en Windows con 265 aprobadas y 3 omitidas. Motor 09.2 validado en Windows con 267 aprobadas y 3 omitidas. Ver docs/PRUEBAS_MOTOR09_2.md.
+
+Motor 09.3 sustituye el avance por movimiento y el cierre acelerado por tiempo uniforme. Ver docs/PRUEBAS_MOTOR09_3.md.
+
+Motor 09.3 validado en Windows con 270 aprobadas y tres omitidas. Motor 09.4 ajusta la reproducción al intervalo activo de cada réplica por defecto. Ver docs/PRUEBAS_MOTOR09_4.md.
+
+Motor 09.4 confirmado en Windows con 275 aprobadas y tres omitidas. Motor 10 añade Project.recursos, un diccionario de nombres y unidades con migración de versiones 1 a 9. El motor comparte grupos FIFO entre procesos. USE Operario FOR 5 min reserva una unidad hasta fin de servicio. Ver docs/PRUEBAS_MOTOR10.md y tests/test_motor10.py. Motor 10 verificado en Windows con 289 pruebas aprobadas, 3 omitidas y salida 0.
+
+Motor 11 conserva el esquema 10. Las operaciones se almacenan como texto y los recursos estáticos viajan como asignaciones por identificador de pieza. Indicadores en lienzo y animación. Ver docs/PRUEBAS_MOTOR11.md. Pendientes movilidad, redes, turnos y revisión del cierre de Pre-Alpha 4. Sin etiqueta ni commit.

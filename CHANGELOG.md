@@ -8,6 +8,58 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### VB20
+
+Vistas Híbrido, Esquemático y Gráfico en lienzo y reproducción. Respaldo local verificado y limpieza opcional de instaladores.
+
+### Motor 11
+- Edición de Nombre y Unidades con altura de fila y márgenes ajustados.
+- GET y FREE por pieza entre locaciones, USE de varias unidades y secuencias de instrucciones.
+- Solicitudes FIFO completas, liberación parcial y diagnóstico de recursos retenidos al salir.
+- Indicadores de capacidad en el lienzo y de uso y cola en ambas animaciones. Ejemplo Cuadrilla.
+
+
+### Motor 10
+- Catálogo de recursos estáticos con edición directa y actualización de referencias USE.
+- Esquema 10 con lectura de las versiones 1 a 9. Las versiones anteriores no abren archivos guardados con el nuevo esquema.
+- Cola compartida por orden de solicitud, captura de una unidad y liberación antes de resolver la salida.
+- Estadísticas por réplica, gráfica de utilización, CSV detallado y ejemplo OperarioCompartido.
+
+### Motor 09.4
+- Ajuste automático de la ventana de animación por réplica, durante la ejecución y en Resultados. El cálculo conserva la duración configurada.
+- Al desactivar el ajuste se mantiene el reloj completo de Motor 09.3.
+
+### Motor 09.3
+- Tiempo uniforme durante toda la réplica, incluso sin eventos. A 1× se representan 60 segundos de pantalla por réplica.
+- La reproducción muestra la unidad elegida y permite buscar por tiempo. Paso conserva el avance por movimiento.
+- Pruebas de reloj y resultados con 480 minutos, 8 horas y 480 horas.
+
+### Motor 09.2
+- Selectores compartidos en los formularios de flujo del lienzo.
+- Reloj acelerado durante el tramo final sin eventos, confirmación al 100 % y desvanecimiento final en vivo.
+- El ajuste diferido de columnas se cancela al destruir la tabla.
+
+### Motor 09.1 · 2026-12-21
+
+- Cierre de selectores con Esc y clic fuera. Animación en vivo por movimiento y avance continuo de la barra a intervalos de 16 ms. Sin cambios estadísticos.
+
+### Motor 09 · 2026-12-21
+
+- Indicadores por entidad, salidas y medias destacadas, tres gráficas horizontales y dos opciones CSV.
+- Animación para todas las réplicas. Trazas temporales, avance automático, selector por semilla y trayectorias compartidas con los conectores.
+- Interruptores, selector de unidad y línea de reproducción actualizados.
+
+### Motor 08 · 2026-12-20
+
+- Edición directa de Arribos y Procesos, reglas rápidas y avisos de validación.
+- Reproceso, distribuciones uniforme y triangular, MOVE DIST y minutos de traslado por origen.
+- Reloj en vivo, modo rápido, exportación CSV y resumen con gráfica vertical por réplica.
+
+### Motor 07 · 2026-12-20
+
+- Rutas ALT y PROB, viajes con reserva, balance de piezas en tránsito, tabla de rutas y reproducción posterior.
+- Ejemplos PrensasALT y PrensasPROB. Se conserva el esquema 9.
+
 ### Motor 06 · 2026-12-20
 
 - Selector de velocidad con indicador deslizante. Miniaturas sin círculo superpuesto y trayectos ajustados a los puntos manuales.

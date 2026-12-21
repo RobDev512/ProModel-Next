@@ -2,7 +2,8 @@
 from pathlib import Path
 from unicodedata import normalize
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, QEvent
+from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QIcon, QDrag, QColor, QPen
 from PySide6.QtCore import QMimeData, QPoint
 from PySide6.QtWidgets import QListView, QStyledItemDelegate, QStyle, QComboBox, QListWidget
@@ -32,10 +33,9 @@ class Selector(QComboBox):
     def __init__(self):
         super().__init__()
         self.setObjectName("selector")
-        self.popup = QListWidget()
+        self.popup = QListWidget(self)
         self.popup.setWindowFlags(Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         self.popup.setObjectName("categoryPopup")
-        self.destroyed.connect(self.popup.deleteLater)
         self.popup.setItemDelegate(Options(self))
         self.popup.setMouseTracking(True)
         self.popup.itemClicked.connect(self.select_option)
@@ -44,9 +44,43 @@ class Selector(QComboBox):
         self.view().setMouseTracking(True)
         self.setItemDelegate(Options(self))
 
-    def select_option(self, item):
-        self.setCurrentIndex(self.popup.row(item))
+    def select_option(self,item):
+        row = self.popup.row(item)
+        self.hidePopup()
+        if row >= 0:
+            self.setCurrentIndex(row)
+
+    def hidePopup(self):
+        QApplication.instance().removeEventFilter(self)
         self.popup.hide()
+        super().hidePopup()
+
+    def hideEvent(self,event):
+        if self.popup.isVisible():
+            self.hidePopup()
+        super().hideEvent(event)
+
+    def eventFilter(self,obj,event):
+        kind = event.type()
+        if obj is self.popup and kind == QEvent.Hide:
+            QApplication.instance().removeEventFilter(self)
+        elif self.popup.isVisible():
+            if kind == QEvent.ApplicationDeactivate:
+                self.hidePopup()
+            elif kind in (QEvent.KeyPress,QEvent.ShortcutOverride) and event.key()==Qt.Key_Escape:
+                event.accept()
+                if kind == QEvent.KeyPress:
+                    self.hidePopup()
+                return True
+            elif kind == QEvent.KeyPress and event.key() in (Qt.Key_Enter,Qt.Key_Return):
+                self.select_option(self.popup.currentItem())
+                return True
+            elif kind in (QEvent.MouseButtonPress,QEvent.MouseButtonDblClick):
+                pos = event.globalPosition().toPoint()
+                if not self.popup.frameGeometry().contains(pos):
+                    self.hidePopup()
+                    return True
+        return super().eventFilter(obj,event)
 
     def showPopup(self):
         from PySide6.QtGui import QPainterPath, QRegion
@@ -55,13 +89,22 @@ class Selector(QComboBox):
         pop.addItems([self.itemText(i) for i in range(self.count())])
         pop.setCurrentRow(self.currentIndex())
         point = self.mapToGlobal(QPoint(0, self.height()+3))
-        space = self.screen().availableGeometry().bottom()-point.y()
-        height = min(34*self.count()+12, max(46, space))
+        area = self.screen().availableGeometry()
+        space = area.bottom()-point.y()
+        wanted = 34*min(self.count(),10)+12
+        above = point.y()-self.height()-area.top()-6
+        if space < wanted and above > space:
+            height = min(wanted,above)
+            point.setY(point.y()-self.height()-6-height)
+        else:
+            height = min(wanted,max(46,space))
         pop.setGeometry(point.x(), point.y(), self.width(), height)
         path = QPainterPath()
         path.addRoundedRect(0, 0, self.width(), height, 9, 9)
         pop.setMask(QRegion(path.toFillPolygon().toPolygon()))
+        QApplication.instance().installEventFilter(self)
         pop.show()
+        pop.scrollToItem(pop.currentItem())
         pop.setFocus()
 
     def paintEvent(self, event):

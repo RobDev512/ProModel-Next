@@ -7,10 +7,12 @@ from test_motor03 import window
 def test_panel(window):
     window.run_simulation()
     r = window.results
-    for mode, count in [(0,8), (1,5), (3,3), (0,8)]:
+    for mode in (0,1,3,0):
         r.switch(mode)
-        assert sum(not c.isHidden() for c in r.dashboard.blocks) == count
-    assert r.dashboard.plots[2].data[0][1] == 94
+        assert r.views.currentWidget() is (r.dashboard if mode==3 else r.report)
+        assert r.report.kpi.isHidden()==(mode!=0)
+        assert len(r.dashboard.tables)==3
+    assert r.report.chart.items[1][1]==94
 
 
 def test_velocidad(window):

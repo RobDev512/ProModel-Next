@@ -1,0 +1,163 @@
+"""Indicadores por entidad y tres vistas horizontales del mismo experimento."""
+import csv
+from statistics import mean
+from PySide6.QtCore import Qt, QRectF
+from PySide6.QtGui import QColor, QPainter
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QTableWidget, QTableWidgetItem,
+                               QHeaderView, QAbstractItemView, QScrollArea, QLabel, QFrame, QGridLayout)
+
+
+def fmt(v):
+    return "—" if v is None else f"{v:.2f}"
+
+
+class Bars(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.items = []
+
+    def set_rows(self, items):
+        self.items = items
+        self.setMinimumHeight(max(62,len(items)*26+4))
+        self.setToolTip("\n".join(f"{k}   {text}" for k,_,_,text,_ in items[:20]))
+        self.update()
+
+    def paintEvent(self, event):
+        q = QPainter(self)
+        q.setRenderHint(QPainter.Antialiasing)
+        if not self.items:
+            q.setPen(QColor("#a7bdd4"))
+            q.drawText(self.rect(),Qt.AlignCenter,"Sin locaciones de capacidad finita")
+        left = min(235,int(self.width()*.37))
+        span = max(1,self.width()-left-107)
+        step = min(52,self.height()/max(1,len(self.items)))
+        for i,(label,value,limit,text,color) in enumerate(self.items):
+            y = (i+.5)*step
+            q.setPen(QColor("#dbeafe"))
+            q.drawText(QRectF(3,y-14,left-10,28),Qt.AlignVCenter,
+                       q.fontMetrics().elidedText(label,Qt.ElideRight,left-10))
+            q.setPen(Qt.NoPen)
+            q.setBrush(QColor("#22344c"))
+            q.drawRoundedRect(QRectF(left,y-8,span,16),4,4)
+            if value:
+                q.setBrush(QColor(color))
+                q.drawRoundedRect(QRectF(left,y-8,span*value/limit,16),4,4)
+            q.setPen(QColor(color))
+            q.drawText(QRectF(left+span+4,y-14,98,28),Qt.AlignRight|Qt.AlignVCenter,text)
+        q.end()
+
+
+def panel(title, child):
+    box = QFrame()
+    box.setObjectName("summaryCard")
+    box.setStyleSheet("QFrame#summaryCard{background:#111e32;border:1px solid #334760;border-radius:10px;}")
+    layout = QVBoxLayout(box)
+    layout.setContentsMargins(14,10,14,9)
+    name = QLabel(title)
+    name.setStyleSheet("background:transparent;color:#bddbff;font-size:14px;font-weight:600")
+    layout.addWidget(name)
+    if isinstance(child,Bars):
+        area = QScrollArea()
+        area.setStyleSheet("QScrollArea{border:0;background:transparent}")
+        area.setWidgetResizable(True)
+        area.setWidget(child)
+        area.viewport().setAutoFillBackground(False)
+        child.setAutoFillBackground(False)
+        child = area
+    layout.addWidget(child,1)
+    return box
+
+
+class Report(QWidget):
+    def __init__(self):
+        super().__init__()
+        grid = QGridLayout(self)
+        grid.setContentsMargins(0,0,0,0)
+        grid.setSpacing(10)
+        self.table = QTableWidget(0,6)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.verticalHeader().hide()
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.table.horizontalHeader().setMinimumSectionSize(115)
+        self.table.setAlternatingRowColors(True)
+        self.table.verticalHeader().setDefaultSectionSize(34)
+        self.table.setMinimumHeight(76)
+        self.kpi = panel("Indicadores por entidad",self.table)
+        grid.addWidget(self.kpi,0,0,1,2)
+        self.occupancy,self.utilization,self.chart = Bars(),Bars(),Bars()
+        grid.addWidget(panel("Ocupación media por locación",self.occupancy),1,0)
+        grid.addWidget(panel("Utilización media  ·  0 a 100 %",self.utilization),1,1)
+        grid.addWidget(panel("Salidas y tiempo medio  ·  Escalas independientes para piezas y minutos",self.chart),2,0,1,2)
+        grid.setRowStretch(1,3)
+        grid.setRowStretch(2,5)
+        for col in range(2):
+            grid.setColumnStretch(col,1)
+
+    def load(self, rows):
+        headers = ("Entidad","Salidas","Media (min)","Generadas","Medidas","Total (min)")
+        self.rows = rows
+        self.data = [headers]
+        self.table.setHorizontalHeaderLabels(headers)
+        self.table.setRowCount(len(rows[0]["entidades"]))
+        self.table.setFixedHeight(48+34*min(4,max(1,self.table.rowCount())))
+        blue,green,amber = "#75b6ff","#43dac5","#ffc375"
+        combined = []
+        for i,name in enumerate(rows[0]["entidades"]):
+            group = [r["entidades"][name] for r in rows]
+            generated, exited, n, time = [sum(d[k] for d in group) for k in ("generadas","salidas","medidas","tiempo")]
+            row = (name,exited,fmt(time/n if n else None),generated,n,fmt(time))
+            self.data.append(row)
+            combined.append((f"Salidas · {name}",exited,blue))
+            for j,v in enumerate(row):
+                cell = QTableWidgetItem(str(v))
+                cell.setToolTip(str(v))
+                if j:
+                    cell.setTextAlignment(Qt.AlignCenter)
+                if j in (1,2):
+                    font = cell.font()
+                    font.setBold(True)
+                    cell.setFont(font)
+                    cell.setForeground(QColor(green if j==1 else amber))
+                    cell.setBackground(QColor("#14313d" if j==1 else "#312c29"))
+                self.table.setItem(i,j,cell)
+        for i,r in enumerate(rows,1):
+            combined.extend([(f"Salidas · Réplica {i}",r["salidas"],green),
+                             (f"Tiempo medio · Réplica {i}",r["tiempo_medio"],amber)])
+        counts = max([1]+[v for _,v,c in combined if c!=amber])
+        times = max([1]+[v or 0 for _,v,c in combined if c==amber])
+        self.chart.set_rows([(k,v,times if c==amber else counts,fmt(v)+" min" if c==amber and v is not None else "—" if v is None else str(v),c) for k,v,c in combined])
+        places = [(k,mean(r["ocupacion_media"][k] for r in rows)) for k in rows[0]["ocupacion_media"]]
+        peak = max([0]+[v for _,v in places]) or 1
+        self.occupancy.set_rows([(k,v,peak,fmt(v),blue) for k,v in places])
+        self.utilization.set_rows([(k,v,100,fmt(v)+" %",green) for k in rows[0]["utilizacion"]
+                                   for v in [100*mean(r["utilizacion"][k] for r in rows)]] +
+                                  [("Recurso · "+k,v,100,fmt(v)+" %",amber)
+                                   for k in rows[0].get("recursos",{})
+                                   for v in [100*mean(r["recursos"][k]["utilizacion"] for r in rows)]])
+
+    def detail(self):
+        yield from self.data
+        yield ("Locación","Ocupación media","Final promedio","Utilización","Viaje total (min)","Traslados")
+        for loc in self.rows[0]["ocupacion_media"]:
+            util = fmt(100*mean(r["utilizacion"][loc] for r in self.rows))+" %" if loc in self.rows[0]["utilizacion"] else "Sin límite"
+            yield (loc,fmt(mean(r["ocupacion_media"][loc] for r in self.rows)),
+                   fmt(mean(r["ocupacion_final"][loc] for r in self.rows)),util,
+                   fmt(sum(r["minutos_traslado"][loc] for r in self.rows)),
+                   sum(r["traslados"][loc] for r in self.rows))
+        yield ("Réplica","Generadas","Salidas","Externas","En tránsito","Media (min)")
+        for i,r in enumerate(self.rows,1):
+            yield (i,r["generadas"],r["salidas"],r["externas"],r["en_transito"],fmt(r["tiempo_medio"]))
+
+        if self.rows[0].get("recursos"):
+            yield ("Réplica","Recurso","Unidades","Capturas","Liberaciones","Libres al fin","En cola al fin","Espera media (min)","Utilización")
+            for i,r in enumerate(self.rows,1):
+                for name,g in r["recursos"].items():
+                    yield (i,name,g["unidades"],g["capturas"],g["liberaciones"],g["disponibles"],
+                           g["en_cola"],fmt(g["espera_media"]),fmt(100*g["utilizacion"])+" %")
+
+    def export(self,path,detail=False):
+        with open(path,"w",encoding="utf-8-sig",newline="") as out:
+            writer = csv.writer(out)
+            for row in (self.detail() if detail else self.data):
+                writer.writerow(["'"+v if isinstance(v,str) and v.lstrip().startswith(("=","+","-","@")) else v for v in row])

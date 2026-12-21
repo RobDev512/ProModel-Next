@@ -1,10 +1,43 @@
 """Reproducción de movimientos registrados y gráficas de resultados."""
 from itertools import islice
-from statistics import mean
+from bisect import bisect_right
+from array import array
+from .resource_strip import ResourceStrip
+from .display_mode import selector, symbol_view
+from time import perf_counter
+
+FRAME_MS = 16
+REPLICA_SECONDS = 60.0
+
+
+def next_time(now, horizon, dt, speed):
+    return min(horizon, now + horizon * dt * speed / REPLICA_SECONDS)
+
+
+
+class FrameClock:
+    """Integra tiempo real sin acumular pausas ni saltos tras minimizar."""
+    def __init__(self):
+        self.last = None
+
+    def start(self):
+        self.last = perf_counter()
+
+    def seconds(self):
+        if self.last is None:
+            return FRAME_MS / 1000
+        now = perf_counter()
+        delta = now-self.last
+        self.last = now
+        return min(.1,max(0.,delta))
+
 from math import inf
 
 from PySide6.QtCore import Qt, QTimer, QRectF, QPointF, QPropertyAnimation, QEasingCurve
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QColor, QPainter, QPen, QPainterPath
+from .visual_controls import Timeline
+from .movements import Movements, Departures
+from ..widgets.gallery import Selector
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFrame,
                                QPushButton, QLabel, QSlider, QScrollArea)
 
@@ -12,57 +45,77 @@ from ...models.graphics import figure_box, card_size, item_extent, item_to_card
 from ..widgets.composer import artwork, render_card
 
 
+class Activity:
+    """Intervalo visual de una réplica. Los resultados conservan el horizonte."""
+    def __init__(self, job, index):
+        moves = job.traces[index].moves
+        self.auto = getattr(job, "adaptive", False)
+        self.start, self.end, self.seconds = 0., job.minutes, REPLICA_SECONDS
+        self.empty = not len(moves)
+        if self.auto:
+            self.start = moves[0][0] if len(moves) else 0.
+            self.end = moves[-1][0] if len(moves) else 0.
+            if job.rows[index].get("recursos"):
+                self.end = max([self.end]+[a[0][-1] for a in job.traces[index].states.values()])
+                if any(g["ocupadas"] for g in job.rows[index]["recursos"].values()):
+                    self.end = job.minutes
+            if job.rows[index]["en_transito"]:
+                self.end = job.minutes
+            self.seconds = min(60., max(2., len(moves)*.45))
+
+    def ratio(self, t):
+        if self.end <= self.start:
+            return 1.
+        return min(1., max(0., (t-self.start)/(self.end-self.start)))
+
+    def advance(self, t, dt, speed):
+        return min(self.end, t+(self.end-self.start)*dt*speed/self.seconds)
+
+    def label(self, scale, unit, precision):
+        if not self.auto:
+            return ""
+        if self.empty:
+            return "Sin movimientos · "
+        return f"Actividad {self.start/scale:.{precision}f}–{self.end/scale:.{precision}f} {unit} · "
+
+
 class Trace:
-    def __init__(self, limit=50000):
+    def __init__(self, limit=None):
         self.limit = limit
-        self.moves = []
+        self.moves = Movements()
+        self.departures = Departures(self.moves)
         self.truncated = False
+        self.live = False
+        self.states = {}
 
-    def __call__(self, *move):
-        if len(self.moves) < self.limit:
-            self.moves.append(move)
+    def recurso(self, t, nombre, usadas, cola):
+        if nombre not in self.states:
+            self.states[nombre] = array("d"), array("I"), array("I")
+        times, used, waiting = self.states[nombre]
+        if times and times[-1] == t:
+            used[-1], waiting[-1] = usadas, cola
         else:
+            times.append(t)
+            used.append(usadas)
+            waiting.append(cola)
+
+    def estado(self, nombre, t):
+        if nombre not in self.states:
+            return 0,0
+        times, used, waiting = self.states[nombre]
+        i = bisect_right(times,t)-1
+        return (used[i],waiting[i]) if i>=0 else (0,0)
+
+    def partida(self, t, uid, src, dst, entity, end):
+        self(t,uid,src,dst,entity,end=end)
+
+    def __call__(self, *move, end=-1):
+        if self.limit is not None and len(self.moves)>=self.limit:
             self.truncated = True
-
-
-class Series(QWidget):
-    def __init__(self):
-        super().__init__()
-        self.data = []
-        self.percent = False
-
-    def paintEvent(self, event):
-        q = QPainter(self)
-        q.setRenderHint(QPainter.Antialiasing)
-        q.fillRect(self.rect(), QColor("#111e32"))
-        q.setPen(QColor("#c9def5"))
-        if not self.data:
-            q.drawText(self.rect(), Qt.AlignCenter, "Sin datos para esta métrica")
-            q.end()
             return
-        left = min(145, self.width() // 3)
-        span = max(10, self.width()-left-104)
-        top = 32
-        maximum = 100 if self.percent else max(1, max(v or 0 for _, v in self.data))
-        for i in range(3):
-            x = left + span*i/2
-            q.setPen(QColor("#91aac5"))
-            q.drawText(QRectF(x-44, 3, 88, 24), Qt.AlignCenter, f"{maximum*i/2:,.2f}")
-            q.setPen(QColor("#263954"))
-            q.drawLine(QPointF(x, top), QPointF(x, self.height()-14))
-        for i, (label, value) in enumerate(self.data):
-            y = top + i*34
-            q.setPen(QColor("#dbeafe"))
-            q.drawText(QRectF(12, y, left-20, 34), Qt.AlignVCenter,
-                       q.fontMetrics().elidedText(label, Qt.ElideRight, left-20))
-            width = span*(value or 0)/maximum
-            q.setPen(Qt.NoPen)
-            q.setBrush(QColor("#2dd4bf" if self.percent else "#60a5fa"))
-            q.drawRoundedRect(QRectF(left, y+6, width, 22), 4, 4)
-            q.setPen(QColor("#e2efff"))
-            text = "—" if value is None else f"{value:,.2f}" + (" %" if self.percent else "")
-            q.drawText(QRectF(left+width+7, y, 96, 34), Qt.AlignVCenter, text)
-        q.end()
+        self.moves.append(move,end)
+        if end>=0:
+            self.departures.count += 1
 
 
 class Speed(QWidget):
@@ -86,7 +139,7 @@ class Speed(QWidget):
         layout.setSpacing(0)
         for i, value in enumerate(self.values):
             button = QPushButton(f"{value:g}×")
-            button.setAccessibleName(f"Velocidad {value:g} por movimiento")
+            button.setAccessibleName(f"Velocidad {value:g} del reloj")
             button.setToolTip(button.accessibleName())
             button.setCheckable(True)
             button.setFixedSize(48, 30)
@@ -143,6 +196,8 @@ class Stage(QWidget):
     def load(self, job):
         p = job.project
         self.trace = job.trace
+        self.display_mode = getattr(job,"display_mode","Híbrido")
+        self.horizon = job.minutes
         self.cards, self.paths, self.icons = {}, set(), {}
         for e in p.entidades:
             self.icons[e["nombre"]] = artwork(p.figuras.get(e["id"]), p.graficos.get(e["id"], {}))
@@ -166,18 +221,87 @@ class Stage(QWidget):
         self.bounds = QRectF()
         for rect, *_ in self.cards.values():
             self.bounds = self.bounds.united(rect)
+        self.links = {}
+        for a,b in self.paths:
+            ra,rb = self.cards[a][0],self.cards[b][0]
+            if a == b:
+                pts = [ra.topLeft()+QPointF(32,0), ra.topLeft()+QPointF(32,-32),
+                       ra.topRight()+QPointF(-32,-32),ra.topRight()+QPointF(-32,0)]
+                self.bounds = self.bounds.united(ra.adjusted(0,-36,0,0))
+            else:
+                def border(rect,to):
+                    v = to-rect.center()
+                    return rect.center()+v/max(abs(v.x())*2/rect.width(),abs(v.y())*2/rect.height(),1e-9)
+                pts = [border(ra,rb.center()),border(rb,ra.center())]
+            self.links[a,b] = pts
         self.rewind()
 
+    def route(self,src,dst,uid,inside=True):
+        pts=self.links[src,dst]
+        path=QPainterPath(self.anchor(src,uid) if inside else pts[0])
+        for point in pts:
+            path.lineTo(point)
+        if inside:
+            path.lineTo(self.anchor(dst,uid,True))
+        return path
+
+    @staticmethod
+    def along(path,portion):
+        return path.pointAtPercent(path.percentAtLength(path.length()*portion))
+
     def rewind(self):
+        self.timed_arrivals = set()
+        self.display_time = None
+        self.travel = {}
         self.contents = {key: {} for key in self.cards}
         self.index = self.exits = 0
         self.fraction = 0
 
+    def at_time(self, target):
+        moves = self.trace.moves
+        if self.index and moves[self.index-1][0] > target:
+            self.rewind()
+        end = self.index
+        while end < len(moves) and moves[end][0] <= target:
+            end += 1
+        self.seek(end)
+        self.display_time = target
+        self.fraction = 0
+
+    def flashes(self):
+        # Los movimientos instantáneos ya ocurrieron. Su rastro es solo visual.
+        if self.display_time is None or self.display_time >= getattr(self,"visual_end",self.horizon):
+            return {}
+        span = getattr(self, "flash_span", self.horizon * .24 / REPLICA_SECONDS)
+        paths = {}
+        moves = self.trace.moves
+        for i in range(self.index-1, max(-1, self.index-129), -1):
+            t, uid, src, dst, entity = moves[i]
+            age = self.display_time-t
+            if age >= span:
+                break
+            if uid in self.travel or i in self.trace.departures:
+                continue
+            if i in self.timed_arrivals:
+                continue
+            if uid in paths and paths[uid][0][0] != age/span:
+                continue
+            paths.setdefault(uid, []).append((age/span,src,dst,entity))
+        return paths
+
     def seek(self, index):
+        self.display_time = None
         if index < self.index:
             self.rewind()
         for i in range(self.index, index):
-            _, uid, src, dst, entity = self.trace.moves[i]
+            t, uid, src, dst, entity = self.trace.moves[i]
+            if i in self.trace.departures:
+                self.travel[uid] = (t, self.trace.departures[i], self.route(src,dst,uid),entity)
+                self.contents[src].pop(uid, None)
+                continue
+            if self.travel.pop(uid, None) is not None:
+                self.timed_arrivals.add(i)
+            self.timed_arrivals.discard(i-128)
             self.contents[src].pop(uid, None)
             if dst == "EXIT":
                 self.exits += 1
@@ -186,9 +310,17 @@ class Stage(QWidget):
         self.index = index
         self.update()
 
+    def clock(self):
+        if self.display_time is not None:
+            return self.display_time
+        t = self.trace.moves[self.index-1][0] if self.index else 0
+        if self.index == len(self.trace.moves):
+            return t if self.trace.truncated else self.horizon
+        return t + self.fraction*(self.trace.moves[self.index][0]-t)
+
     def token(self, q, pos, entity):
         icon = self.icons[entity]
-        if icon.isNull():
+        if self.display_mode=="Esquemático" or icon.isNull():
             q.setPen(QPen(QColor("#072838"), 2))
             q.setBrush(QColor("#39e2cd"))
             q.drawEllipse(pos, 10, 10)
@@ -220,7 +352,8 @@ class Stage(QWidget):
         q.translate(-self.bounds.center())
         q.setPen(QPen(QColor("#5481b7"), 2, Qt.DashLine))
         for src, dst in self.paths:
-            q.drawLine(self.cards[src][0].center(), self.cards[dst][0].center())
+            q.drawPath(self.route(src,dst,None,False))
+        flashes = self.flashes()
         moving = self.trace.moves[self.index] if self.fraction and self.index < len(self.trace.moves) else None
         for key, (rect, spec, cap, icon) in self.cards.items():
             q.save()
@@ -228,23 +361,30 @@ class Stage(QWidget):
             w, h = size = (rect.width(), rect.height())
             n = len(self.contents[key])
             color = QColor("#fbbf24" if n >= cap else "#2dd4bf" if n else "#6585a8")
-            q.setPen(QPen(color, 2))
-            q.setBrush(QColor("#1b2b43"))
-            q.drawRoundedRect(QRectF(0, 0, w, h), 9, 9)
-            static = [a for a in spec.get("items", []) if a[0] in ("Etiqueta","Correa / fila","Región")]
-            render_card(q, icon, {"items": static}, surface=size)
-            q.setPen(QColor("#edf6ff"))
-            label = f"Arribo {key+1}" if isinstance(key, int) else key
-            title_width = figure_box(size)[0]-16 if icon and not icon.isNull() else w-20
-            q.drawText(QRectF(10, 5, title_width, 22), Qt.AlignVCenter,
-                       q.fontMetrics().elidedText(label, Qt.ElideRight, int(title_width)))
-            detail = f"{n} / {int(cap) if cap != inf else 'INF'}"
-            if key == "EXIT":
-                detail = f"{self.exits} salidas"
-            elif isinstance(key, int):
-                detail = "Entrada"
-            q.setPen(color)
-            q.drawText(QRectF(10, h-26, w-20, 22), Qt.AlignVCenter, detail)
+            if self.display_mode=="Esquemático":
+                icon, spec = None, {}
+            if self.display_mode=="Gráfico" and not isinstance(key,int) and key!="EXIT":
+                static = [a for a in spec.get("items",[]) if a[0] in ("Etiqueta","Correa / fila","Región")]
+                symbol_view(q,size,icon,{"items":static},key,color, bool(n),
+                            f"{n} / {int(cap) if cap != inf else 'INF'}")
+            else:
+                q.setPen(QPen(color, 2))
+                q.setBrush(QColor("#1b2b43"))
+                q.drawRoundedRect(QRectF(0, 0, w, h), 9, 9)
+                static = [a for a in spec.get("items", []) if a[0] in ("Etiqueta","Correa / fila","Región")]
+                render_card(q, icon, {"items": static}, surface=size)
+                q.setPen(QColor("#edf6ff"))
+                label = f"Arribo {key+1}" if isinstance(key, int) else key
+                title_width = figure_box(size)[0]-16 if icon and not icon.isNull() else w-20
+                q.drawText(QRectF(10, 5, title_width, 22), Qt.AlignVCenter,
+                           q.fontMetrics().elidedText(label, Qt.ElideRight, int(title_width)))
+                detail = f"{n} / {int(cap) if cap != inf else 'INF'}"
+                if key == "EXIT":
+                    detail = f"{self.exits} salidas"
+                elif isinstance(key, int):
+                    detail = "Entrada"
+                q.setPen(color)
+                q.drawText(QRectF(10, h-26, w-20, 22), Qt.AlignVCenter, detail)
             points = self.slots[key]
             for item in spec.get("items", []):
                 x, y = item_to_card(item, size)
@@ -263,57 +403,122 @@ class Stage(QWidget):
                         fill = 2*b*n/cap
                         q.fillRect(QRectF(x-a,y+b-fill,2*a,fill), color)
             for pos, (uid, entity) in zip(points, islice(self.contents[key].items(), len(points))):
-                if not moving or moving[1] != uid:
+                if uid not in flashes and (not moving or moving[1] != uid or self.index in self.trace.departures):
                     self.token(q, pos, entity)
             q.restore()
-        if moving:
+        for uid, legs in flashes.items():
+            legs.reverse()
+            progress = legs[0][0]*len(legs)
+            k = min(int(progress),len(legs)-1)
+            _, src, dst, entity = legs[k]
+            self.token(q, self.along(self.route(src,dst,uid),progress-k),entity)
+        now = self.clock()
+        for start, end, path, kind in self.travel.values():
+            ratio = min(1, max(0, (now-start)/(end-start))) if end > start else 1
+            self.token(q, self.along(path,ratio), kind)
+        if moving and moving[1] not in self.travel and self.index not in self.trace.departures:
             _, uid, src, dst, entity = moving
-            a, b = self.anchor(src, uid), self.anchor(dst, uid, True)
-            self.token(q, a+(b-a)*self.fraction, entity)
+            self.token(q, self.along(self.route(src,dst,uid),self.fraction), entity)
         q.end()
+
+
+from ..icons import make_icon
+from ..widgets.controls import square_button
+
+
+def play_state(button, running):
+    text = "Pausa" if running else "Reproducir"
+    button.setAccessibleName(text)
+    button.setToolTip(text)
+    button.setIcon(make_icon("pause" if running else "play", "#ffffff"))
 
 
 class Replay(QWidget):
     def __init__(self):
         super().__init__()
         layout = QVBoxLayout(self)
+        self.resources = ResourceStrip()
+        layout.addWidget(self.resources)
         self.stage = Stage()
         layout.addWidget(self.stage, 1)
         self.info = QLabel()
         self.info.setWordWrap(True)
         layout.addWidget(self.info)
-        self.slider = QSlider(Qt.Horizontal)
-        self.slider.valueChanged.connect(self.jump)
+        self.slider = Timeline()
+        self.slider.sliderPressed.connect(self.pause)
+        self.slider.valueChanged.connect(self.scrub)
         layout.addWidget(self.slider)
         line = QHBoxLayout()
-        self.toggle = QPushButton("Reproducir")
+        self.toggle = square_button("Reproducir","play",accent=True)
         self.toggle.clicked.connect(lambda: self.pause() if self.timer.isActive() else self.play())
         line.addWidget(self.toggle)
         for name, fn in (("Reiniciar", lambda: self.jump(0)), ("Paso", self.step)):
-            button = QPushButton(name)
+            button = square_button(name,"step" if name=="Paso" else "graph_reset")
             button.clicked.connect(fn)
             line.addWidget(button)
+        self.replica = Selector()
+        self.replica.setMinimumWidth(196)
+        self.replica.setAccessibleName("Réplica de la animación")
+        self.replica.currentIndexChanged.connect(self.select_replica)
+        self.traces = []
         self.speed = Speed()
         line.addSpacing(8)
         line.addWidget(self.speed)
         line.addStretch()
+        self.display = selector()
+        self.display.currentTextChanged.connect(self.set_display)
+        line.addWidget(self.display)
+        line.addWidget(self.replica)
         layout.addLayout(line)
         self.timer = QTimer(self)
-        self.timer.setInterval(25)
+        self.frames = FrameClock()
+        self.timer.setTimerType(Qt.PreciseTimer)
+        self.timer.setInterval(FRAME_MS)
         self.timer.timeout.connect(self.tick)
 
     def reset(self):
         self.pause()
+        for trace in self.traces:
+            trace.moves.close()
+        self.traces = []
+        self.stage.travel = {}
         self.stage.trace = None
         self.stage.icons = {}
         self.stage.cards = {}
         self.stage.contents = {}
 
     def load(self, job):
+        self.resources.load(job.project.recursos)
         self.stage.load(job)
+        self.display.setCurrentText(self.stage.display_mode)
         self.precision = job.precision
         self.minutes = job.minutes
-        self.slider.setRange(0, len(job.trace.moves))
+        self.scale, self.unit = job.scale, job.unit
+        self.windows = [Activity(job,i) for i in range(len(job.traces))]
+        self.traces = job.traces
+        self.replica.blockSignals(True)
+        self.replica.clear()
+        for i in range(len(self.traces)):
+            self.replica.addItem(f"Réplica {i+1}  ·  Semilla {job.seed+i}")
+        self.replica.blockSignals(False)
+        self.select_replica(0)
+
+    def set_display(self, mode):
+        self.stage.display_mode = mode
+        self.stage.update()
+
+    def select_replica(self,i):
+        if not 0<=i<len(self.traces):
+            return
+        self.pause()
+        self.window_time = w = self.windows[i]
+        self.stage.visual_end = w.end
+        self.stage.flash_span = (w.end-w.start)*.24/w.seconds
+        self.stage.trace = self.traces[i]
+        self.stage.rewind()
+        self.slider.blockSignals(True)
+        self.slider.setRange(0, 100000)
+        self.slider.blockSignals(False)
         self.jump(0)
 
     def hideEvent(self, event):
@@ -322,47 +527,71 @@ class Replay(QWidget):
 
     def pause(self):
         self.timer.stop()
-        self.toggle.setText("Reproducir")
+        play_state(self.toggle,False)
 
     def play(self):
-        if not self.stage.trace or not self.stage.trace.moves:
+        if self.stage.trace is None:
             return
-        if self.stage.index == self.slider.maximum():
+        if self.stage.clock() >= self.window_time.end:
             self.jump(0)
-        self.toggle.setText("Pausa")
+        play_state(self.toggle,True)
+        self.frames.start()
         self.timer.start()
 
     def step(self):
-        self.jump(min(self.slider.maximum(), self.stage.index+1))
+        if self.stage.index < len(self.stage.trace.moves):
+            self.jump(self.stage.index+1)
+        else:
+            self.scrub(self.slider.maximum())
 
     def jump(self, index):
         self.pause()
+        moves = self.stage.trace.moves
         self.stage.fraction = 0
         self.stage.seek(index)
+        self.instant_done = bool(index)
+        self.stage.display_time = moves[index-1][0] if index else self.window_time.start
+        self.refresh()
+
+    def scrub(self, value):
+        self.pause()
+        w = self.window_time
+        target = w.end if value == self.slider.maximum() else w.start+(w.end-w.start)*value/self.slider.maximum()
+        if value == 0:
+            self.jump(0)
+            return
+        self.stage.at_time(target)
         self.refresh()
 
     def tick(self):
         stage = self.stage
-        if stage.trace is None or stage.index >= len(stage.trace.moves):
+        if stage.trace is None:
             self.pause()
             return
-        stage.fraction += self.speed.currentData()/20
-        if stage.fraction >= 1:
-            stage.fraction = 0
-            stage.seek(stage.index+1)
+        if self.window_time.start == self.window_time.end and not self.instant_done:
+            stage.at_time(self.window_time.end)
+            self.instant_done = True
             self.refresh()
-            if stage.index == self.slider.maximum():
+            return
+        if stage.clock() >= self.window_time.end:
+            if self.replica.currentIndex()+1 < len(self.traces):
+                self.replica.setCurrentIndex(self.replica.currentIndex()+1)
+                self.play()
+            else:
                 self.pause()
-        stage.update()
+            return
+        stage.at_time(self.window_time.advance(stage.clock(),self.frames.seconds(),self.speed.currentData()))
+        self.refresh()
+        if stage.clock() >= self.window_time.end and self.replica.currentIndex()+1 == len(self.traces):
+            self.pause()
 
     def refresh(self):
         i, trace = self.stage.index, self.stage.trace
-        self.slider.blockSignals(True)
-        self.slider.setValue(i)
-        self.slider.blockSignals(False)
-        t = trace.moves[i-1][0] if i else 0
-        if i == len(trace.moves) and not trace.truncated:
-            t = self.minutes
+        t = self.stage.clock()
+        w = self.window_time
+        ratio = w.ratio(t) if w.start != w.end or self.instant_done else 0.
+        self.resources.show_state(self.stage)
+        self.slider.set_progress(ratio)
         end = " · Registro parcial" if trace.truncated else ""
-        self.info.setText(f"Réplica 1   ·   Reloj {t:.{self.precision}f} min   ·   Movimiento {i} de {len(trace.moves)}"
-                          f"   ·   Salidas {self.stage.exits}{end}   ·   Velocidad por movimiento")
+        self.info.setText(f"Réplica {self.replica.currentIndex()+1} de {len(self.traces)}   ·   {w.label(self.scale,self.unit,self.precision)}Reloj {t/self.scale:.{self.precision}f} / {self.minutes/self.scale:g} {self.unit}   ·   Movimiento {i} de {len(trace.moves)}"
+                          f"   ·   Salidas {self.stage.exits}{end}   ·   {int(100*ratio)} %")

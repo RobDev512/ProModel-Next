@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 from ...models.project import CAMPOS_TABLAS
 from ..widgets.composer import artwork
 from ..widgets.gallery import assign, choose, FIGURES, symbol
-from ...models.builder import editar
+from ...models.builder import editar, editar_arribo, editar_proceso
 
 
 TITULOS = {
@@ -302,6 +302,22 @@ class CatalogDelegate(QStyledItemDelegate):
         if self.page.locked not in (None, source) or self.page.warning is not None:
             return None
         editor = QLineEdit(parent)
+        if self.page.key in ("arribos", "procesos"):
+            from PySide6.QtWidgets import QCompleter
+            field = self.page.fields[index.column()]
+            options = []
+            if field in ("entidad","salida"):
+                options = [r["nombre"] for r in self.page.project.entidades]
+            elif field in ("destino","locacion"):
+                options = [r["nombre"] for r in self.page.project.locaciones]
+                if field=="destino":
+                    options.append("EXIT")
+            elif field=="regla":
+                options = ["FIRST 1","ALT","PROB 50%","PROB 70%","PROB 30%"]
+            if options:
+                choices = QCompleter(options,editor)
+                choices.setCaseSensitivity(Qt.CaseInsensitive)
+                editor.setCompleter(choices)
         editor.textEdited.connect(lambda _: self.page.lock_row(source))
         editor.setMaxLength(max(32767, len(index.data() or "")))
         editor.setStyleSheet("QLineEdit { padding: 0 6px; border: 2px solid #4285eb; border-radius: 4px; }")
@@ -317,7 +333,7 @@ class CatalogDelegate(QStyledItemDelegate):
                 table = self.page.table
                 source = self.page.locked
                 delta = -1 if key == Qt.Key_Backtab or event.modifiers() & Qt.ShiftModifier else 1
-                col = (table.currentColumn() + delta) % (table.columnCount() - 1)
+                col = (table.currentColumn() + delta) % (table.columnCount() - int("Figura" in self.page.fields))
                 self.commitData.emit(editor)
                 self.closeEditor.emit(editor)
                 if self.page.warning is None:
@@ -339,7 +355,11 @@ class CatalogDelegate(QStyledItemDelegate):
             return
         data[campo] = editor.text()
         try:
-            changed = editar(page.project, page.key, row_index, **data)
+            if page.key in ("arribos", "procesos"):
+                fn = editar_arribo if page.key == "arribos" else editar_proceso
+                changed = fn(page.project, row_index, **data)
+            else:
+                changed = editar(page.project, page.key, row_index, **data)
         except ValueError as error:
             page.show_warning(source, index.column(), str(error))
             return
@@ -347,10 +367,14 @@ class CatalogDelegate(QStyledItemDelegate):
             page.note.setText(page.hint)
         if changed:
             model.setData(index, rows[row_index][campo], Qt.ItemDataRole.EditRole)
-            page.record_changed.emit()
+            if page.key in ("arribos","procesos"):
+                page.cell_changed.emit()
+            else:
+                page.record_changed.emit()
 
 
 class TablePage(QWidget):
+    cell_changed = Signal()
     record_changed = Signal()
     hint = "Clic o F2 para editar · Enter para confirmar · Tab para avanzar · Esc para cancelar"
 
@@ -452,19 +476,22 @@ class TablePage(QWidget):
             "incorporará en una próxima etapa."
         )
 
-        if self.key in ("locaciones", "entidades"):
+        if self.key in ("locaciones", "entidades","arribos","procesos"):
             self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
             triggers = QAbstractItemView.EditTrigger
             self.table.setEditTriggers(triggers.EditKeyPressed | triggers.AnyKeyPressed | triggers.DoubleClicked)
             self.table.setItemDelegate(CatalogDelegate(self))
-            self.table.horizontalHeader().moveSection(len(self.fields)-1, 0)
+            if "Figura" in self.fields:
+                self.table.horizontalHeader().moveSection(len(self.fields)-1, 0)
             self.table.clicked.connect(self.start_edit)
             self.table.installEventFilter(self)
             note.setText(self.hint)
         if self.key in ("arribos", "procesos"):
-            self.table.doubleClicked.connect(self.edit_flow)
-            note.setText("Doble clic en un registro para editarlo o eliminarlo · + para agregar. "
-                         "También puedes crearlos en el Lienzo gráfico.")
+            self.hint = "Clic, Doble clic o F2 para editar · Enter confirma · Esc cancela · + agrega · F4 abre la ficha para eliminar"
+            note.setText(self.hint)
+            from PySide6.QtGui import QShortcut, QKeySequence
+            shortcut = QShortcut(QKeySequence("F4"), self.table)
+            shortcut.activated.connect(lambda: self.edit_flow(self.table.currentIndex()))
         self.note = note
         self.project = None
         note.setWordWrap(True)
@@ -474,7 +501,7 @@ class TablePage(QWidget):
         if self.locked is None:
             self.locked = source
             self.table.setFocusPolicy(Qt.TabFocus)
-            name = getattr(self.project, self.key)[self.project.indice(self.key, source)]["nombre"]
+            name = getattr(self.project, self.key)[self.project.indice(self.key, source)].get("nombre", self.key.capitalize())
             self.note.setText(f"Editando «{name}» · Enter para terminar · Esc para cancelar la celda · Tab para avanzar")
             self.table.horizontalHeader().setSectionsClickable(False)
 
@@ -496,7 +523,7 @@ class TablePage(QWidget):
     def show_warning(self, source, col, message):
         self.unlock()
         self.note.setText(f"{message} Se conservó el valor anterior.")
-        name = getattr(self.project, self.key)[self.project.indice(self.key, source)]["nombre"]
+        name = getattr(self.project, self.key)[self.project.indice(self.key, source)].get("nombre", self.key.capitalize())
         box = QMessageBox(self)
         self.warning = box
         box.setIcon(QMessageBox.Warning)
@@ -550,7 +577,7 @@ class TablePage(QWidget):
         self.project = project
         if self.add_button is not None:
             self.add_button.setEnabled(project is not None)
-        if self.key in ("locaciones", "entidades"):
+        if self.key in ("locaciones", "entidades","procesos","arribos"):
             self.unlock()
 
         rows = getattr(project, self.key) if project else []
@@ -607,7 +634,7 @@ class TablePage(QWidget):
             self._preferred_widths.append(
                 min(width, 400)
             )
-        self.table.setSortingEnabled(True)
+        self.table.setSortingEnabled(self.key != "procesos")
 
         self.schedule_column_resize()
 
@@ -620,6 +647,7 @@ class TablePage(QWidget):
 
         QTimer.singleShot(
             0,
+            self.table,
             self.fit_columns,
         )
 

@@ -1,4 +1,5 @@
 import math
+from .display_mode import selector, symbol_view
 
 from PySide6.QtCore import (
     Qt,
@@ -148,6 +149,13 @@ class ModelNode(QGraphicsObject):
         elif self.kind == "arrival":
             accent = "#818CF8"
 
+        mode = getattr(self,"display_mode","Híbrido")
+        if getattr(self,"editing",False):
+            mode = "Híbrido"
+        if self.kind=="location" and mode=="Gráfico":
+            symbol_view(painter,self.surface(),getattr(self,"figure",None),
+                        getattr(self,"spec",{}),self.name,accent,self.isSelected())
+            return
         border = (
             accent
             if self.isSelected()
@@ -198,7 +206,7 @@ class ModelNode(QGraphicsObject):
 
         spec = getattr(self, "spec", {})
         surface = self.surface()
-        if self.kind == "location":
+        if self.kind == "location" and mode != "Esquemático":
             render_card(painter, getattr(self, "figure", None), spec,
                         getattr(self, "component_selected", -1), surface)
             if getattr(self, "editing", False):
@@ -220,8 +228,8 @@ class ModelNode(QGraphicsObject):
             accent,
             palette["text"],
             palette["muted"],
-            bool(getattr(self, "figure", None)),
-            palette["surface"] if spec.get("items") else None,
+            mode != "Esquemático" and bool(getattr(self, "figure", None)),
+            palette["surface"] if mode != "Esquemático" and spec.get("items") else None,
             surface if self.kind == "location" else (244, 94),
         )
 
@@ -815,6 +823,9 @@ class WorkspacePage(QWidget):
         header.setSpacing(18)
         header.addWidget(titulo("Lienzo gráfico"))
         header.addWidget(self.summary, 1, Qt.AlignmentFlag.AlignVCenter)
+        self.display = selector()
+        header.addWidget(self.display)
+        self.display.currentTextChanged.connect(self.set_display)
         layout.addLayout(header)
 
         # Herramientas.
@@ -903,6 +914,9 @@ class WorkspacePage(QWidget):
         side.addWidget(self.gallery_button)
         side.addWidget(grid, 1)
         canvas.addLayout(side)
+        from .resource_strip import ResourceStrip
+        self.resources = ResourceStrip()
+        layout.addWidget(self.resources)
         self.new_location = QPushButton(make_icon("catalog_add"), "Nueva locación", self.view)
         self.new_location.setStyleSheet("padding: 4px 10px;")
         self.new_location.setFixedSize(150, 34)
@@ -1128,6 +1142,8 @@ class WorkspacePage(QWidget):
 
         position_key = self.project.clave_grafica(*key)
 
+        node.display_mode = self.display.currentText()
+        node.setToolTip(name+" · "+detail)
         node.position_key = position_key
         if node.kind != "location":
             node.body.setWidth(180)
@@ -1288,6 +1304,8 @@ class WorkspacePage(QWidget):
         self.open_catalog("locaciones", figure=figure)
 
     def choose_graph_tool(self, kind):
+        if kind != "Mover lienzo" and self.display.currentText() == "Esquemático":
+            self.display.setCurrentIndex(0)
         self.select_button.setChecked(False)
         self.graph_drag = None
         if kind not in FIGURES:
@@ -1324,6 +1342,13 @@ class WorkspacePage(QWidget):
             self.note.setText(kind + (" · Haz clic en un componente, un arribo o una ruta para borrarlo." if kind == "Borrar componente" else " · Haz clic en una figura del lienzo o de la fila de entidades.") + " Esc para salir.")
             return
         self.note.setText(f"{kind} · Haz clic en cualquier parte de la locación para colocar cada elemento. Usa Seleccionar para terminar." if kind else "Selecciona una locación para editar sus componentes, tamaño y giro. Región, correa y medidor muestran un asa cuadrada para cambiar su tamaño. Ctrl+Z deshace y Ctrl+Y rehace.")
+
+    def set_display(self, mode):
+        self.graph_exit()
+        for node in self.nodes.values():
+            node.display_mode = mode
+            node.update()
+        self.note.setText("Vista "+mode+" · Las posiciones se conservan. La edición de figuras usa la vista híbrida.")
 
     def graph_exit(self):
         self.select_button.setChecked(True)
@@ -1653,7 +1678,7 @@ class WorkspacePage(QWidget):
         p = self.project
         if p is None:
             return None
-        return tuple(tuple(row["id"] for row in getattr(p, tabla))
+        return (tuple(p.recursos),) + tuple(tuple(row["id"] for row in getattr(p, tabla))
                      for tabla in ("entidades", "locaciones"))
 
     def history_reset(self):
@@ -1794,6 +1819,7 @@ class WorkspacePage(QWidget):
             self.history_reset()
 
     def build_project(self, project):
+        self.resources.load(project.recursos if project else {})
         self.view.motion.stop()
         self.view.stop_pan()
         same = project is not None and self.project is project

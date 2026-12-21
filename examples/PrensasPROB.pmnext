@@ -1,0 +1,135 @@
+{
+  "formato": "promodel-next",
+  "version_esquema": 9,
+  "proyecto": {
+    "nombre": "PrensasPROB",
+    "descripcion": "",
+    "unidades_tiempo": "Minutos",
+    "unidades_distancia": "Pies",
+    "duracion": null,
+    "unidad_duracion": "",
+    "entidades": [
+      {
+        "nombre": "Pieza",
+        "velocidad": "150",
+        "estadisticas": "",
+        "costos": "",
+        "id": "0ab16830a26f42579893589d36063f5d"
+      }
+    ],
+    "locaciones": [
+      {
+        "nombre": "Fila",
+        "capacidad": "INF",
+        "unidades": "1",
+        "estadisticas": "",
+        "reglas": "",
+        "costos": "",
+        "id": "70678f429699479587d5b84fcf6edd07"
+      },
+      {
+        "nombre": "Prensa",
+        "capacidad": "1",
+        "unidades": "1",
+        "estadisticas": "",
+        "reglas": "",
+        "costos": "",
+        "id": "877311279104420d898ebe75e4f8a876"
+      },
+      {
+        "nombre": "PrensaB",
+        "capacidad": "1",
+        "unidades": "1",
+        "estadisticas": "",
+        "reglas": "",
+        "costos": "",
+        "id": "59a8ece41fae4fe2827b55bf666365fa"
+      }
+    ],
+    "arribos": [
+      {
+        "entidad": "Pieza",
+        "locacion": "Fila",
+        "cantidad": "20",
+        "primera_vez": "0",
+        "ocurrencias": "1",
+        "frecuencia": "e(5)min",
+        "logica": "",
+        "id": "6463e6838f694909ba3c3cb27a2b3528"
+      }
+    ],
+    "procesos": [
+      {
+        "entidad": "Pieza",
+        "locacion": "Fila",
+        "operacion": "",
+        "bloque": "1",
+        "salida": "Pieza",
+        "destino": "Prensa",
+        "regla": "PROB 70%",
+        "movimiento": "MOVE FOR 1 min",
+        "id": "7f5111912dfe4a5ea84194702165f9c3"
+      },
+      {
+        "entidad": "Pieza",
+        "locacion": "Fila",
+        "operacion": "",
+        "bloque": "1",
+        "salida": "Pieza",
+        "destino": "PrensaB",
+        "regla": "PROB 30%",
+        "movimiento": "MOVE FOR 1 min",
+        "id": "8c4e23e8082d4d3f8e815a57e1ce00c6"
+      },
+      {
+        "entidad": "Pieza",
+        "locacion": "Prensa",
+        "operacion": "WAIT 3 min",
+        "bloque": "1",
+        "salida": "Pieza",
+        "destino": "EXIT",
+        "regla": "FIRST 1",
+        "movimiento": "",
+        "id": "61e57322d413453fb1de284e1f7853d9"
+      },
+      {
+        "entidad": "Pieza",
+        "locacion": "PrensaB",
+        "operacion": "WAIT 3 min",
+        "bloque": "1",
+        "salida": "Pieza",
+        "destino": "EXIT",
+        "regla": "FIRST 1",
+        "movimiento": "",
+        "id": "c117339bdeee46528aadd30b5019db9d"
+      }
+    ],
+    "origen": "nativo",
+    "archivo_origen": "",
+    "importacion_parcial": false,
+    "graficos": {},
+    "figuras": {},
+    "posiciones_graficas": {
+      "arrival:6463e6838f694909ba3c3cb27a2b3528": [
+        0,
+        160
+      ],
+      "location:70678f429699479587d5b84fcf6edd07": [
+        250,
+        153
+      ],
+      "location:877311279104420d898ebe75e4f8a876": [
+        640,
+        20
+      ],
+      "location:59a8ece41fae4fe2827b55bf666365fa": [
+        640,
+        286
+      ],
+      "exit:0": [
+        1030,
+        160
+      ]
+    }
+  }
+}

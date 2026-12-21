@@ -1,0 +1,86 @@
+{
+  "formato": "promodel-next",
+  "version_esquema": 10,
+  "proyecto": {
+    "nombre": "Operario compartido",
+    "descripcion": "",
+    "unidades_tiempo": "Minutos",
+    "unidades_distancia": "Pies",
+    "duracion": "20",
+    "unidad_duracion": "Minutos",
+    "entidades": [
+      {
+        "nombre": "Pieza",
+        "velocidad": "150",
+        "estadisticas": "",
+        "costos": "",
+        "id": "0ab16830a26f42579893589d36063f5d"
+      }
+    ],
+    "locaciones": [
+      {
+        "nombre": "Fila",
+        "capacidad": "INF",
+        "unidades": "1",
+        "estadisticas": "",
+        "reglas": "",
+        "costos": "",
+        "id": "70678f429699479587d5b84fcf6edd07"
+      },
+      {
+        "nombre": "Prensa",
+        "capacidad": "2",
+        "unidades": "1",
+        "estadisticas": "",
+        "reglas": "",
+        "costos": "",
+        "id": "877311279104420d898ebe75e4f8a876"
+      }
+    ],
+    "arribos": [
+      {
+        "entidad": "Pieza",
+        "locacion": "Fila",
+        "cantidad": "2",
+        "primera_vez": "0",
+        "ocurrencias": "1",
+        "frecuencia": "1 min",
+        "logica": "",
+        "id": "6463e6838f694909ba3c3cb27a2b3528"
+      }
+    ],
+    "procesos": [
+      {
+        "entidad": "Pieza",
+        "locacion": "Fila",
+        "operacion": "",
+        "bloque": "1",
+        "salida": "Pieza",
+        "destino": "Prensa",
+        "regla": "FIRST 1",
+        "movimiento": "",
+        "id": "7f5111912dfe4a5ea84194702165f9c3"
+      },
+      {
+        "entidad": "Pieza",
+        "locacion": "Prensa",
+        "operacion": "USE Operario FOR 5 min",
+        "bloque": "1",
+        "salida": "Pieza",
+        "destino": "EXIT",
+        "regla": "FIRST 1",
+        "movimiento": "",
+        "id": "61e57322d413453fb1de284e1f7853d9"
+      }
+    ],
+    "origen": "nativo",
+    "archivo_origen": "",
+    "importacion_parcial": false,
+    "graficos": {},
+    "figuras": {},
+    "posiciones_graficas": {},
+    "recursos": {
+      "Operario": 1
+    }
+  }
+}

@@ -465,8 +465,11 @@ class MainWindow(FramelessMainWindow):
             self.table_pages[key] = page
             self.stack.addWidget(page)
 
+        from .pages.resources import Resources
+        self.resources = Resources()
+        self.resources.changed.connect(self.on_catalog_changed)
+        self.stack.addWidget(self.resources)
         for text in (
-            "Recursos",
             "Redes de caminos",
             "Variables y atributos",
         ):
@@ -486,6 +489,7 @@ class MainWindow(FramelessMainWindow):
         for key in ("locaciones", "entidades"):
             self.table_pages[key].record_changed.connect(self.on_cell_changed)
         for key in ("arribos", "procesos"):
+            self.table_pages[key].cell_changed.connect(self.flow_cell_changed)
             self.table_pages[key].record_changed.connect(self.on_catalog_changed)
         self.workspace_page.catalog_changed.connect(self.on_catalog_changed)
         self.workspace_page.positions_changed.connect(
@@ -831,9 +835,16 @@ class MainWindow(FramelessMainWindow):
         for key in ("arribos", "procesos"):
             self.table_pages[key].set_project(self.project)
 
+    def flow_cell_changed(self):
+        self.mark_layout_dirty()
+        self.workspace_page.set_project(self.project)
+        self.results.check(self.project)
+
     def finish_cell_edit(self):
         editor = QApplication.focusWidget()
-        for key in ("locaciones", "entidades"):
+        if editor and self.resources.table.viewport().isAncestorOf(editor):
+            self.resources.table.setFocus()
+        for key in ("locaciones", "entidades", "arribos", "procesos"):
             table = self.table_pages[key].table
             if editor is not None and table.viewport().isAncestorOf(editor):
                 table.setFocus()
@@ -1003,6 +1014,7 @@ class MainWindow(FramelessMainWindow):
     def refresh_project(self):
 
         self.overview.set_project(self.project)
+        self.resources.set_project(self.project)
 
         self.workspace_page.set_project(
             self.project
@@ -1117,7 +1129,7 @@ class MainWindow(FramelessMainWindow):
         self.run_action.setEnabled(False)
         self.simulation.start.setEnabled(False)
         try:
-            if self.simulation.execute(self.project, self.results):
+            if self.simulation.execute(self.project, self.results) and self.simulation.open_results.isChecked():
                 self.navigation.setCurrentRow(11)
         finally:
             self.update_window_state()

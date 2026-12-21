@@ -4,6 +4,8 @@ from PySide6.QtSvg import QSvgRenderer
 
 
 ICONS = {
+    "pause": '<path d="M8 5v14M16 5v14" stroke-width="4"/>',
+    "step": '<path d="M5 5l10 7-10 7ZM19 5v14"/>',
     "pan_cross": '<path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/>',
     "fit_view": '<path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>',
     "hand": '<path d="M7 13V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7c0 9-10 9-13 4l-4-6q-1-3 2-2l3 3Z"/>',

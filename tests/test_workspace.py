@@ -60,6 +60,7 @@ def test_migracion_esquema_1():
             del row["id"]
     data["proyecto"].pop("graficos")
     data["proyecto"].pop("figuras")
+    data["proyecto"].pop("recursos")
     data["version_esquema"] = 1
 
     data["proyecto"].pop(
@@ -72,7 +73,8 @@ def test_migracion_esquema_1():
 
     assert project.to_dict()[
         "version_esquema"
-    ] == 9
+    ] == 10
+    assert project.recursos == {}
 
 
 def test_guardar_posiciones(tmp_path):

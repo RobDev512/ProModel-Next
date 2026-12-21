@@ -153,7 +153,7 @@ Estado: Planeada.
 
 ### v0.4.0 - Resources Update
 
-Estado: Planeada.
+En desarrollo. Motor 10 cubre recursos estáticos, catálogo, USE, cola FIFO, liberación automática y estadísticas. Motor 11 añade GET y FREE, cantidades y visualización de recursos. Pendientes redes y movilidad. Ver [pruebas](PRUEBAS_MOTOR10.md).
 
 - Recursos.
 - Operadores.
@@ -406,11 +406,11 @@ La compatibilidad sigue siendo experimental y parcial.
 - [x] Biblioteca de elementos graficos originales.
 - [x] Iconos industriales modernos.
 - [ ] Figuras, textos y elementos decorativos.
-- [ ] Contadores e indicadores. (Colocación gráfica en toda la tarjeta desde VB16; falta la lectura de la simulación.)
+- [ ] Validar en Windows los contadores, medidores e indicadores de estado en vivo y en reproducción. Ya leen la ocupación de la simulación.
 - [x] Paleta de herramientas graficas.
-- [ ] Modo esquematico.
-- [ ] Modo grafico.
-- [ ] Modo hibrido.
+- [x] Modo esquematico.
+- [x] Modo grafico.
+- [x] Modo hibrido.
 - [x] Creacion y edicion de locaciones.
 - [x] Creacion y edicion de entidades.
 - [x] Eliminacion de elementos.
@@ -418,6 +418,10 @@ La compatibilidad sigue siendo experimental y parcial.
 - [x] Identificadores permanentes.
 - [x] Conexiones manuales de una salida (VB19).
 - [ ] Graficos personalizados.
+
+### Revisión de cierre de Pre-Alpha 4
+
+La aplicación aún muestra 0.1.0-prealpha.3. La lista de Pre-Alpha 3 está completa. VB20 implementa los tres modos. Quedan tres puntos abiertos en Visual Builder. Revisar su alcance con Robert antes de cerrar o trasladar pendientes. No se ha etiquetado ninguna alpha ni beta de v1.0.0. Motor 11 es un hito interno.
 
 ### Compatibilidad pendiente
 
@@ -436,9 +440,19 @@ La compatibilidad sigue siendo experimental y parcial.
 - [x] Motor 04. Cinco gráficas, reproducción posterior de la primera réplica, indicadores de ocupación, nombre de ejecución, decimales visuales, pausa inicial, F10 y Guardar y ejecutar.
 - [x] Motor 05. Panel combinado adaptable, filtros por formato, velocidades directas y cancelación por bloques. Ver [pruebas](PRUEBAS_MOTOR05.md).
 - [x] Motor 06. Selector animado y trayectos entre puntos en la reproducción. Ver [pruebas](PRUEBAS_MOTOR06.md).
-- [ ] Configuración avanzada de referencia. Destino y formatos de exportación, reportes periódicos y por lotes, calendario semanal, precisión numérica del motor, series temporales, rastreo y comparación de escenarios con números aleatorios comunes.
-- [ ] Animación durante la ejecución, trayectorias con duración, selección de réplica y estado operativo detallado. Incorporar costos, turnos y redes cuando existan sus modelos. Revisar integraciones externas por separado.
+- [x] Motor 07. ALT y PROB, reservas, traslados temporizados y conteos por ruta. Ver [pruebas](PRUEBAS_MOTOR07.md).
+- [x] Motor 08. Reproceso, U y TRI, distancia, animación en vivo, edición de celdas, resumen y CSV. Ver [pruebas](PRUEBAS_MOTOR08.md).
+- [x] Motor 09. Indicadores por entidad y tres gráficas horizontales. Selección, reproducción y vista en vivo de todas las réplicas. Ver [pruebas](PRUEBAS_MOTOR09.md).
+- [x] Motor 09.1. Corrección de selectores y fluidez de animación. Ver [pruebas](PRUEBAS_MOTOR09_1.md).
+- [x] Motor 09.2. Cierre gradual de réplicas y selectores de flujo. Ver [pruebas](PRUEBAS_MOTOR09_2.md).
+- [x] Motor 09.3. Reloj y barra uniformes en ambas vistas. Ver [pruebas](PRUEBAS_MOTOR09_3.md).
+- [x] Motor 09.4. Ajuste por réplica. Ver [pruebas](PRUEBAS_MOTOR09_4.md).
+- [x] Motor 10. Recursos estáticos compartidos y estadísticas por réplica.
+- [x] Motor 11. GET, FREE, solicitudes múltiples e indicadores. Ver [pruebas](PRUEBAS_MOTOR11.md).
+- [x] VB20. Vistas del lienzo y animación. Ver [pruebas](PRUEBAS_VB20.md).
+- [ ] Configuración avanzada de referencia. Formatos adicionales al CSV, reportes periódicos y por lotes, calendario semanal, precisión numérica del motor, series temporales, rastreo y comparación de escenarios con números aleatorios comunes.
+- [ ] Trayectorias por redes y estado operativo detallado. Incorporar costos, turnos y redes cuando existan sus modelos. Revisar integraciones externas por separado.
 
 Agrupar funcionalidades que puedan probarse de principio a fin en una misma actualización. Los pasos técnicos se registran dentro de la entrega.
 
-Pendientes transversales: rutas ALT y probabilísticas, movimiento estructurado, búsqueda lateral, más figuras, modos visuales e importación de gráficos. La casilla Nuevo se aplaza porque el lienzo decide según la zona. El cierre de Pre-Alpha 4 sigue pendiente de revisión.
+Pendientes transversales: editor avanzado de rutas, detección de interbloqueos, búsqueda lateral, más figuras, modos visuales e importación de gráficos. La casilla Nuevo se aplaza porque el lienzo decide según la zona. El cierre de Pre-Alpha 4 sigue pendiente de revisión.
