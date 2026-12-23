@@ -4,7 +4,7 @@ import sys
 from math import ceil, hypot, isfinite
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QSettings, QSize
+from PySide6.QtCore import QRectF, Qt, QSettings, QSize
 from PySide6.QtGui import QAction, QKeySequence
 
 from PySide6.QtWidgets import (
@@ -494,7 +494,10 @@ class MainWindow(FramelessMainWindow):
         self.resources = Resources()
         self.resources.changed.connect(self.on_catalog_changed)
         self.stack.addWidget(self.resources)
-        self.stack.addWidget(self.create_placeholder("Redes de caminos"))
+        from .pages.networks import NetworksPage
+        self.networks = NetworksPage(titulo("Redes de caminos"), self.location_spots)
+        self.networks.changed.connect(self.on_catalog_changed)
+        self.stack.addWidget(self.networks)
         from .pages.symbols import SymbolsPage
         self.symbols = SymbolsPage(titulo("Variables y atributos"))
         self.symbols.changed.connect(self.on_catalog_changed)
@@ -568,6 +571,13 @@ class MainWindow(FramelessMainWindow):
             if flags != item.flags():
                 item.setFlags(flags)
                 item.setToolTip("" if self.project is not None else "Abre o crea un modelo para usar esta sección.")
+
+    def location_spots(self):
+        """Rectángulo de cada locación en el lienzo gráfico."""
+        page = self.workspace_page
+        return {row["id"]: QRectF(node.pos().x(), node.pos().y(), node.body.width(), node.body.height())
+                for i, row in enumerate(self.project.locaciones if self.project else ())
+                if (node := page.nodes.get(("location", i))) is not None}
 
     def create_placeholder(self, text):
 
@@ -1051,6 +1061,7 @@ class MainWindow(FramelessMainWindow):
             self.project
         )
 
+        self.networks.set_project(self.project)
         for page in self.table_pages.values():
             page.set_project(self.project)
 
@@ -1115,6 +1126,7 @@ class MainWindow(FramelessMainWindow):
         if app.styleSheet() != stylesheet:
             app.setStyleSheet(stylesheet)
 
+        self.networks.set_theme(self.theme_mode)
         self.workspace_page.set_theme(
             self.theme_mode
         )

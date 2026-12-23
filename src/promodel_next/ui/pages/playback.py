@@ -41,6 +41,8 @@ from ..widgets.gallery import Selector
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFrame,
                                QPushButton, QLabel, QSlider, QScrollArea)
 
+from ...models.redes import recorrido
+from .road import DARK, NetworkPath, draw_network
 from ...models.graphics import figure_box, card_size, item_extent, item_to_card
 from ..widgets.composer import artwork, render_card
 
@@ -230,6 +232,25 @@ class Stage(QWidget):
         self.decorations = p.decoraciones
         for d in self.decorations:
             self.bounds = self.bounds.united(bounds(d))
+        from .road import extent
+        self.networks = p.redes
+        self.places = {loc["id"]: self.cards[loc["nombre"]][0] for loc in p.locaciones}
+        for red in self.networks.values():
+            self.bounds = self.bounds.united(extent(red))
+        # Recorridos por red, y pares de locaciones que ya no necesitan la línea directa.
+        self.roads, direct = {}, set()
+        for row in p.procesos:
+            found = recorrido(p, row)
+            pair = row["locacion"], row["destino"]
+            if found is None:
+                direct.add(pair)
+                continue
+            red, steps = p.redes[found[0]], found[1]
+            uid = next(l["id"] for l in p.locaciones if l["nombre"] == pair[0])
+            nodes = [red["accesos"][uid], *(step[2] for step in steps)]
+            self.roads.setdefault((row["salida"] or row["entidad"], *pair),
+                                  ([red["nodos"][n] for n in nodes], [step[3] for step in steps]))
+        self.hidden = {key[1:] for key in self.roads}-direct
         self.links = {}
         for a,b in self.paths:
             ra,rb = self.cards[a][0],self.cards[b][0]
@@ -245,7 +266,10 @@ class Stage(QWidget):
             self.links[a,b] = pts
         self.rewind()
 
-    def route(self,src,dst,uid,inside=True):
+    def route(self,src,dst,uid,inside=True,entity=None):
+        if inside and (entity,src,dst) in self.roads:
+            points, times = self.roads[entity,src,dst]
+            return NetworkPath(self.anchor(src,uid),[QPointF(*p) for p in points],times,self.anchor(dst,uid,True))
         pts=self.links[src,dst]
         path=QPainterPath(self.anchor(src,uid) if inside else pts[0])
         for point in pts:
@@ -256,6 +280,8 @@ class Stage(QWidget):
 
     @staticmethod
     def along(path,portion):
+        if isinstance(path,NetworkPath):
+            return path.at(portion)
         return path.pointAtPercent(path.percentAtLength(path.length()*portion))
 
     def snap_indicators(self):
@@ -336,7 +362,7 @@ class Stage(QWidget):
         for i in range(self.index, index):
             t, uid, src, dst, entity = self.trace.moves[i]
             if i in self.trace.departures:
-                self.travel[uid] = (t, self.trace.departures[i], self.route(src,dst,uid),entity)
+                self.travel[uid] = (t, self.trace.departures[i], self.route(src,dst,uid,entity=entity),entity)
                 self.contents[src].pop(uid, None)
                 continue
             if self.travel.pop(uid, None) is not None:
@@ -406,8 +432,10 @@ class Stage(QWidget):
                 q.translate(d["x"],d["y"])
                 draw(q,d,background=text_background(d,self.decorations,"#0c1627"))
                 q.restore()
+        for red in self.networks.values():
+            draw_network(q, red, self.places, DARK)
         q.setPen(QPen(QColor("#5481b7"), 2, Qt.DashLine))
-        for src, dst in self.paths:
+        for src, dst in self.paths-self.hidden:
             q.drawPath(self.route(src,dst,None,False))
         flashes = self.flashes()
         moving = self.trace.moves[self.index] if self.fraction and self.index < len(self.trace.moves) else None
@@ -485,14 +513,14 @@ class Stage(QWidget):
             progress = legs[0][0]*len(legs)
             k = min(int(progress),len(legs)-1)
             _, src, dst, entity = legs[k]
-            self.token(q, self.along(self.route(src,dst,uid),progress-k),entity)
+            self.token(q, self.along(self.route(src,dst,uid,entity=entity),progress-k),entity)
         now = self.clock()
         for start, end, path, kind in self.travel.values():
             ratio = min(1, max(0, (now-start)/(end-start))) if end > start else 1
             self.token(q, self.along(path,ratio), kind)
         if moving and moving[1] not in self.travel and self.index not in self.trace.departures:
             _, uid, src, dst, entity = moving
-            self.token(q, self.along(self.route(src,dst,uid),self.fraction), entity)
+            self.token(q, self.along(self.route(src,dst,uid,entity=entity),self.fraction), entity)
         q.end()
 
 

@@ -45,6 +45,7 @@ from copy import deepcopy
 from ..icons import make_icon
 from ..theme import PALETTES
 from .project_pages import titulo
+from .road import NetworkLayer
 
 
 # ==================================================
@@ -1004,6 +1005,7 @@ class WorkspacePage(QWidget):
                 panel.addWidget(button, i // 2, i % 2)
         rows = (len(tools) + 1) // 2
         self.undo_stack, self.redo_stack = [], []
+        self.road_layers = []
         self.history_last = None
         self.history_keys = []
         for keys, slot in (((QKeySequence.StandardKey.Undo,), self.undo),
@@ -1235,6 +1237,8 @@ class WorkspacePage(QWidget):
             return
 
         self.update_connections()
+        for layer in self.road_layers:
+            layer.refresh()
 
         position_key = node.position_key
 
@@ -1914,6 +1918,7 @@ class WorkspacePage(QWidget):
         self.connections.clear()
         self.nodes.clear()
 
+        self.road_layers = []
         self.scene.clear()
 
         if not same:
@@ -2088,6 +2093,9 @@ class WorkspacePage(QWidget):
         # AJUSTAR ESPACIO DE TRABAJO
         # ==========================================
 
+        self.road_layers = [NetworkLayer(self, red) for red in project.redes.values()]
+        for layer in self.road_layers:
+            self.scene.addItem(layer)
         for d in project.decoraciones:
             layer = decor.LayerItem(self,d)
             layer.setVisible(self.display.currentText() != "Esquemático")

@@ -398,7 +398,7 @@ class SimulationPage(QWidget):
             self.hint.setText("Ejecución desactivada para importaciones parciales.")
         else:
             self.hint.setText("Rutas por orden de fila (FIRST 1 y ALT) o por porcentaje (PROB 70% y PROB 30%). "
-                              "Operación común en la primera fila. Movimiento opcional, por ejemplo MOVE FOR 2 min.")
+                              "Operación común en la primera fila. Movimiento opcional, por ejemplo MOVE FOR 2 min o MOVE ON Pasillo.")
             if project.duracion:
                 unit = (project.unidad_duracion or project.unidades_tiempo).strip().lower()
                 index = {"minutos":0, "min":0, "horas":1, "h":1, "segundos":2, "s":2}.get(unit)
@@ -555,7 +555,7 @@ class ResultsPage(QWidget):
     def check(self, project):
         if self.source is not None and (project is None or any(
                 getattr(project, k) != getattr(self.source, k)
-                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "variables", "atributos", "unidades_tiempo", "nombre"))):
+                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "variables", "atributos", "redes", "unidades_tiempo", "nombre"))):
             self.clear()
             self.caption.setText("El modelo cambió. Vuelve a ejecutar con F5.")
 
@@ -659,6 +659,12 @@ class ResultsPage(QWidget):
                        [(i,n,g["unidades"],g["capturas"],g["liberaciones"],g["disponibles"],
                          g["en_cola"],number(g["espera_media"]),f'{100*g["utilizacion"]:.2f} %')
                         for i,r in enumerate(rows,1) for n,g in r["recursos"].items()])
+        if job.project.redes:
+            data = [(i, n, t["tramo"], f"{t['distancia']:g}", t["recorridos"], number(t["ocupacion"]))
+                    for i, r in enumerate(rows, 1) for n, red in r["redes"].items() for t in red]
+            if data:
+                self.table("Redes por réplica · traslados por tramo, sin el calentamiento",
+                           ["Réplica", "Red", "Tramo", "Distancia", "Recorridos", "Piezas en promedio"], data)
         if job.project.variables:
             self.table("Variables por réplica · media ponderada por tiempo, sin el calentamiento",
                        ["Réplica", "Variable", "Media", "Mínimo", "Máximo", "Final", "Cambios"],

@@ -1,0 +1,269 @@
+{
+    "formato": "promodel-next",
+    "version_esquema": 13,
+    "proyecto": {
+        "nombre": "Taller · Redes de caminos",
+        "descripcion": "Demuestra Motor 16. Las piezas viajan por pasillos con MOVE ON. Los dos pasillos largos son de un solo sentido y el último tramo hacia Ensamble se recorre al 50 % de la velocidad.",
+        "unidades_tiempo": "Minutos",
+        "unidades_distancia": "Pies",
+        "duracion": null,
+        "unidad_duracion": "",
+        "entidades": [
+            {
+                "nombre": "Pieza",
+                "velocidad": "150",
+                "estadisticas": "",
+                "costos": "",
+                "id": "48f165d57b00c7f4781ef86f5c8cc1ab"
+            }
+        ],
+        "locaciones": [
+            {
+                "nombre": "Recepcion",
+                "capacidad": "INF",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "017f9ee6725ed09d3a0562d56abd685a"
+            },
+            {
+                "nombre": "Corte",
+                "capacidad": "1",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "b6043106a85f68b6daa8b2a668d605d4"
+            },
+            {
+                "nombre": "Ensamble",
+                "capacidad": "2",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "38f12d92a28f17d83ce44e27424458b6"
+            },
+            {
+                "nombre": "Embarque",
+                "capacidad": "INF",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "d09e04924d52bc614bedce030297c5e5"
+            }
+        ],
+        "arribos": [
+            {
+                "entidad": "Pieza",
+                "locacion": "Recepcion",
+                "cantidad": "1",
+                "primera_vez": "0",
+                "ocurrencias": "INF",
+                "frecuencia": "e(6)min",
+                "logica": "",
+                "id": "f3a160712456de76aaadd6b855c6b62b"
+            }
+        ],
+        "procesos": [
+            {
+                "entidad": "Pieza",
+                "locacion": "Recepcion",
+                "operacion": "WAIT 1 min",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "Corte",
+                "regla": "FIRST 1",
+                "movimiento": "MOVE ON Pasillo",
+                "id": "05adb3fc4f6341279a23bef7be506564"
+            },
+            {
+                "entidad": "Pieza",
+                "locacion": "Corte",
+                "operacion": "WAIT U(3, 5) min",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "Ensamble",
+                "regla": "FIRST 1",
+                "movimiento": "MOVE ON Pasillo",
+                "id": "9a508bb1f4c9da653868e6d9ca0bc36c"
+            },
+            {
+                "entidad": "Pieza",
+                "locacion": "Ensamble",
+                "operacion": "WAIT TRI(5, 7, 10) min",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "Embarque",
+                "regla": "FIRST 1",
+                "movimiento": "MOVE ON Pasillo",
+                "id": "2769e927e4bf156405372ef440e5c51e"
+            },
+            {
+                "entidad": "Pieza",
+                "locacion": "Embarque",
+                "operacion": "WAIT 2 min",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "EXIT",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "a1865506aadbf8319b25f81fcec1496e"
+            }
+        ],
+        "origen": "nativo",
+        "archivo_origen": "",
+        "importacion_parcial": false,
+        "graficos": {},
+        "figuras": {
+            "017f9ee6725ed09d3a0562d56abd685a": "dock",
+            "b6043106a85f68b6daa8b2a668d605d4": "saw",
+            "38f12d92a28f17d83ce44e27424458b6": "station",
+            "d09e04924d52bc614bedce030297c5e5": "truck",
+            "48f165d57b00c7f4781ef86f5c8cc1ab": "box"
+        },
+        "posiciones_graficas": {
+            "location:017f9ee6725ed09d3a0562d56abd685a": [
+                0.0,
+                0.0
+            ],
+            "location:b6043106a85f68b6daa8b2a668d605d4": [
+                432.0,
+                0.0
+            ],
+            "location:38f12d92a28f17d83ce44e27424458b6": [
+                432.0,
+                336.0
+            ],
+            "location:d09e04924d52bc614bedce030297c5e5": [
+                0.0,
+                336.0
+            ],
+            "arrival:f3a160712456de76aaadd6b855c6b62b": [
+                -312.0,
+                0.0
+            ],
+            "exit:0": [
+                -312.0,
+                336.0
+            ]
+        },
+        "recursos": {},
+        "variables": {},
+        "atributos": {},
+        "decoraciones": [],
+        "redes": {
+            "Pasillo": {
+                "escala": 20.0,
+                "nodos": {
+                    "N1": [
+                        108.0,
+                        156.0
+                    ],
+                    "N2": [
+                        108.0,
+                        192.0
+                    ],
+                    "N3": [
+                        540.0,
+                        192.0
+                    ],
+                    "N4": [
+                        540.0,
+                        156.0
+                    ],
+                    "N5": [
+                        540.0,
+                        240.0
+                    ],
+                    "N6": [
+                        540.0,
+                        276.0
+                    ],
+                    "N7": [
+                        108.0,
+                        240.0
+                    ],
+                    "N8": [
+                        108.0,
+                        276.0
+                    ]
+                },
+                "tramos": [
+                    {
+                        "desde": "N1",
+                        "hasta": "N2",
+                        "distancia": 30.0,
+                        "auto": true,
+                        "doble": true,
+                        "factor": 1.0
+                    },
+                    {
+                        "desde": "N2",
+                        "hasta": "N3",
+                        "distancia": 360.0,
+                        "auto": true,
+                        "doble": false,
+                        "factor": 1.0
+                    },
+                    {
+                        "desde": "N3",
+                        "hasta": "N4",
+                        "distancia": 30.0,
+                        "auto": true,
+                        "doble": true,
+                        "factor": 1.0
+                    },
+                    {
+                        "desde": "N3",
+                        "hasta": "N5",
+                        "distancia": 40.0,
+                        "auto": true,
+                        "doble": true,
+                        "factor": 1.0
+                    },
+                    {
+                        "desde": "N5",
+                        "hasta": "N6",
+                        "distancia": 30.0,
+                        "auto": true,
+                        "doble": true,
+                        "factor": 0.5
+                    },
+                    {
+                        "desde": "N5",
+                        "hasta": "N7",
+                        "distancia": 360.0,
+                        "auto": true,
+                        "doble": false,
+                        "factor": 1.0
+                    },
+                    {
+                        "desde": "N7",
+                        "hasta": "N8",
+                        "distancia": 30.0,
+                        "auto": true,
+                        "doble": true,
+                        "factor": 1.0
+                    },
+                    {
+                        "desde": "N2",
+                        "hasta": "N7",
+                        "distancia": 40.0,
+                        "auto": true,
+                        "doble": true,
+                        "factor": 1.0
+                    }
+                ],
+                "accesos": {
+                    "017f9ee6725ed09d3a0562d56abd685a": "N1",
+                    "b6043106a85f68b6daa8b2a668d605d4": "N4",
+                    "38f12d92a28f17d83ce44e27424458b6": "N6",
+                    "d09e04924d52bc614bedce030297c5e5": "N8"
+                }
+            }
+        }
+    }
+}

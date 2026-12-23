@@ -8,6 +8,15 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Motor 16 · Redes de caminos
+
+- Sección Redes de caminos: se dibujan nodos y tramos sobre las locaciones, con distancia medida del plano o escrita a mano, sentido único o doble y porcentaje de velocidad.
+- `MOVE ON red` en Movimiento: la pieza sigue el camino más rápido entre los accesos de sus locaciones, según su velocidad. «Usar en rutas» lo escribe en las rutas conectadas.
+- La red se ve en el lienzo gráfico y en la animación, y las piezas recorren sus tramos.
+- Resultados y CSV de detalle: recorridos y piezas en promedio por tramo.
+- Al renombrar una red se actualizan las rutas; no se puede eliminar una red en uso.
+- Esquema 13, con migración automática. Los modelos existentes dan los mismos resultados. Ejemplo `RedDeCaminos.pmnext`.
+
 ## [1.0.0-alpha.2] - 2026-12-22
 
 Lógica del modelo y biblioteca de figuras. Reúne Motor 14, Motor 15 y las 96 figuras. Ver [notas de la versión](docs/versions/v1.0.0-alpha.2.md).

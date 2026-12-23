@@ -1,3 +1,9 @@
+# Motor 16 sobre v1.0.0-alpha.2
+
+Base: 43eecd9, etiqueta v1.0.0-alpha.2, 590 aprobadas y 3 omitidas en Windows. Hacia v1.0.0-alpha.3; la versión visible no cambia. Esquema 13: Project.redes, descrito en models/redes.py, que también valida, edita y busca el camino más rápido. simulador usa recorrido() para la duración y suma los tramos al salir, sin eventos extra. ui/pages/networks.py es la página; road.py dibuja la red, la capa del lienzo (NetworkLayer) y el recorrido animado (NetworkPath). Deshacer usa el historial del lienzo, que guarda el modelo completo. 603 aprobadas y 3 omitidas. Validado en Windows el 23 de diciembre de 2026. Ver docs/PRUEBAS_MOTOR16.md.
+
+Siguiente: Motor 17, recursos móviles sobre la red; después, turnos, descansos y fallas.
+
 # Cierre de v1.0.0-alpha.2
 
 Base: a614982, 584 aprobadas y 3 omitidas en Windows. Versión visible 1.0.0-alpha.2 en src/promodel_next/__init__.py. ui/pages/decor.py: readable ajusta el color de los textos decorativos según el fondo solo al dibujar; text_background lo omite sobre imágenes. En la nube: 590 aprobadas y 3 omitidas. La etiqueta v1.0.0-alpha.2 la crea Robert. Ver docs/versions/v1.0.0-alpha.2.md y docs/PRUEBAS_ALPHA2.md.

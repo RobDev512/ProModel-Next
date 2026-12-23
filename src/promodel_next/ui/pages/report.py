@@ -156,6 +156,12 @@ class Report(QWidget):
                 for name,g in r["recursos"].items():
                     yield (i,name,g["unidades"],g["capturas"],g["liberaciones"],g["disponibles"],
                            g["en_cola"],fmt(g["espera_media"]),fmt(100*g["utilizacion"])+" %")
+        if any(self.rows[0].get("redes", {}).values()):
+            yield ("Réplica","Red","Tramo","Distancia","Recorridos","Piezas en promedio")
+            for i,r in enumerate(self.rows,1):
+                for name,red in r["redes"].items():
+                    for t in red:
+                        yield (i,name,t["tramo"],f"{t['distancia']:g}",t["recorridos"],f"{t['ocupacion']:.6g}")
         if self.rows[0].get("variables"):
             yield ("Réplica","Variable","Media","Mínimo","Máximo","Final","Cambios")
             for i,r in enumerate(self.rows,1):

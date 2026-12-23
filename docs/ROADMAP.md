@@ -114,11 +114,13 @@ Plan de trabajo acordado con Robert; el contenido puede ajustarse. v1.0.0-alpha.
 | v1.0.0-alpha.1 | Lo construido hasta Motor 13: constructor visual, motor, distribuciones, recursos, animación, resultados, interbloqueos e Inicio dinámico. |
 | v1.0.0-alpha.2 | Cerrada el 22 de diciembre de 2026. Variables, atributos, expresiones, condiciones y lógica de arribo, con validación de sintaxis. Biblioteca de figuras: de 24 a 96, con las originales rediseñadas. |
 | v1.0.0-alpha.3 | Redes de caminos, recursos móviles, turnos, descansos y fallas. |
-| v1.0.0-alpha.4 | Escenarios, intervalos de confianza, series de tiempo, exportación a Excel y guardado automático. |
+| v1.0.0-alpha.4 | Escenarios, intervalos de confianza, series de tiempo, exportación a Excel y guardado automático. Al final, después de todas las funciones, actualización desde la propia app a partir de los releases de GitHub. |
 | v1.0.0-beta.1 a beta.3 | Sin funciones nuevas. Ejecutable e instalador, manual, rendimiento, modelos de validación y corrección de errores. |
 | v1.0.0 | Lanzamiento oficial. |
 
-Candidatos a pasar a v1.1 o posterior: transportadores, subrutinas, agrupación y separación de entidades, costos, interfaz en inglés y exportación a MOD.
+Para v1.1, según decisión de Robert del 23 de diciembre de 2026: transportadores, subrutinas, agrupación y separación de entidades, costos, exportación a MOD y un botón cuadrado, solo con icono, junto al título de la barra lateral para contraerla y expandirla. Candidata a v1.1 o posterior: interfaz en inglés.
+
+Actualización desde la app, pedida por Robert el 23 de diciembre de 2026 como última función antes de las betas. Se usa un solo repositorio, que Robert hará público cuando haga falta para que la app lea los releases sin credenciales. Antes de publicarlo hay que revisar todo el historial de Git, no solo los archivos actuales, en busca de muestras de ProModel, instaladores, modelos y rutas personales. El reemplazo de archivos depende del ejecutable, previsto en beta. Debe verificar la descarga antes de instalarla y pedir confirmación.
 
 ### Hitos internos previos al lanzamiento
 
@@ -472,9 +474,10 @@ Validación del 22 de diciembre de 2026 en Windows (c8096cc, ZonaProduccion, 480
 - [x] Motor 14. Variables, atributos, expresiones y lógica de arribo. Validado en Windows. [Pruebas](PRUEBAS_MOTOR14.md).
 - [x] Motor 15. Condiciones IF, THEN y ELSE en operaciones y lógica de arribo, y editor de operaciones de varias líneas. Validado en Windows el 22 de diciembre de 2026. [Pruebas](PRUEBAS_MOTOR15.md).
 - [x] Biblioteca de 96 figuras: originales rediseñadas y 72 nuevas, con filtro en el lienzo. Validada en Windows el 22 de diciembre de 2026. [Pruebas](PRUEBAS_FIGURAS96.md).
+- [x] Motor 16. Redes de caminos y MOVE ON. Validado en Windows el 23 de diciembre de 2026. [Pruebas](PRUEBAS_MOTOR16.md).
 - [x] VB20. Vistas del lienzo y animación. Ver [pruebas](PRUEBAS_VB20.md).
 - [ ] Configuración avanzada de referencia. Formatos adicionales al CSV, reportes periódicos y por lotes, calendario semanal, precisión numérica del motor, series temporales, rastreo y comparación de escenarios con números aleatorios comunes.
-- [ ] Trayectorias por redes y estado operativo detallado. Incorporar costos, turnos y redes cuando existan sus modelos. Revisar integraciones externas por separado.
+- [ ] Estado operativo detallado. Incorporar costos, turnos y redes cuando existan sus modelos. Revisar integraciones externas por separado.
 
 Agrupar funcionalidades que puedan probarse de principio a fin en una misma actualización. Los pasos técnicos se registran dentro de la entrega.
 

@@ -254,7 +254,7 @@ class ProcessDialog(FlowDialog):
         self.form.addRow("",shortcuts)
         self.movimiento = self.line("Movimiento", row.get("movimiento", ""), "MOVE FOR 2 min")
         self.regla.setToolTip("FIRST 1 y luego ALT por disponibilidad, o PROB 70% y PROB 30%.")
-        self.movimiento.setToolTip("Reserva el destino mientras viaja. Ejemplos: 30 seg, MOVE FOR e(2)min, MOVE DIST 150 (velocidad por minuto).")
+        self.movimiento.setToolTip("Reserva el destino mientras viaja. Ejemplos: 30 seg, MOVE FOR e(2)min, MOVE DIST 150 (velocidad por minuto), MOVE ON Pasillo (red de caminos).")
         self.bloque = row.get("bloque", "1")
         self.entidad.currentTextChanged.connect(self.follow_entity)
         self.operacion.setToolTip("Ejemplos: GET 2 Operario; WAIT 5 min; FREE 2 Operario\nTotal = Total + 1; WAIT Peso * 0.5 min\nIF Peso > 4 THEN WAIT 5 min ELSE WAIT 2 min")

@@ -7,6 +7,7 @@ from .distribuciones import Distribucion
 from .agenda import Motor, LimiteEventos
 from .interbloqueos import Vigilante, describir
 from .instrucciones import compilar
+from ..models.redes import recorrido, red_citada
 from .expresiones import Contexto, ErrorEvaluacion, ErrorExpresion, Expresion, Lector, Simbolos, Variable
 
 
@@ -194,6 +195,8 @@ def _compilar(p):
             viaje = (float(distancia[1])/float(velocidad),False)
             if not math.isfinite(viaje[0]):
                 raise ValueError("Distancia fuera de rango.")
+        elif red_citada(mov):
+            viaje = (math.fsum(p[3] for p in recorrido(p, r)[1]), False)
         else:
             viaje = leer(f"Movimiento de {clave[0]} en {clave[1]}", tiempo,
                          re.sub(r"^MOVE(?:\s+FOR)?\s+", "", mov, flags=re.I) or "0", base, simbolos)
@@ -276,7 +279,10 @@ def revisar_textos(proyecto, operacion="", movimiento="", frecuencia=None, logic
     try:
         if operacion.strip():
             programa(operacion, base, {n.casefold(): n for n in proyecto.recursos}, proyecto.recursos, simbolos)
-        if movimiento.strip() and not re.fullmatch(r"\s*MOVE\s+DIST\s+.+", movimiento, re.I):
+        if red_citada(movimiento):
+            if red_citada(movimiento).casefold() not in {n.casefold() for n in proyecto.redes}:
+                raise ValueError(f"No existe la red «{red_citada(movimiento)}». Créala en Redes de caminos.")
+        elif movimiento.strip() and not re.fullmatch(r"\s*MOVE\s+DIST\s+.+", movimiento, re.I):
             tiempo(re.sub(r"^\s*MOVE(?:\s+FOR)?\s+", "", movimiento, flags=re.I), base, simbolos)
         if frecuencia is not None and frecuencia.strip():
             tiempo(frecuencia, base, simbolos, positivo=True, atributos=False)
@@ -380,6 +386,20 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     nombres = {(r["entidad"], r["locacion"], r["destino"]): k
                for r, k in zip(proyecto.procesos, conteos)}
 
+    # Cada traslado por red se conoce completo al salir: sus tramos se suman sin eventos extra.
+    recorridos = {k: r for r, k in ((recorrido(proyecto, f), k) for f, k in zip(proyecto.procesos, conteos)) if r}
+    tramos = {n: [[0, 0.0] for _ in red["tramos"]] for n, red in proyecto.redes.items()}
+
+    def sumar_tramos(nombre):
+        red, pasos = recorridos[nombre]
+        inicio = motor.reloj
+        for i, _, _, duracion in pasos:
+            fin = inicio + duracion
+            if calentamiento <= inicio <= minutos:
+                tramos[red][i][0] += 1
+            tramos[red][i][1] += max(0, min(minutos, fin) - max(calentamiento, inicio))
+            inicio = fin
+
     def disponible(d):
         return d == "EXIT" or ocupadas[d] + reservas[d] < capacidad[d]
 
@@ -465,6 +485,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         traslados[origen] += 1
         cambiar(origen, -1)
         demora = sortear(viaje, "viaje:" + nombre, uid)
+        if nombre in recorridos:
+            sumar_tramos(nombre)
         viajes[origen] += max(0, min(minutos, motor.reloj+demora)-max(calentamiento,motor.reloj))
         if demora:
             if destino != "EXIT":
@@ -602,6 +624,9 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     medias = {l: area[l] / (minutos - calentamiento) for l in capacidad}
     return dict(recursos={n: g.informe(minutos) for n,g in recursos.items()},
                 interbloqueos=vigilante.informe(),
+                redes={n: [dict(tramo=f"{t['desde']} {'↔' if t['doble'] else '→'} {t['hasta']}", distancia=t["distancia"],
+                                recorridos=c, ocupacion=a / (minutos - calentamiento))
+                           for t, (c, a) in zip(proyecto.redes[n]["tramos"], filas)] for n, filas in tramos.items()},
                 variables={n: v.informe(minutos) for n, v in zip(proyecto.variables, variables)},
                 entidades=por_tipo, eventos=eventos, generadas=generadas, salidas=salidas,
                 traslados=traslados, minutos_traslado=viajes, en_transito=en_transito, rutas=conteos,

@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, asdict, fields
 
 
 FORMAT_NAME = "promodel-next"
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 
 
 CAMPOS_TABLAS = {
@@ -61,6 +61,8 @@ class Project:
 
     decoraciones: list[dict] = field(default_factory=list)
 
+    redes: dict[str, dict] = field(default_factory=dict)
+
     def validar_recursos(self):
         if not isinstance(self.recursos, dict):
             raise ValueError("Catálogo de recursos inválido.")
@@ -74,7 +76,7 @@ class Project:
             if type(unidades) is not int or not 1 <= unidades <= 9999:
                 raise ValueError("Cada recurso requiere entre 1 y 9999 unidades.")
         from .simbolos import validar
-        validar(self.variables, self.atributos, self.recursos)
+        validar(self.variables, self.atributos, self.recursos, self.redes)
 
     def asignar_ids(self):
         """Completar registros nuevos o importados, conservando identidades existentes."""
@@ -176,6 +178,8 @@ class Project:
 
         destinos = {r["id"] for r in self.locaciones + self.entidades}
         locations = {r["id"] for r in self.locaciones}
+        from .redes import validar as validar_redes
+        validar_redes(self.redes, locations)
         if not isinstance(self.graficos, dict) or not self.graficos.keys() <= destinos:
             raise ValueError("Destino gráfico inválido")
         from .graphics import validate
@@ -265,7 +269,7 @@ class Project:
 
         version = data.get("version_esquema")
 
-        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, SCHEMA_VERSION):
+        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, SCHEMA_VERSION):
             raise ValueError(
                 f"Version de esquema no compatible: {version}"
             )
@@ -277,6 +281,10 @@ class Project:
 
         esperados = {campo.name for campo in fields(cls)}
 
+        if version < 13:
+            if contenido.get("redes", {}) != {}:
+                raise ValueError("Redes en versión anterior")
+            contenido = dict(contenido, redes={})
         if version < 12:
             if contenido.get("variables", {}) != {} or contenido.get("atributos", {}) != {}:
                 raise ValueError("Variables o atributos en versión anterior")

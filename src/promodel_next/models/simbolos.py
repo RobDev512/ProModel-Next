@@ -16,8 +16,15 @@ RESERVADAS = {p.casefold() for p in (*UNIDADES, *DISTRIBUCIONES, *FUNCIONES, *OR
 CAMPOS = (("procesos", "operacion"), ("procesos", "movimiento"), ("arribos", "frecuencia"), ("arribos", "logica"))
 
 
-def validar(variables, atributos, recursos=()):
+def validar(variables, atributos, recursos=(), redes=()):
     vistos = {n.casefold(): "un recurso" for n in recursos if isinstance(n, str)}
+    for nombre in redes:
+        if isinstance(nombre, str):
+            if nombre.casefold() in RESERVADAS:
+                raise ValueError(f"«{nombre}» es una palabra del lenguaje de simulación. Usa otro nombre.")
+            if nombre.casefold() in vistos:
+                raise ValueError(f"«{nombre}» ya es el nombre de {vistos[nombre.casefold()]}.")
+            vistos[nombre.casefold()] = "una red de caminos"
     for catalogo, clase in ((variables, "una variable"), (atributos, "un atributo")):
         if not isinstance(catalogo, dict):
             raise ValueError("Catálogo de variables o atributos inválido.")
@@ -94,7 +101,7 @@ def actualizar(proyecto, clase, anterior, nombre, tipo="Real", inicial=0):
                     raise ValueError(f"«{nombre}» ya existe.")
                 nuevo[clave] = dato if k == anterior else v
     otros = proyecto.atributos if clase == "variables" else proyecto.variables
-    validar(*((nuevo, otros) if clase == "variables" else (otros, nuevo)), proyecto.recursos)
+    validar(*((nuevo, otros) if clase == "variables" else (otros, nuevo)), proyecto.recursos, proyecto.redes)
     if anterior and nombre and nombre != anterior:
         patron = _patron(anterior)
         for tabla, campo in CAMPOS:

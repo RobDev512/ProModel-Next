@@ -2,6 +2,7 @@
 import re
 from uuid import uuid4
 from .project import CAMPOS_TABLAS
+from .redes import quitar_locacion
 from .simbolos import renombrar_locacion
 
 REFERENCIAS = {
@@ -74,6 +75,7 @@ def eliminar(project, tabla, indice):
     if any(referencias(project, tabla, rows[indice]["nombre"])):
         raise ValueError("Este elemento está en uso en arribos o procesos.")
     if tabla == "locaciones":
+        quitar_locacion(project, rows[indice]["id"])
         project.posiciones_graficas.pop(project.clave_grafica("location", indice), None)
     project.graficos.pop(rows[indice]["id"], None)
     project.figuras.pop(rows[indice]["id"], None)
