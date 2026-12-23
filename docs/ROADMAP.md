@@ -450,6 +450,7 @@ La aplicación aún muestra 0.1.0-prealpha.3. La lista de Pre-Alpha 3 está comp
 - [x] Motor 10. Recursos estáticos compartidos y estadísticas por réplica.
 - [x] Motor 11. GET, FREE, solicitudes múltiples e indicadores. Ver [pruebas](PRUEBAS_MOTOR11.md).
 - [x] Motor 12. Distribuciones positivas y asistente de tiempos. [Pruebas](PRUEBAS_MOTOR12.md).
+- [ ] Motor 12.1. Galería visual de distribuciones y separación del botón ƒx. Pendiente validación en Windows. [Pruebas](PRUEBAS_MOTOR12_1.md).
 - [x] VB20. Vistas del lienzo y animación. Ver [pruebas](PRUEBAS_VB20.md).
 - [ ] Configuración avanzada de referencia. Formatos adicionales al CSV, reportes periódicos y por lotes, calendario semanal, precisión numérica del motor, series temporales, rastreo y comparación de escenarios con números aleatorios comunes.
 - [ ] Trayectorias por redes y estado operativo detallado. Incorporar costos, turnos y redes cuando existan sus modelos. Revisar integraciones externas por separado.

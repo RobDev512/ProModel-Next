@@ -13,6 +13,9 @@ from ...models.builder import (REGLA_PREDETERMINADA, editar_arribo, editar_proce
 from .gallery import Selector
 from .controls import Stepper, square_button
 
+# Separación entre un campo de tiempo y su botón ƒx (Motor 12.1).
+FX_GAP = 7
+
 
 def entidad_sugerida(project, locacion):
     """Entidad que llega a una locación por arribo o por otra ruta; si no, la primera."""
@@ -85,7 +88,10 @@ class FlowDialog(QDialog):
             from PySide6.QtWidgets import QPushButton
             from .time_editor import assist
             row = QHBoxLayout()
+            row.setContentsMargins(0,0,0,0)
+            row.setSpacing(FX_GAP)
             button = QPushButton("ƒx")
+            button.setObjectName("fxButton")
             button.setToolTip("Configurar distribución de tiempo")
             button.setAccessibleName("Distribución de "+label)
             button.setAutoDefault(False)

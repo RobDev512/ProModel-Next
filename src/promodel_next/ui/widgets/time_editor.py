@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor,QPainter
 from PySide6.QtWidgets import (QDialog,QWidget,QPushButton,QLabel,QLineEdit,
     QHBoxLayout,QVBoxLayout,QFormLayout,QMessageBox)
 from .gallery import Selector
+from .distribution_picker import CARDS, DistributionPicker
 from ...motor.simulador import _tiempo,_unidad,muestra_tiempo
 from ...motor.distribuciones import PARAMETROS
 
@@ -21,6 +22,8 @@ FAMILIES = {
     "LOGN": ("Lognormal",PARAMETROS["LOGN"],"4,0.35","Mediana en la unidad elegida. La dispersión del logaritmo natural no lleva unidades."),
 }
 UNITS = {"seg":1/60,"min":1,"h":60,"d":1440}
+if tuple(card[0] for card in CARDS)!=tuple(FAMILIES):
+    raise RuntimeError("La galería debe seguir el orden de FAMILIES.")
 
 
 class Histogram(QWidget):
@@ -67,9 +70,9 @@ class TimeEditor(QDialog):
         layout.setContentsMargins(20,18,20,18)
         layout.setSpacing(10)
         form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignLeft|Qt.AlignVCenter)
         layout.addLayout(form)
-        self.family = Selector()
-        self.family.addItems([f[0] for f in FAMILIES.values()])
+        self.family = DistributionPicker([f"{f[0]}. {f[3]}" for f in FAMILIES.values()])
         self.unit = Selector()
         self.unit.addItems(["Segundos","Minutos","Horas","Días"])
         form.addRow("Distribución",self.family)

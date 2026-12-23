@@ -1,3 +1,9 @@
+# Motor 12.1 sobre Motor 12
+
+Base confirmada por Robert: feature/visual-builder, 7af05b6 (VB22 + Motor 12), 348 aprobadas y 3 omitidas en Windows. Motor 12.1 sustituye el combo de distribuciones del asistente ƒx por una galería de tarjetas con miniaturas (ui/widgets/distribution_picker.py) y separa 7 px el botón ƒx de su campo (FX_GAP en flow_editor.py). El motor, las expresiones, el esquema 11 y los resultados no cambian. Ver docs/PRUEBAS_MOTOR12_1.md. Pendiente validación en Windows. Mantener 0.1.0-prealpha.3.
+
+La galería es un único widget Qt.Popup pintado: el foco, el teclado y el cierre dependen de él. Además del cierre nativo, un filtro de aplicación la cierra con Esc, clic fuera y cambio de aplicación, y el selector la oculta al ocultarse. Las miniaturas son ilustrativas; el histograma muestra los parámetros reales. El orden de CARDS debe coincidir con FAMILIES de time_editor.py; el módulo se niega a cargar si difieren.
+
 # Motor 12 sobre VB22
 
 Robert confirmó VB22 en Windows con 334 aprobadas y 3 omitidas. Mantener 0.1.0-prealpha.3 y el cierre de Pre-Alpha 4 pendiente. Motor 12 añade N positiva, GAMMA, WEIBULL y LOGN con asistente ƒx. Ver PRUEBAS_MOTOR12.md. Pendiente validación Windows de Motor 12. El contenido inferior es histórico.

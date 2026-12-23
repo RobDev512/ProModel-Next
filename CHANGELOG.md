@@ -8,6 +8,12 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Motor 12.1
+
+- Galería de distribuciones en el asistente ƒx: tarjetas con miniatura, nombre y notación, resalte animado, selección marcada y uso completo con teclado. Se cierra con Esc, clic fuera o al cambiar de aplicación.
+- Separación de 7 px entre cada campo de tiempo y su botón ƒx en Frecuencia, Operación y Movimiento.
+- Sin cambios en el motor, las expresiones guardadas ni los resultados.
+
 ### Motor 12
 
 - Normal positiva, gamma, Weibull y lognormal para frecuencias, esperas y traslados.
