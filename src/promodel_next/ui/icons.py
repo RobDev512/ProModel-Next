@@ -4,6 +4,11 @@ from PySide6.QtSvg import QSvgRenderer
 
 
 ICONS = {
+    "speed": """
+        <path d="M4.6 18a9 9 0 1 1 14.8 0"/>
+        <path d="M12 14l4-5"/>
+        <circle cx="12" cy="14" r="1.4"/>
+    """,
     "pause": '<path d="M8 5v14M16 5v14" stroke-width="4"/>',
     "step": '<path d="M5 5l10 7-10 7ZM19 5v14"/>',
     "pan_cross": '<path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/>',

@@ -8,6 +8,11 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Velocidad de la animación
+
+- Un solo botón muestra la velocidad y abre un panel con barra deslizable, botones − y +, y accesos directos, en Resultados y en la animación en vivo.
+- De 0.1× a 10×, con 1× al centro: cada velocidad directa rápida tiene su equivalente lenta (0.5×, 0.2× y 0.1×), con valores intermedios como 0.25×.
+
 ### Motor 17 · Recursos móviles
 
 - En Recursos, un recurso se puede mover por una red: base, velocidad con y sin carga, tiempos para recoger y dejar, figura y regreso a la base.

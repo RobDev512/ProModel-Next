@@ -33,13 +33,14 @@ class FrameClock:
 
 from math import inf
 
-from PySide6.QtCore import Qt, QTimer, QRectF, QPointF, QSize, QPropertyAnimation, QEasingCurve
+from PySide6.QtCore import Qt, QTimer, QRectF, QPointF, QSize
 from PySide6.QtGui import QColor, QPainter, QPen, QPainterPath
 from .visual_controls import Timeline
+from .speed import Speed
 from .movements import Movements, Departures
 from ..widgets.gallery import Selector
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFrame,
-                               QPushButton, QLabel, QSlider, QScrollArea)
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout,
+                               QLabel, QSlider, QScrollArea)
 
 from ...models.redes import recorrido
 from ...models.moviles import acompanante
@@ -144,61 +145,6 @@ class Trace:
         self.moves.append(move,end)
         if end>=0:
             self.departures.count += 1
-
-
-class Speed(QWidget):
-    """Velocidades siempre visibles, con una única selección."""
-    def __init__(self):
-        super().__init__()
-        from PySide6.QtWidgets import QButtonGroup
-        self.group = QButtonGroup(self)
-        self.values = (0.5, 1, 2, 5, 10)
-        self.setFixedSize(248, 38)
-        self.track = QFrame(self)
-        self.track.setGeometry(self.rect())
-        self.track.setStyleSheet("background:#101c30;border:1px solid #354960;border-radius:10px")
-        self.marker = QFrame(self.track)
-        self.marker.setStyleSheet("background:#23548c;border:1px solid #62acff;border-radius:7px")
-        self.slide = QPropertyAnimation(self.marker, b"pos", self)
-        self.slide.setEasingCurve(QEasingCurve.OutCubic)
-        self.slide.setDuration(180)
-        layout = QHBoxLayout(self.track)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.setSpacing(0)
-        for i, value in enumerate(self.values):
-            button = QPushButton(f"{value:g}×")
-            button.setAccessibleName(f"Velocidad {value:g} del reloj")
-            button.setToolTip(button.accessibleName())
-            button.setCheckable(True)
-            button.setFixedSize(48, 30)
-            button.setCursor(Qt.PointingHandCursor)
-            button.setStyleSheet("""
-                QPushButton {background:transparent;color:#bcd2eb;padding:0;border:0;border-radius:7px;}
-                QPushButton:hover:!checked {background:#135968;color:white;}
-                QPushButton:checked {color:white;font-weight:600;}
-                QPushButton:focus {border:1px solid #8adfe8;}
-            """)
-            self.group.addButton(button, i)
-            button.setChecked(i == 1)
-            layout.addWidget(button)
-        layout.activate()
-        self.marker.setGeometry(self.group.checkedButton().geometry())
-        self.group.buttonToggled.connect(self.select)
-
-    def select(self, button, checked):
-        if checked:
-            self.slide.stop()
-            self.slide.setStartValue(self.marker.pos())
-            self.slide.setEndValue(button.pos())
-            self.slide.start()
-
-    def showEvent(self, event):
-        super().showEvent(event)
-        self.slide.stop()
-        self.marker.setGeometry(self.group.checkedButton().geometry())
-
-    def currentData(self):
-        return self.values[self.group.checkedId()]
 
 
 def slots_for(spec, size, has_icon):

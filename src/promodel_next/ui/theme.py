@@ -546,6 +546,11 @@ QListWidget#figureGrid::item:selected {background: #2563eb; color:white;}
 """
 
 STYLE += """
+QFrame#speedPanel {background: @surface@; border: 1px solid @border@; border-radius: 12px;}
+QLabel#speedValue {color: @text@; font-size: 20px; font-weight: 600; background: transparent;}
+QPushButton#speedButton {padding: 0px 8px; font-weight: 600;}
+QPushButton#speedPreset {padding: 0px; border-radius: 8px;}
+QPushButton#speedPreset:checked {background: @selection@; color: @selected_text@; border: 1px solid @accent@; font-weight: 600;}
 QListWidget#categoryPopup {background: @surface@; color: @text@; padding: 4px; border: 1px solid @border@; border-radius:9px; outline:none;}
 """
 STYLE += """

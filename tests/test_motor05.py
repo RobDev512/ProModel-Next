@@ -18,7 +18,7 @@ def test_panel(window):
 def test_velocidad(window):
     speed = window.findChild(Speed)
     assert speed.currentData() == 1
-    for i, value in enumerate((0.5, 1, 2, 5, 10)):
+    for i, value in enumerate((0.1, 0.2, 0.5, 1, 2, 5, 10)):
         speed.group.button(i).click()
         assert speed.currentData() == value
         assert sum(b.isChecked() for b in speed.group.buttons()) == 1

@@ -100,7 +100,7 @@ def test_vivo(window,monkeypatch,skip):
     seen=[]
     def run(dialog):
         assert dialog.live and not dialog.running
-        dialog.speed.group.button(4).click()
+        dialog.speed.choose(10)
         for _ in range(500):  # Incluye la transición de cierre.
             dialog.advance()
             seen.append(dialog.now)

@@ -27,7 +27,7 @@ def test_live_end(window, monkeypatch):
     def run(d):
         d.show()
         monkeypatch.setattr(d.frames, "seconds", lambda: .016)
-        d.speed.group.button(4).click()
+        d.speed.choose(10)
         values = [[], [], []]
         for _ in range(1400):
             d.advance()

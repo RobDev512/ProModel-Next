@@ -18,7 +18,7 @@ def test_full_clock(window, monkeypatch, unit, duration, scale):
         # Simular también el presupuesto de CPU de cada fotograma.
         monkeypatch.setattr("src.promodel_next.ui.pages.simulation.perf_counter",lambda: 0.)
         monkeypatch.setattr(d.frames, "seconds", lambda: .1)
-        d.speed.group.button(4).click()
+        d.speed.choose(10)
         for replica in range(3):
             for tick in range(1,61):
                 d.advance()
@@ -38,7 +38,7 @@ def test_full_clock(window, monkeypatch, unit, duration, scale):
     window.run_simulation()
     r = window.results.replay
     monkeypatch.setattr(r.frames,"seconds",lambda:.1)
-    r.speed.group.button(4).click()
+    r.speed.choose(10)
     r.play()
     for replica in range(3):
         for tick in range(1,61):

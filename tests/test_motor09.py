@@ -52,7 +52,7 @@ def test_en_vivo(window,monkeypatch,finish):
     window.simulation.live.setChecked(True)
     seen=set()
     def run(d):
-        d.speed.group.button(4).click()
+        d.speed.choose(10)
         for _ in range(1500):
             d.advance()
             if d.live:

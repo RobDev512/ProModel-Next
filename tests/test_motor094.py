@@ -16,7 +16,7 @@ def test_auto_both_views(window,monkeypatch):
     ends = {}
     def run(d):
         monkeypatch.setattr(d.frames,"seconds",lambda:.05)
-        d.speed.group.button(4).click()
+        d.speed.choose(10)
         for _ in range(300):
             d.advance()
             if d.done_running:
@@ -33,7 +33,7 @@ def test_auto_both_views(window,monkeypatch):
     window.run_simulation()
     r = window.results.replay
     monkeypatch.setattr(r.frames,"seconds",lambda:.05)
-    r.speed.group.button(4).click()
+    r.speed.choose(10)
     r.play()
     for i in range(3):
         assert r.replica.currentIndex()==i

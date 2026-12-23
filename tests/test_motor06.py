@@ -1,17 +1,16 @@
 from PySide6.QtCore import QPointF
 from src.promodel_next.ui.pages.playback import slots_for
+from src.promodel_next.ui.pages.speed import PRESETS, STEPS
 from test_motor03 import window
 
 
 def test_selector(window):
     speed = window.results.replay.speed
-    for i in (4, 0, 3):
-        button = speed.group.button(i)
-        button.click()
-        speed.slide.setCurrentTime(90)
-        assert speed.currentData() == speed.values[i]
-    speed.slide.setCurrentTime(180)
-    assert speed.marker.geometry() == button.geometry()
+    for i in (6, 0, 5):
+        speed.group.button(i).click()
+        assert speed.currentData() == PRESETS[i]
+        assert speed.text() == speed.panel.value.text() == f"{PRESETS[i]:g}×"
+        assert speed.slider.progress == STEPS.index(PRESETS[i])/(len(STEPS)-1)
 
 
 def test_margenes():

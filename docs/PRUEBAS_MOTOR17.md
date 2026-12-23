@@ -2,7 +2,7 @@
 
 Pruebas automáticas: tests/test_motor17.py. Un cálculo independiente reproduce los viajes de un montacargas con 60 piezas al azar, con tres bases, con y sin regreso, incluidas las interrupciones.
 
-Estado: 625 aprobadas y 3 omitidas en Linux sin pantalla. Pasos manuales validados en Windows el 23 de diciembre de 2026, también con animación en vivo y en tema claro (panel de Recursos). Después de esa revisión se agrandó y afinó el dibujo de las unidades en la animación; ese ajuste solo se ha visto en Linux.
+Estado: 625 aprobadas y 3 omitidas en Linux sin pantalla. Pasos manuales validados en Windows el 23 de diciembre de 2026, también con animación en vivo y en tema claro (panel de Recursos). Después de esa revisión se agrandó y afinó el dibujo de las unidades en la animación; Robert lo validó en Windows el mismo día.
 
 ## Cómo trabaja
 
