@@ -406,7 +406,7 @@ La compatibilidad sigue siendo experimental y parcial.
 - [x] Biblioteca de elementos graficos originales.
 - [x] Iconos industriales modernos.
 - [x] Figuras, textos y elementos decorativos (VB21).
-- [ ] Validar en Windows los contadores, medidores e indicadores de estado en vivo y en reproducción. Ya leen la ocupación de la simulación.
+- [x] Validar en Windows los contadores, medidores e indicadores de estado en vivo y en reproducción. Validado el 22 de diciembre de 2026 sobre c8096cc con ZonaProduccion.
 - [x] Paleta de herramientas graficas.
 - [x] Modo esquematico.
 - [x] Modo grafico.
@@ -421,7 +421,9 @@ La compatibilidad sigue siendo experimental y parcial.
 
 ### Revisión de cierre de Pre-Alpha 4
 
-La aplicación aún muestra 0.1.0-prealpha.3. La lista de Pre-Alpha 3 está completa. VB20 implementa los tres modos. VB21 añade decoración e imágenes. VB22 añade formas, edición visual, historial y transiciones. Robert confirmó VB22 en Windows con 334 aprobadas y 3 omitidas. Mantener la versión visible y el cierre pendiente por decisión de Robert. Ver [pruebas](PRUEBAS_VB21.md). Revisar su alcance con Robert antes de cerrar o trasladar pendientes. No se ha etiquetado ninguna alpha ni beta de v1.0.0. Motor 11 es un hito interno.
+La aplicación aún muestra 0.1.0-prealpha.3. La lista de Pre-Alpha 3 está completa. VB20 implementa los tres modos. VB21 añade decoración e imágenes. VB22 añade formas, edición visual, historial y transiciones. Robert confirmó VB22 en Windows con 334 aprobadas y 3 omitidas. Mantener la versión visible y el cierre pendiente por decisión de Robert. Ver [pruebas](PRUEBAS_VB21.md). Revisar su alcance con Robert antes de cerrar o trasladar pendientes.
+
+Validación del 22 de diciembre de 2026 en Windows (c8096cc, ZonaProduccion, 480 min, semilla 42, sin calentamiento): 98 generadas, 94 salidas y 13.03 min de media; con dos réplicas, 199, 195 y 12.18 min. En vivo, al pausar, al saltar con la barra, al reiniciar y al cambiar de réplica, el contador, la luz de estado y el medidor de Prensa coinciden con la ocupación. Durante el movimiento el contador cambia al instante y la luz y el medidor completan su transición de 160 ms. Al cambiar de vista en pausa se conserva el reloj. Observación pendiente de decisión: en la vista Gráfico los componentes de Prensa quedan encima de la figura porque el ejemplo los coloca en esa zona de la tarjeta. Con esto la lista de Pre-Alpha 4 está completa; el cambio de versión visible y la etiqueta quedan a decisión de Robert. No se ha etiquetado ninguna alpha ni beta de v1.0.0. Motor 11 es un hito interno.
 
 ### Compatibilidad pendiente
 

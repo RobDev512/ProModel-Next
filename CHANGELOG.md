@@ -14,6 +14,10 @@ experimentación, validación y preparación del lanzamiento.
 - Separación de 7 px entre cada campo de tiempo y su botón ƒx en Frecuencia, Operación y Movimiento.
 - Sin cambios en el motor, las expresiones guardadas ni los resultados.
 
+### Pre-Alpha 4 · Validación
+
+- Validados en Windows el contador, la luz de estado y el medidor en vivo y en reproducción con una y dos réplicas. La lista de Pre-Alpha 4 queda completa; la versión visible no cambia.
+
 ### Motor 12
 
 - Normal positiva, gamma, Weibull y lognormal para frecuencias, esperas y traslados.
