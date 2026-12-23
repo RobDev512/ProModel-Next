@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout,
 
 from ...models.redes import recorrido
 from ...models.moviles import acompanante
+from ...models.turnos import fecha
 from .road import DARK, NetworkPath, draw_network
 from ...models.graphics import figure_box, card_size, item_extent, item_to_card
 from ..widgets.composer import artwork, render_card
@@ -91,7 +92,19 @@ class Trace:
         self.truncated = False
         self.live = False
         self.states = {}
+        self.stops = {}  # (clase, nombre): tiempos y estado, ver motor/paros.py
         self.units = {}  # (recurso, unidad): tiempos, x, y, pieza + 1 que lleva desde ese instante
+
+    def paro(self, t, clase, nombre, estado):
+        """Locación: 0 trabaja, 1 fuera de turno, 2 en falla. Recurso: unidades fuera."""
+        times, values = self.stops.setdefault((clase, nombre), (array("d"), array("I")))
+        times.append(t)
+        values.append(estado)
+
+    def detenido(self, clase, nombre, t):
+        times, values = self.stops.get((clase, nombre), ((), ()))
+        i = bisect_right(times, t)-1
+        return values[i] if i >= 0 else 0
 
     def movil(self, nombre, unidad, t, x, y, pieza):
         times, xs, ys, load = self.units.setdefault((nombre, unidad), (array("d"), array("d"), array("d"), array("Q")))
@@ -386,6 +399,22 @@ class Stage(QWidget):
         else:
             self.stamp(q, icon, QRectF(pos.x()-24, pos.y()-28, 48, 48))
 
+    @staticmethod
+    def stopped(q, rect, state):
+        """Oscurece la locación detenida y dice por qué."""
+        q.save()
+        q.setPen(QPen(QColor("#f87171" if state == 2 else "#a78bfa"), 2))
+        q.setBrush(QColor(12, 22, 39, 120))
+        q.drawRoundedRect(rect, 9, 9)
+        text = "En falla" if state == 2 else "Fuera de turno"
+        width = q.fontMetrics().horizontalAdvance(text)+18
+        tag = QRectF(rect.center().x()-width/2, rect.top()-11, width, 21)
+        q.setBrush(QColor("#7f1d1d" if state == 2 else "#4c3591"))
+        q.drawRoundedRect(tag, 7, 7)
+        q.setPen(QColor("white"))
+        q.drawText(tag, Qt.AlignCenter, text)
+        q.restore()
+
     def token(self, q, pos, entity):
         icon = self.icons[entity]
         if self.display_mode=="Esquemático" or icon.isNull():
@@ -499,6 +528,10 @@ class Stage(QWidget):
                 if uid not in flashes and (not moving or moving[1] != uid or self.index in self.trace.departures):
                     self.token(q, pos, entity)
             q.restore()
+        for clase, key in self.trace.stops:
+            state = self.trace.detenido("L", key, self.clock()) if clase == "L" else 0
+            if state:
+                self.stopped(q, self.cards[key][0], state)
         for uid, legs in flashes.items():
             legs.reverse()
             progress = legs[0][0]*len(legs)
@@ -537,6 +570,11 @@ def play_state(button, running):
     button.setAccessibleName(text)
     button.setToolTip(text)
     button.setIcon(make_icon("pause" if running else "play", "#ffffff"))
+
+
+def day_time(project, t):
+    """Día y hora junto al reloj, solo en modelos con turnos."""
+    return f"  ({fecha(project, t)})" if project.turnos else ""
 
 
 class Replay(QWidget):
@@ -594,7 +632,8 @@ class Replay(QWidget):
         self.stage.contents = {}
 
     def load(self, job):
-        self.resources.load(job.project.recursos)
+        self.resources.load(job.project.recursos, job.project.disponibilidad["recursos"])
+        self.project = job.project
         self.stage.load(job)
         self.display.setCurrentText(self.stage.display_mode)
         self.precision = job.precision
@@ -701,5 +740,5 @@ class Replay(QWidget):
         self.resources.show_state(self.stage)
         self.slider.set_progress(ratio)
         end = " · Registro parcial" if trace.truncated else ""
-        self.info.setText(f"Réplica {self.replica.currentIndex()+1} de {len(self.traces)}   ·   {w.label(self.scale,self.unit,self.precision)}Reloj {t/self.scale:.{self.precision}f} / {self.minutes/self.scale:g} {self.unit}   ·   Movimiento {i} de {len(trace.moves)}"
+        self.info.setText(f"Réplica {self.replica.currentIndex()+1} de {len(self.traces)}   ·   {w.label(self.scale,self.unit,self.precision)}Reloj {t/self.scale:.{self.precision}f} / {self.minutes/self.scale:g} {self.unit}{day_time(self.project, t)}   ·   Movimiento {i} de {len(trace.moves)}"
                           f"   ·   Salidas {self.stage.exits}{end}   ·   {int(100*ratio)} %")

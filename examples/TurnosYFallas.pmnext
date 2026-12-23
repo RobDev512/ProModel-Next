@@ -1,0 +1,210 @@
+{
+    "formato": "promodel-next",
+    "version_esquema": 15,
+    "proyecto": {
+        "nombre": "Taller · Turnos y fallas",
+        "descripcion": "Demuestra Motor 18. Turno matutino con dos descansos, una prensa que falla y un inspector que respeta su horario.",
+        "unidades_tiempo": "Minutos",
+        "unidades_distancia": "Pies",
+        "duracion": null,
+        "unidad_duracion": "",
+        "entidades": [
+            {
+                "nombre": "Pieza",
+                "velocidad": "150",
+                "estadisticas": "",
+                "costos": "",
+                "id": "29ae47b007794a79abead4e2c2594a7b"
+            }
+        ],
+        "locaciones": [
+            {
+                "nombre": "Recepcion",
+                "capacidad": "INF",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "b6e8b77e41a24ffc9af2b384c755a174"
+            },
+            {
+                "nombre": "Prensa",
+                "capacidad": "1",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "4b00ae21aeee4b30b58fe9f1caba10cb"
+            },
+            {
+                "nombre": "Espera",
+                "capacidad": "INF",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "4061ec8395fc497e8c610fcc1689f4eb"
+            },
+            {
+                "nombre": "Inspeccion",
+                "capacidad": "2",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "f7557de53df34680a658c02b5d54ac78"
+            }
+        ],
+        "arribos": [
+            {
+                "entidad": "Pieza",
+                "locacion": "Recepcion",
+                "cantidad": "1",
+                "primera_vez": "0",
+                "ocurrencias": "INF",
+                "frecuencia": "e(6)min",
+                "logica": "",
+                "id": "c4663f2f286849aa9f531c15fdee2a7d"
+            }
+        ],
+        "procesos": [
+            {
+                "entidad": "Pieza",
+                "locacion": "Recepcion",
+                "operacion": "",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "Prensa",
+                "regla": "FIRST 1",
+                "movimiento": "MOVE FOR 0.3 min",
+                "id": "32fcc4f63fac4ca0b6f1300454a5e7a8"
+            },
+            {
+                "entidad": "Pieza",
+                "locacion": "Prensa",
+                "operacion": "WAIT U(3,5) min",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "Espera",
+                "regla": "FIRST 1",
+                "movimiento": "MOVE FOR 0.3 min",
+                "id": "30e7d4a3d07a41d0821bc24932d5bcfc"
+            },
+            {
+                "entidad": "Pieza",
+                "locacion": "Espera",
+                "operacion": "",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "Inspeccion",
+                "regla": "FIRST 1",
+                "movimiento": "MOVE FOR 0.3 min",
+                "id": "c0feba0b8d7f4e1e9d13fd03f8627f66"
+            },
+            {
+                "entidad": "Pieza",
+                "locacion": "Inspeccion",
+                "operacion": "USE Inspector FOR U(6,10) min",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "EXIT",
+                "regla": "FIRST 1",
+                "movimiento": "MOVE FOR 0.3 min",
+                "id": "0199389bd3754e18a51d90abab768338"
+            }
+        ],
+        "origen": "nativo",
+        "archivo_origen": "",
+        "importacion_parcial": false,
+        "graficos": {},
+        "figuras": {
+            "b6e8b77e41a24ffc9af2b384c755a174": "dock",
+            "4b00ae21aeee4b30b58fe9f1caba10cb": "press",
+            "4061ec8395fc497e8c610fcc1689f4eb": "pallet",
+            "f7557de53df34680a658c02b5d54ac78": "inspection",
+            "29ae47b007794a79abead4e2c2594a7b": "box"
+        },
+        "posiciones_graficas": {
+            "arrival:c4663f2f286849aa9f531c15fdee2a7d": [
+                -330,
+                20
+            ],
+            "location:b6e8b77e41a24ffc9af2b384c755a174": [
+                0,
+                0
+            ],
+            "location:4b00ae21aeee4b30b58fe9f1caba10cb": [
+                360,
+                0
+            ],
+            "location:4061ec8395fc497e8c610fcc1689f4eb": [
+                360,
+                220
+            ],
+            "location:f7557de53df34680a658c02b5d54ac78": [
+                0,
+                220
+            ],
+            "exit:0": [
+                -300,
+                230
+            ]
+        },
+        "recursos": {
+            "Inspector": 2
+        },
+        "variables": {},
+        "atributos": {},
+        "decoraciones": [],
+        "redes": {},
+        "moviles": {},
+        "turnos": {
+            "Matutino": {
+                "dias": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4
+                ],
+                "inicio": 480,
+                "fin": 960,
+                "descansos": [
+                    [
+                        600,
+                        615
+                    ],
+                    [
+                        780,
+                        810
+                    ]
+                ]
+            }
+        },
+        "disponibilidad": {
+            "inicio": [
+                0,
+                480
+            ],
+            "locaciones": {
+                "4b00ae21aeee4b30b58fe9f1caba10cb": {
+                    "turno": "Matutino",
+                    "fallas": [
+                        {
+                            "nombre": "Atasco",
+                            "base": "uso",
+                            "cada": "e(70) min",
+                            "dura": "U(8, 15) min"
+                        }
+                    ]
+                }
+            },
+            "recursos": {
+                "Inspector": {
+                    "turno": "Matutino",
+                    "fallas": []
+                }
+            }
+        }
+    }
+}

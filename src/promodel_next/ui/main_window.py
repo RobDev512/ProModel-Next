@@ -9,6 +9,7 @@ from PySide6.QtGui import QAction, QKeySequence
 
 from PySide6.QtWidgets import (
     QApplication,
+    QLineEdit,
     QMainWindow,
     QWidget,
     QLabel,
@@ -251,7 +252,8 @@ class MainWindow(FramelessMainWindow):
             ("Procesos", 5),
             ("Recursos", 6),
             ("Redes de caminos", 7),
-            ("Variables y atributos", 8),
+            ("Turnos y fallas", 8),
+            ("Variables y atributos", 9),
         ]
 
         for text, index in modules:
@@ -277,7 +279,7 @@ class MainWindow(FramelessMainWindow):
         options = QAction("Configuración", self)
 
         options.triggered.connect(
-            lambda: self.navigation.setCurrentRow(10)
+            lambda: self.navigation.setCurrentRow(self.stack.indexOf(self.simulation))
         )
 
         simulacion.addAction(options)
@@ -437,6 +439,7 @@ class MainWindow(FramelessMainWindow):
             "Procesos",
             "Recursos",
             "Redes de caminos",
+            "Turnos y fallas",
             "Variables y atributos",
             "Simulación",
             "Resultados",
@@ -455,6 +458,7 @@ class MainWindow(FramelessMainWindow):
             "processes",
             "resources",
             "paths",
+            "shifts",
             "variables",
             "play",
             "results",
@@ -498,6 +502,10 @@ class MainWindow(FramelessMainWindow):
         self.networks = NetworksPage(titulo("Redes de caminos"), self.location_spots)
         self.networks.changed.connect(self.on_catalog_changed)
         self.stack.addWidget(self.networks)
+        from .pages.shifts import ShiftsPage
+        self.shifts = ShiftsPage(titulo("Turnos y fallas"))
+        self.shifts.changed.connect(self.on_catalog_changed)
+        self.stack.addWidget(self.shifts)
         from .pages.symbols import SymbolsPage
         self.symbols = SymbolsPage(titulo("Variables y atributos"))
         self.symbols.changed.connect(self.on_catalog_changed)
@@ -866,7 +874,9 @@ class MainWindow(FramelessMainWindow):
 
     def finish_cell_edit(self):
         editor = QApplication.focusWidget()
-        for table in (self.resources.table, self.symbols.variables.table, self.symbols.attributes.table):
+        if isinstance(editor, QLineEdit) and self.shifts.isAncestorOf(editor):
+            editor.clearFocus()  # Guarda el horario que se estaba escribiendo.
+        for table in (self.resources.table, self.symbols.variables.table, self.symbols.attributes.table, self.shifts.assign.failures):
             if editor and table.viewport().isAncestorOf(editor):
                 table.setFocus()
         for key in ("locaciones", "entidades", "arribos", "procesos"):
@@ -1056,6 +1066,7 @@ class MainWindow(FramelessMainWindow):
         self.overview.set_project(self.project)
         self.resources.set_project(self.project)
         self.symbols.set_project(self.project)
+        self.shifts.set_project(self.project)
 
         self.workspace_page.set_project(
             self.project
@@ -1170,12 +1181,12 @@ class MainWindow(FramelessMainWindow):
 
         if not self.run_action.isEnabled() or not self.finish_cell_edit():
             return
-        self.navigation.setCurrentRow(10)
+        self.navigation.setCurrentRow(self.stack.indexOf(self.simulation))
         self.run_action.setEnabled(False)
         self.simulation.start.setEnabled(False)
         try:
             if self.simulation.execute(self.project, self.results) and self.simulation.open_results.isChecked():
-                self.navigation.setCurrentRow(11)
+                self.navigation.setCurrentRow(self.stack.indexOf(self.results))
         finally:
             self.update_window_state()
 

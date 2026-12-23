@@ -1,3 +1,11 @@
+# Motor 18 sobre la velocidad de la animación
+
+Base: 1ee730f, 631 aprobadas y 3 omitidas en Windows. Hacia v1.0.0-alpha.3. Esquema 15: Project.turnos y Project.disponibilidad, descritos en models/turnos.py, que también valida, edita y calcula el calendario semanal. motor/paros.py detiene locaciones y recursos: Cuenta es un tiempo que se pausa y cuya versión descarta avisos viejos; Puesto es una locación; los recursos cambian Grupo.fuera. Los arribos pasaron a prioridad 1 para que un cambio de turno en el mismo minuto se atienda antes; los modelos anteriores no cambian. ui/pages/shifts.py es la página; Trace.paro y Stage.stopped dibujan los paros. 680 aprobadas y 3 omitidas. Validado en Windows el 23 de diciembre de 2026. Ver docs/PRUEBAS_MOTOR18.md.
+
+Pruebas rápidas: python -m pip install -r requirements.txt una vez; después python -m pytest tests -q -n auto. No abren ventanas: tests/conftest.py usa la pantalla virtual de Qt y le carga las fuentes de Windows, que no encuentra sola. Con ventanas reales: $env:QT_QPA_PLATFORM="windows" antes de ejecutar, y Remove-Item Env:QT_QPA_PLATFORM al terminar. Conviene hacerlo una vez antes de cerrar cada versión.
+
+Siguiente: cierre de v1.0.0-alpha.3.
+
 # Velocidad de la animación sobre Motor 17
 
 Base: 05a9f8c, 625 aprobadas y 3 omitidas en Windows. ui/pages/speed.py reemplaza el selector de cinco botones de playback.py: Speed es el botón, SpeedPanel el panel emergente y STEPS la lista de velocidades. Las pruebas que elegían 10× con el botón 4 usan speed.choose(10). La barra conserva el foco para que las flechas funcionen después de usar los botones. 631 aprobadas y 3 omitidas en Linux. Validado en Windows el 23 de diciembre de 2026 en Resultados y en vivo, con ambos temas; la corrección del foco se hizo después de esa revisión. Pruebas: tests/test_velocidad.py.

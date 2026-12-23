@@ -247,7 +247,7 @@ def test_schema(model, tmp_path):
 def test_page(window, model, monkeypatch):
     window.set_project(model)
     page = window.symbols
-    window.navigation.setCurrentRow(9)
+    window.navigation.setCurrentRow(window.stack.indexOf(window.symbols))
     assert window.stack.currentWidget() is page
     table = page.variables.table
     assert [table.item(i, 0).text() for i in range(3)] == ["En_sistema", "Terminadas", "Kilos"]
@@ -270,7 +270,7 @@ def test_page(window, model, monkeypatch):
 def test_page_type_list_and_removal(window, model, monkeypatch):
     """La lista de tipos muestra las dos opciones aunque la columna sea angosta."""
     window.set_project(model)
-    window.navigation.setCurrentRow(9)
+    window.navigation.setCurrentRow(window.stack.indexOf(window.symbols))
     window.show()
     QApplication.processEvents()
     catalog = window.symbols.variables

@@ -15,7 +15,7 @@ class ResourceStrip(QScrollArea):
         self.bars = {}
         self.hide()
 
-    def load(self, resources):
+    def load(self, resources, stops=()):
         body = QWidget()
         row = QHBoxLayout(body)
         row.setContentsMargins(10,2,10,2)
@@ -31,7 +31,7 @@ class ResourceStrip(QScrollArea):
             bar.setRange(0,total)
             bar.setValue(0)
             bar.setFormat(f"{name}   ·   {total} unidades")
-            bar.setMinimumWidth(max(250,bar.fontMetrics().horizontalAdvance(name)+225))
+            bar.setMinimumWidth(max(250,bar.fontMetrics().horizontalAdvance(name)+(300 if name in stops else 225)))
             bar.setAccessibleName(name)
             row.addWidget(bar)
             self.bars[name] = bar
@@ -48,5 +48,8 @@ class ResourceStrip(QScrollArea):
             used, waiting = stage.trace.estado(name,stage.clock()) if stage.index else (0,0)
             bar.setValue(used)
             text = f"{name}   ·   {used}/{bar.maximum()} en uso   ·   Cola {waiting}"
+            out = stage.trace.detenido("R",name,stage.clock())
+            if out:
+                text += f"   ·   {out} fuera"
             if bar.format()!=text:
                 bar.setFormat(text)

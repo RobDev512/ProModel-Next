@@ -1,9 +1,43 @@
-"""Libera ventanas y recursos gráficos antes del cierre del intérprete."""
+"""Prepara las pruebas: sin ventanas en pantalla, repartidas entre núcleos y con cierre limpio.
+
+Rápido: python -m pytest tests -q -n auto
+Con ventanas reales de Windows: $env:QT_QPA_PLATFORM="windows" antes de ejecutar.
+"""
 import gc
+import os
+import sys
+from pathlib import Path
+
 import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
 from PySide6.QtCore import QEvent, QSettings
-from PySide6.QtGui import QPixmapCache
+from PySide6.QtGui import QFont, QFontDatabase, QPixmapCache
 from PySide6.QtWidgets import QApplication
+
+
+FUENTES = ("segoeui.ttf", "segoeuib.ttf", "segoeuii.ttf", "seguisb.ttf", "seguisym.ttf", "consola.ttf", "consolab.ttf")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def windows_fonts():
+    """La pantalla virtual de Qt no encuentra las fuentes de Windows y dibuja cuadros: se cargan a mano."""
+    if sys.platform != "win32" or os.environ["QT_QPA_PLATFORM"] != "offscreen":
+        yield
+        return
+    app = QApplication.instance() or QApplication([])
+    carpeta = Path(os.environ.get("SystemRoot", r"C:\Windows"))/"Fonts"
+    cargadas = [QFontDatabase.addApplicationFont(str(carpeta/f)) for f in FUENTES if (carpeta/f).is_file()]
+    if any(i >= 0 for i in cargadas):
+        app.setFont(QFont("Segoe UI", 9))
+    yield app
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_xdist_auto_num_workers(config):
+    """Con -n auto usa como máximo ocho procesos: más ya no ayudan y ocupan memoria."""
+    return min(8, os.cpu_count() or 1)
 
 
 @pytest.fixture(scope="session", autouse=True)

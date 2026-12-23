@@ -477,6 +477,7 @@ Validación del 22 de diciembre de 2026 en Windows (c8096cc, ZonaProduccion, 480
 - [x] Motor 16. Redes de caminos y MOVE ON. Validado en Windows el 23 de diciembre de 2026. [Pruebas](PRUEBAS_MOTOR16.md).
 - [x] Motor 17. Recursos móviles y MOVE WITH. Validado en Windows el 23 de diciembre de 2026. [Pruebas](PRUEBAS_MOTOR17.md).
 - [x] Velocidad de la animación de 0.1× a 10× con panel y barra deslizable. Validado en Windows el 23 de diciembre de 2026.
+- [x] Motor 18. Turnos, descansos y fallas. Validado en Windows el 23 de diciembre de 2026. [Pruebas](PRUEBAS_MOTOR18.md).
 - [x] VB20. Vistas del lienzo y animación. Ver [pruebas](PRUEBAS_VB20.md).
 - [ ] Configuración avanzada de referencia. Formatos adicionales al CSV, reportes periódicos y por lotes, calendario semanal, precisión numérica del motor, series temporales, rastreo y comparación de escenarios con números aleatorios comunes.
 - [ ] Estado operativo detallado. Incorporar costos, turnos y redes cuando existan sus modelos. Revisar integraciones externas por separado.

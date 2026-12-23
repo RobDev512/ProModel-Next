@@ -161,6 +161,12 @@ class Report(QWidget):
             for i,r in enumerate(self.rows,1):
                 for name,m in r["moviles"].items():
                     yield (i,name,m["viajes"],*(fmt(100*m[k])+" %" for k in ("cargado","vacio","regreso")),fmt(m["distancia"]))
+        if self.rows[0].get("paros"):
+            yield ("Réplica","Turnos y fallas","Tipo","Disponible","Fuera de turno","En falla","Fallas","Uso del tiempo disponible")
+            for i,r in enumerate(self.rows,1):
+                for f in r["paros"]:
+                    yield (i,f["nombre"],f["tipo"],*(fmt(100*f[k])+" %" for k in ("disponible","turno","falla")),f["fallas"],
+                           "—" if f["uso"] is None else fmt(100*f["uso"])+" %")
         if any(self.rows[0].get("redes", {}).values()):
             yield ("Réplica","Red","Tramo","Distancia","Recorridos","Piezas en promedio")
             for i,r in enumerate(self.rows,1):

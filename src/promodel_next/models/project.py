@@ -3,9 +3,11 @@ from uuid import uuid4
 import re
 from dataclasses import dataclass, field, asdict, fields
 
+from .turnos import vacia as turnos_vacios
+
 
 FORMAT_NAME = "promodel-next"
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 
 
 CAMPOS_TABLAS = {
@@ -63,6 +65,9 @@ class Project:
 
     redes: dict[str, dict] = field(default_factory=dict)
     moviles: dict[str, dict] = field(default_factory=dict)
+
+    turnos: dict[str, dict] = field(default_factory=dict)
+    disponibilidad: dict[str, object] = field(default_factory=turnos_vacios)
 
     def validar_recursos(self):
         if not isinstance(self.recursos, dict):
@@ -183,6 +188,8 @@ class Project:
         validar_redes(self.redes, locations)
         from .moviles import validar as validar_moviles
         validar_moviles(self.moviles, self.recursos, self.redes)
+        from .turnos import validar as validar_turnos
+        validar_turnos(self.turnos, self.disponibilidad, self.recursos, locations)
         if not isinstance(self.graficos, dict) or not self.graficos.keys() <= destinos:
             raise ValueError("Destino gráfico inválido")
         from .graphics import validate
@@ -272,7 +279,7 @@ class Project:
 
         version = data.get("version_esquema")
 
-        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, SCHEMA_VERSION):
+        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, SCHEMA_VERSION):
             raise ValueError(
                 f"Version de esquema no compatible: {version}"
             )
@@ -284,6 +291,10 @@ class Project:
 
         esperados = {campo.name for campo in fields(cls)}
 
+        if version < 15:
+            if contenido.get("turnos", {}) != {} or contenido.get("disponibilidad", turnos_vacios()) != turnos_vacios():
+                raise ValueError("Turnos en versión anterior")
+            contenido = dict(contenido, turnos={}, disponibilidad=turnos_vacios())
         if version < 14:
             if contenido.get("moviles", {}) != {}:
                 raise ValueError("Recursos móviles en versión anterior")

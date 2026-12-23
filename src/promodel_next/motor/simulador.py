@@ -4,12 +4,13 @@ import math
 import re
 
 from .distribuciones import Distribucion
-from .agenda import Motor, LimiteEventos
+from .agenda import Evento, Motor, LimiteEventos
 from .interbloqueos import Vigilante, describir
 from .instrucciones import compilar
 from ..models.redes import camino, recorrido, red_citada
 from ..models import moviles as movilidad
 from .flota import Flota
+from .paros import Paros
 from .expresiones import Contexto, ErrorEvaluacion, ErrorExpresion, Expresion, Lector, Simbolos, Variable
 
 
@@ -177,8 +178,32 @@ def viaje_con(p, fila, base, nombres, simbolos, usados=None):
     return m["recoger"] + math.fsum(tramos[i]["distancia"]/(m["cargado"]*tramos[i]["factor"]) for i, _, _ in pasos) + m["dejar"], False
 
 
+def leer_tiempo_paro(p, texto):
+    """Frecuencia o reparación de una falla: un tiempo fijo o una distribución."""
+    return _tiempo(texto, _unidad(p.unidades_tiempo), positivo=True)
+
+
+def leer_paros(p):
+    """Fichas de disponibilidad con sus tiempos ya leídos, por nombre de locación o recurso."""
+    nombres = {l["id"]: l["nombre"] for l in p.locaciones}
+    fichas = {}
+    for clase in ("locaciones", "recursos"):
+        fichas[clase] = {}
+        for clave, f in p.disponibilidad[clase].items():
+            nombre, leidas = nombres.get(clave, clave), []
+            for falla in f["fallas"]:
+                try:
+                    leidas.append((falla["nombre"], falla["base"], *(
+                        leer_tiempo_paro(p, falla[c]) for c in ("cada", "dura"))))
+                except ValueError as error:
+                    raise ValueError(f"{falla['nombre']} de {nombre}: {error}") from None
+            fichas[clase][nombre] = dict(turno=p.turnos.get(f["turno"]), leidas=leidas)
+    return fichas
+
+
 def _compilar(p):
     p.validar_recursos()
+    leer_paros(p)
     nombres = {n.casefold(): n for n in p.recursos}
     base = _unidad(p.unidades_tiempo)
     simbolos = Simbolos(p)
@@ -450,7 +475,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             inicio = fin
 
     def disponible(d):
-        return d == "EXIT" or ocupadas[d] + reservas[d] < capacidad[d]
+        return d == "EXIT" or d not in paros.detenidas and ocupadas[d] + reservas[d] < capacidad[d]
 
     from .recursos import Grupo
     recursos = {n: Grupo(u, calentamiento) for n, u in proyecto.recursos.items()}
@@ -497,10 +522,17 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 del asignados[uid]
         if valor in flotas:
             flotas[valor].soltar(motor.reloj, uid, n)
-        for (esperando, indice), cantidad in recursos[valor].liberar(motor.reloj, n):
-            vigilante.desbloquear(esperando[3])
-            vigilante.apartados.pop(esperando[3], None)
-            conceder(esperando, indice, valor, cantidad)
+        for solicitud, cantidad in recursos[valor].liberar(motor.reloj, n):
+            entregar(valor, solicitud, cantidad)
+        paros.reparar(valor)
+        registrar_grupo(valor)
+
+    def entregar(valor, solicitud, cantidad):
+        """Una pieza de la cola recibe el recurso que esperaba."""
+        esperando, indice = solicitud
+        vigilante.desbloquear(esperando[3])
+        vigilante.apartados.pop(esperando[3], None)
+        conceder(esperando, indice, valor, cantidad)
         registrar_grupo(valor)
 
     def ejecutar(datos, pc=0):
@@ -517,8 +549,11 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 continue
             if cmd == "WAIT":
                 demora = sortear(valor, f"servicio:{entidad}:{destino}", uid)
-                motor.en(demora, "fin" if pc==len(pasos) else "continuar",
-                         datos if pc==len(pasos) else (datos,pc), prioridad=-1)
+                aviso = ("fin", datos) if pc==len(pasos) else ("continuar", (datos,pc))
+                if demora and destino in paros.puestos:
+                    paros.trabajar(destino, demora, *aviso)
+                else:
+                    motor.en(demora, *aviso, prioridad=-1)
                 return
             grupo = recursos[valor]
             propios = asignados.setdefault(uid,{})
@@ -644,9 +679,21 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                     transferir(origen, entidad, inicio, uid, opciones[destino])
                     libres.append(origen)
 
+    paros = Paros(leer_paros(proyecto), motor, proyecto, recursos, sortear, admitir, entregar,
+                  calentamiento, minutos, registrar)
+
     def atender(evento):
         nonlocal generadas, salidas, medidas, tiempo_total
         comprobar()
+        if evento.tipo in ("trabajo", "desgaste"):
+            cuenta, version = evento.datos
+            if cuenta.version != version:
+                return  # Se pausó después de programarlo.
+            if evento.tipo == "trabajo":
+                evento = Evento(evento.instante, -1, 0, *paros.terminar(cuenta))
+        if evento.tipo in ("turno", "falla", "repara", "desgaste"):
+            yield from paros.atender(evento)
+            return
         if evento.tipo == "continuar":
             ejecutar(*evento.datos)
             return
@@ -683,7 +730,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 colas[l][uid] = None
             yield from admitir(l)
             if restantes > 1:
-                motor.en(sortear(frecuencia, f"arribo:{i}", positivo=True), "arribo", (i, restantes-1))
+                motor.en(sortear(frecuencia, f"arribo:{i}", positivo=True), "arribo", (i, restantes-1), prioridad=1)
             return
         if evento.tipo == "llegada":
             nonlocal en_transito
@@ -720,7 +767,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         vigilante.bloquear(uid, origen, entidad, motor.reloj, destinos=opciones)
 
     for i, (inicio, cantidad, *_) in enumerate(fuentes):
-        motor.programar(inicio, "arribo", (i, cantidad))
+        motor.programar(inicio, "arribo", (i, cantidad), prioridad=1)
+    paros.iniciar()
     eventos = 0
     while motor.siguiente and motor.siguiente.instante <= minutos:
         if eventos == limite:
@@ -746,6 +794,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     return dict(recursos={n: g.informe(minutos) for n,g in recursos.items()},
                 interbloqueos=vigilante.informe(),
                 moviles={n: f.informe() for n, f in flotas.items()},
+                paros=paros.informe(minutos),
                 redes={n: [dict(tramo=f"{t['desde']} {'↔' if t['doble'] else '→'} {t['hasta']}", distancia=t["distancia"],
                                 recorridos=c, ocupacion=a / (minutos - calentamiento))
                            for t, (c, a) in zip(proyecto.redes[n]["tramos"], filas)] for n, filas in tramos.items()},

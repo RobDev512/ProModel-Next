@@ -115,6 +115,11 @@ ICONS = {
                  a3 3 0 0 0 0 6h10"/>
     """,
 
+    "shifts": """
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M12 7v5l3.5 2"/>
+    """,
+
     "variables": """
         <path d="M8 3H6a2 2 0 0 0-2 2v4l-2 3 2 3v4
                  a2 2 0 0 0 2 2h2"/>

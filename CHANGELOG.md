@@ -8,6 +8,19 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Motor 18 · Turnos, descansos y fallas
+
+- Sección Turnos y fallas: turnos por días y horario, también nocturnos, con descansos y una vista de la semana. Se asignan a locaciones y recursos, y se elige el día y la hora en que empieza la simulación.
+- Fallas con nombre, frecuencia y reparación, fijas o con distribución. En locaciones pueden contar el reloj o las horas de uso; en recursos, cada unidad falla por su cuenta.
+- Una locación detenida no recibe piezas y pausa su operación, que sigue después con el tiempo que faltaba. Un recurso termina su servicio y deja de asignarse.
+- La animación marca las locaciones fuera de turno o en falla, las unidades fuera y el día y la hora.
+- Resultados y CSV de detalle: porcentaje disponible, fuera de turno y en falla, número de fallas y uso del tiempo disponible.
+- Esquema 15, con migración automática. Los modelos existentes dan los mismos resultados. Ejemplo `TurnosYFallas.pmnext`.
+
+### Pruebas
+
+- Se ejecutan sin abrir ventanas y, con `-n auto`, repartidas entre los núcleos (pytest-xdist, solo para desarrollo).
+
 ### Velocidad de la animación
 
 - Un solo botón muestra la velocidad y abre un panel con barra deslizable, botones − y +, y accesos directos, en Resultados y en la animación en vivo.

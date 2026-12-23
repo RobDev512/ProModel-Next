@@ -11,7 +11,7 @@ from src.promodel_next.motor.simulador import simular
 def test_popup(window,where):
     window.showNormal()
     if where=="unit":
-        window.navigation.setCurrentRow(10)
+        window.navigation.setCurrentRow(window.stack.indexOf(window.simulation))
         selector=window.simulation.unit
     else:
         window.simulation.count.setValue(3)

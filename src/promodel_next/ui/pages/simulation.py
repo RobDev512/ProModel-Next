@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QAbstractItemView, QHeaderView, QScrollArea,
 )
 from PySide6.QtWidgets import QCheckBox, QLineEdit, QStackedWidget
-from .playback import Activity, next_time, FRAME_MS, FrameClock, Trace, Replay, Stage, Speed, play_state, make_icon
+from .playback import Activity, next_time, FRAME_MS, FrameClock, Trace, Replay, Stage, Speed, day_time, play_state, make_icon
 from PySide6.QtWidgets import QMessageBox, QFileDialog, QFrame
 from .dashboard import Dashboard
 from .visual_controls import Switch
@@ -82,7 +82,7 @@ class Progress(QDialog):
             self.setWindowTitle("Simulación · "+job.label)
             from .resource_strip import ResourceStrip
             self.resources = ResourceStrip()
-            self.resources.load(job.project.recursos)
+            self.resources.load(job.project.recursos, job.project.disponibilidad["recursos"])
             layout.addWidget(self.resources)
             self.stage = Stage()
             self.stage.load(job)
@@ -164,7 +164,7 @@ class Progress(QDialog):
         self.resources.show_state(self.stage)
         self.stage.update()
         self.status.setText(f"Réplica {j.active+1} de {j.count}    ·    {label}Reloj  {self.now/j.scale:.{j.precision}f} / "
-                            f"{j.minutes/j.scale:g} {j.unit}    ·    Salidas {self.stage.exits}    ·    "
+                            f"{j.minutes/j.scale:g} {j.unit}{day_time(j.project, self.now)}    ·    Salidas {self.stage.exits}    ·    "
                             f"En tránsito {len(self.stage.travel)}")
 
     def finish_replica(self, dt):
@@ -555,7 +555,7 @@ class ResultsPage(QWidget):
     def check(self, project):
         if self.source is not None and (project is None or any(
                 getattr(project, k) != getattr(self.source, k)
-                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "variables", "atributos", "redes", "moviles", "unidades_tiempo", "nombre"))):
+                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "variables", "atributos", "redes", "moviles", "turnos", "disponibilidad", "unidades_tiempo", "nombre"))):
             self.clear()
             self.caption.setText("El modelo cambió. Vuelve a ejecutar con F5.")
 
@@ -664,6 +664,12 @@ class ResultsPage(QWidget):
                        ["Réplica", "Recurso", "Viajes con carga", "Con carga", "Va por piezas", "Regresa a base", "Distancia"],
                        [(i, n, m["viajes"], *(f"{100*m[k]:.2f} %" for k in ("cargado", "vacio", "regreso")), number(m["distancia"]))
                         for i, r in enumerate(rows, 1) for n, m in r["moviles"].items()])
+        if rows[0]["paros"]:
+            self.table("Turnos y fallas por réplica · el uso se mide solo sobre el tiempo disponible",
+                       ["Réplica", "Elemento", "Tipo", "Disponible", "Fuera de turno", "En falla", "Fallas", "Uso"],
+                       [(i, f["nombre"], f["tipo"], *(f"{100*f[k]:.2f} %" for k in ("disponible", "turno", "falla")), f["fallas"],
+                         "—" if f["uso"] is None else f"{100*f['uso']:.2f} %")
+                        for i, r in enumerate(rows, 1) for f in r["paros"]])
         if job.project.redes:
             data = [(i, n, t["tramo"], f"{t['distancia']:g}", t["recorridos"], number(t["ocupacion"]))
                     for i, r in enumerate(rows, 1) for n, red in r["redes"].items() for t in red]

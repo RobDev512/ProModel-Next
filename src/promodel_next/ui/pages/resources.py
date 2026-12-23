@@ -38,6 +38,8 @@ def update_resource(project, old, name, units):
         if name is not None:
             moviles.renombrar(project, old, name)
         project.moviles = {name if k == old else k: v for k, v in project.moviles.items() if k != old or name is not None}
+        available = project.disponibilidad["recursos"]
+        project.disponibilidad["recursos"] = {name if k == old else k: v for k, v in available.items() if k != old or name is not None}
     for row in refs:
         row["operacion"] = pattern.sub(lambda m: m[1]+name, row["operacion"])
     if old and name is not None:

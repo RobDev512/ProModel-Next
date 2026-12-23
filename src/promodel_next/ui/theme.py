@@ -195,7 +195,7 @@ QListWidget#navigation::item {
     border-radius: 7px;
     padding: 8px 10px;
     min-height: 22px;
-    margin: 2px 0;
+    margin: 0;
 }
 
 QListWidget#navigation::item:hover {
