@@ -7,6 +7,8 @@ a funciones de Python. No usa eval: un modelo ajeno no puede ejecutar código.
     ROUND(x) TRUNC(x) ABS(x) SQRT(x) MIN(a, b) MAX(a, b)
     CLOCK() CLOCK(h) CONTENTS(Fila) CONTENTS("Fila 1")
     E(media) U(a, b) TRI(a, m, b) N(m, s) GAMMA(k, t) WEIBULL(k, t) LOGN(m, s)
+
+Las condiciones añaden = <> < <= > >= y AND, OR, NOT:  Peso > 4 AND NOT Tipo = 2
 """
 import math
 import random
@@ -16,7 +18,7 @@ from dataclasses import dataclass, field
 from ..models.simbolos import DISTRIBUCIONES, RESERVADAS, UNIDADES
 from .distribuciones import Distribucion
 
-FICHAS = re.compile(r'\s*(?:(\d+(?:\.\d+)?|\.\d+)|([^\W\d]\w*)|"([^"]*)"|(\*\*|[-+*/^(),]))')
+FICHAS = re.compile(r'\s*(?:(\d+(?:\.\d+)?|\.\d+)|([^\W\d]\w*)|"([^"]*)"|(\*\*|<=|>=|<>|!=|==|[-+*/^(),<>=]))')
 MAX_TEXTO, MAX_NIVEL = 1000, 60
 
 
@@ -110,6 +112,21 @@ CALCULOS = {
     "MIN": (2, 20, min),
     "MAX": (2, 20, max),
 }
+
+
+def _igual(a, b):
+    # 0.1 * 3 = 0.3 debe cumplirse aunque la máquina guarde decimales binarios.
+    return math.isclose(a, b, rel_tol=1e-12, abs_tol=1e-12)
+
+
+COMPARACIONES = {
+    "=": _igual,
+    "<>": lambda a, b: not _igual(a, b),
+    "<": lambda a, b: a < b and not _igual(a, b),
+    ">": lambda a, b: a > b and not _igual(a, b),
+    "<=": lambda a, b: a < b or _igual(a, b),
+    ">=": lambda a, b: a > b or _igual(a, b),
+}
 ARGUMENTOS = dict(E=1, U=2, TRI=3, N=2, GAMMA=2, WEIBULL=2, LOGN=2)
 
 
@@ -118,6 +135,7 @@ class Lector:
         self.texto = texto.strip()
         self.simbolos, self.unidad, self.base, self.con_atributos = simbolos, unidad, base, atributos
         self.constante, self.simple, self.consulta, self.nivel, self.i = True, True, False, 0, 0
+        self.logico = False  # el último operando leído es una comparación
         if not self.texto:
             raise ErrorExpresion("Falta una expresión.")
         if len(self.texto) > MAX_TEXTO:
@@ -147,6 +165,60 @@ class Lector:
             return valor.upper()
         return None
 
+    def numerico(self):
+        if self.logico:
+            raise ErrorExpresion(f"En «{self.texto}» se usa una comparación donde va un número.")
+
+    # Precedencia lógica: OR   luego AND   luego NOT   luego la comparación.
+    def disyuncion(self):
+        self.nivel += 1
+        if self.nivel > MAX_NIVEL:
+            raise ErrorExpresion("La expresión tiene demasiados paréntesis.")
+        a = self._cadena("OR", self.conjuncion, lambda x, y: lambda c: x(c) or y(c))
+        self.nivel -= 1
+        return a
+
+    def conjuncion(self):
+        return self._cadena("AND", self.negacion, lambda x, y: lambda c: x(c) and y(c))
+
+    def _cadena(self, palabra, leer, unir):
+        a = leer()
+        while self.ver()[0] == "nombre" and self.ver()[1].upper() == palabra:
+            self.exigir_condicion(palabra)
+            self.i += 1
+            b = leer()
+            self.exigir_condicion(palabra)
+            a = unir(a, b)
+        return a
+
+    def exigir_condicion(self, palabra):
+        if not self.logico:
+            raise ErrorExpresion(f"{palabra} une comparaciones, por ejemplo Peso > 4 {palabra} Tipo = 1. Revisa «{self.texto}».")
+
+    def negacion(self):
+        niega = hay = False
+        while self.ver()[0] == "nombre" and self.ver()[1].upper() == "NOT":
+            self.i += 1
+            niega, hay = not niega, True
+        a = self.comparacion()
+        if hay:
+            self.exigir_condicion("NOT")
+        return (lambda c: not a(c)) if niega else a
+
+    def comparacion(self):
+        a = self.suma()
+        clase, valor = self.ver()
+        op = {"==": "=", "!=": "<>"}.get(valor, valor)
+        if clase != "signo" or op not in COMPARACIONES:
+            return a
+        self.numerico()
+        self.i += 1
+        b = self.suma()
+        self.numerico()
+        self.logico, self.simple = True, False
+        comparar = COMPARACIONES[op]
+        return lambda c: comparar(a(c), b(c))
+
     # Precedencia: + -   luego * / MOD   luego signo   luego potencia.
     def suma(self):
         self.nivel += 1
@@ -154,36 +226,43 @@ class Lector:
             raise ErrorExpresion("La expresión tiene demasiados paréntesis.")
         a = self.producto()
         while op := self.signo("+", "-"):
-            a = self._binaria(op, a, self.producto())
+            a = self._binaria(op, a, self.producto)
         self.nivel -= 1
         return a
 
     def producto(self):
         a = self.unaria()
         while op := self.signo("*", "/", "MOD"):
-            a = self._binaria(op, a, self.unaria())
+            a = self._binaria(op, a, self.unaria)
         return a
 
     def unaria(self):
-        signos = 0
+        signos = leidos = 0
         while op := self.signo("-", "+"):
             signos += op == "-"
+            leidos += 1
         a = self.potencia()
+        if leidos:
+            self.numerico()
         return (lambda c: -a(c)) if signos % 2 else a
 
     def potencia(self):
         a = self.atomo()
         if self.signo("^", "**"):
+            self.numerico()
             self.nivel += 1
             if self.nivel > MAX_NIVEL:
                 raise ErrorExpresion("La expresión tiene demasiadas potencias.")
             b = self.unaria()
+            self.numerico()
             self.nivel -= 1
             return lambda c: float(a(c)) ** b(c)
         return a
 
-    @staticmethod
-    def _binaria(op, a, b):
+    def _binaria(self, op, a, leer):
+        self.numerico()
+        b = leer()
+        self.numerico()
         if op == "+":
             return lambda c: a(c) + b(c)
         if op == "-":
@@ -199,20 +278,23 @@ class Lector:
         lista = []
         if self.ver() != ("signo", ")"):
             lista.append(self.suma())
+            self.numerico()
             while self.ver() == ("signo", ","):
                 self.i += 1
                 lista.append(self.suma())
+                self.numerico()
         self.tomar(")")
         return lista
 
     def atomo(self):
         clase, valor = self.ver()
         self.i += 1
+        self.logico = False
         if clase == "numero":
             n = float(valor)
             return lambda c: n
         if (clase, valor) == ("signo", "("):
-            a = self.suma()
+            a = self.disyuncion()
             self.tomar(")")
             return a
         if clase != "nombre":
@@ -263,6 +345,7 @@ class Lector:
         else:
             raise ErrorExpresion(f"La función «{nombre}» no existe.")
         v = self.argumentos()
+        self.logico = False
         if not minimo <= len(v) <= maximo:
             raise ErrorExpresion(f"{alto} requiere {minimo} argumento(s){' o más' if maximo > minimo else ''} en «{self.texto}».")
         if alto in CALCULOS:
@@ -276,8 +359,8 @@ class Lector:
         self.i += 1
         return self.unidad(valor)
 
-    def leer(self, tiempo=False):
-        funcion = self.suma()
+    def leer(self, tiempo=False, condicion=False):
+        funcion = self.disyuncion()
         factor = 1.0
         if tiempo:
             factor = self.leer_unidad() if self.ver()[0] == "nombre" and self.ver()[1].lower() in UNIDADES else self.base
@@ -285,6 +368,10 @@ class Lector:
             resto = self.ver()[1]
             pista = " Escribe la unidad al final." if tiempo else ""
             raise ErrorExpresion(f"Sobra «{resto}» en «{self.texto}».{pista}")
+        if condicion and not self.logico:
+            raise ErrorExpresion(f"«{self.texto}» no es una condición. Compara dos valores, por ejemplo Peso > 4.")
+        if not condicion:
+            self.numerico()
         expresion = Expresion(" ".join(v for _, v in self.fichas).casefold(), factor, self.texto, funcion,
                               self.constante, self.simple, self.consulta)
         if not self.consulta:

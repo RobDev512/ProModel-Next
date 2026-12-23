@@ -21,7 +21,7 @@ class CellEditor(QStyledItemDelegate):
 def update_resource(project, old, name, units):
     refs = []
     if old:
-        pattern = re.compile(r"((?:^|[;\n])\s*(?:use|get|free)\s+(?:\d+\s+)?)"+re.escape(old)+r"(?=\s|;|$)", re.I)
+        pattern = re.compile(r"((?:^|[;\n{]|(?<!\w)(?:then|else|begin)(?!\w))\s*(?:use|get|free)\s+(?:\d+\s+)?)"+re.escape(old)+r"(?=[\s;}]|$)", re.I)
         refs = [r for r in project.procesos if pattern.search(r["operacion"])]
     if name is None and refs:
         raise ValueError("El recurso está asignado. Cambia primero la operación en Procesos.")

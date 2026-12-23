@@ -8,6 +8,14 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Motor 15 · Condiciones y editor de varias líneas
+
+- `IF condición THEN ... ELSE ...` en Operación y en Lógica del arribo, con comparaciones, `AND`, `OR`, `NOT`, `ELSE IF` y bloques `BEGIN ... END` o `{ }`.
+- Editor amplio para Operación y Lógica: varias líneas, colores, plantillas, inserción de nombres y aviso de errores mientras se escribe. En las tablas se abre solo al editar un texto de varias líneas.
+- Al renombrar un recurso, variable o atributo también se actualizan las instrucciones dentro de condiciones.
+- El formulario de rutas ajusta su alto en un solo paso, para evitar los avisos `setGeometry` en la consola.
+- Sin cambio de esquema. Los modelos existentes dan los mismos resultados. Ejemplo `ClasificacionPorPeso.pmnext`.
+
 ### Motor 14 · Variables, atributos y expresiones
 
 - Sección Variables y atributos: variables globales y atributos propios de cada pieza, enteros o reales, con valor inicial y los lugares donde se usan. Al renombrar se actualizan las operaciones.

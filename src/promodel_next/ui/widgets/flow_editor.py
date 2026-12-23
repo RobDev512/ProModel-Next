@@ -43,6 +43,7 @@ class FlowDialog(QDialog):
         self.setMinimumWidth(430)
         root = QVBoxLayout(self)
         root.setSpacing(10)
+        root.setSizeConstraint(QVBoxLayout.SetNoConstraint)  # fit fija el alto
         self.form = QFormLayout()
         self.form.setVerticalSpacing(6)
         root.addLayout(self.form)
@@ -106,10 +107,52 @@ class FlowDialog(QDialog):
             button.clicked.connect(lambda: assist(self,field,role))
             row.addWidget(field,1)
             row.addWidget(button)
+            if role=="operacion":
+                row.addWidget(self.expander(field,label))
+            self.form.addRow(label,row)
+        elif label=="Lógica":
+            row = QHBoxLayout()
+            row.setContentsMargins(0,0,0,0)
+            row.setSpacing(FX_GAP)
+            row.addWidget(field,1)
+            row.addWidget(self.expander(field,label))
             self.form.addRow(label,row)
         else:
             self.form.addRow(label, field)
         return field
+
+    def expander(self, field, label):
+        """Botón que abre el editor de varias líneas."""
+        from .logic_editor import open_editor
+        button = square_button("Abrir editor amplio", "fit_view")
+        button.setObjectName("expandLogic")
+        button.setAccessibleName(f"Editor amplio de {label}")
+        button.setAutoDefault(False)
+        button.clicked.connect(lambda: open_editor(self, self.project, field, label=="Lógica"))
+        return button
+
+    def fit(self):
+        """Ajusta el alto en un solo paso al mostrar u ocultar avisos."""
+        layout = self.layout()
+        layout.invalidate()
+        layout.activate()
+        self.setMinimumWidth(max(430, layout.totalMinimumSize().width()))
+        height = layout.totalHeightForWidth(self.width()) if layout.hasHeightForWidth() else layout.totalSizeHint().height()
+        if height != self.height():
+            self.setFixedHeight(height)
+
+    def showEvent(self, event):
+        self.fit()
+        super().showEvent(event)
+        # Al recibir el foco, el campo selecciona todo y muestra el final; un bloque se lee desde el principio.
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(0, self, self.show_start)
+
+    def show_start(self):
+        for name in ("operacion", "logica"):
+            field = getattr(self, name, None)
+            if field is not None and "\n" in field.text():
+                field.setCursorPosition(0)
 
     def watch(self, **fields):
         """Revisa la sintaxis mientras se escribe."""
@@ -120,6 +163,8 @@ class FlowDialog(QDialog):
             self.syntax.setText(f"Así no se podrá simular. {problem}" if problem else "")
             if self.syntax.isHidden() == bool(problem):
                 self.syntax.setVisible(bool(problem))
+            if self.isVisible():
+                self.fit()
         for field in fields.values():
             field.textChanged.connect(check)
         check()
@@ -127,6 +172,8 @@ class FlowDialog(QDialog):
     def show_error(self, message):
         self.error.setText(message)
         self.error.show()
+        if self.isVisible():
+            self.fit()
 
     def aplicar(self, borrar):
         try:
@@ -210,7 +257,7 @@ class ProcessDialog(FlowDialog):
         self.movimiento.setToolTip("Reserva el destino mientras viaja. Ejemplos: 30 seg, MOVE FOR e(2)min, MOVE DIST 150 (velocidad por minuto).")
         self.bloque = row.get("bloque", "1")
         self.entidad.currentTextChanged.connect(self.follow_entity)
-        self.operacion.setToolTip("Ejemplos: GET 2 Operario; WAIT 5 min; FREE 2 Operario\nTotal = Total + 1; WAIT Peso * 0.5 min")
+        self.operacion.setToolTip("Ejemplos: GET 2 Operario; WAIT 5 min; FREE 2 Operario\nTotal = Total + 1; WAIT Peso * 0.5 min\nIF Peso > 4 THEN WAIT 5 min ELSE WAIT 2 min")
         self.watch(operacion=self.operacion, movimiento=self.movimiento)
         self.operacion.setFocus()
 
@@ -225,7 +272,7 @@ class ProcessDialog(FlowDialog):
     def use_resource(self, index):
         op = self.operacion.text().strip()
         match = re.fullmatch(r"(?:wait|use\s+\w+\s+for)\s+(.+)", op, re.I)
-        if ";" in op or re.match(r"(?:get|free|use\s+\d+)\s",op,re.I):
+        if ";" in op or "\n" in op or re.match(r"if\b",op,re.I) or re.match(r"(?:get|free|use\s+\d+)\s",op,re.I):
             self.sync_resource(op)
             self.show_error("Edita las instrucciones directamente en Operación para conservar cantidades y orden.")
             return

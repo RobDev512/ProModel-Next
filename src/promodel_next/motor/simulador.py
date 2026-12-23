@@ -6,6 +6,7 @@ import re
 from .distribuciones import Distribucion
 from .agenda import Motor, LimiteEventos
 from .interbloqueos import Vigilante, describir
+from .instrucciones import compilar
 from .expresiones import Contexto, ErrorEvaluacion, ErrorExpresion, Expresion, Lector, Simbolos, Variable
 
 
@@ -92,14 +93,12 @@ def asignacion(linea, base, simbolos):
 
 
 def programa_arribo(texto, base, simbolos):
-    pasos = []
-    for linea in re.split(r"[;\n]", texto):
-        if linea.strip():
-            paso = asignacion(linea.strip(), base, simbolos)
-            if paso is None:
-                raise ValueError(f"Lógica de arribo no admitida: {linea.strip()}. Usa asignaciones, por ejemplo Peso = U(2, 5); INC Total.")
-            pasos.append(paso)
-    return tuple(pasos)
+    def hoja(linea):
+        paso = asignacion(linea, base, simbolos)
+        if paso is None:
+            raise ValueError(f"Lógica de arribo no admitida: {linea}. Usa asignaciones, por ejemplo Peso = U(2, 5); INC Total.")
+        return [paso]
+    return compilar(texto, hoja, simbolos, _unidad, base)
 
 
 def muestra_tiempo(parametros, rng):
@@ -123,19 +122,13 @@ def _entero(texto, infinito=False):
 
 
 def programa(op, base, nombres, unidades, simbolos=None):
-    pasos = []
-    for linea in re.split(r"[;\n]", op or "WAIT 0"):
-        linea = linea.strip()
-        if not linea:
-            continue
+    def hoja(linea):
         espera = re.fullmatch(r"wait\s+(.+)", linea, re.I)
         if espera:
-            pasos.append(("WAIT", tiempo(espera[1], base, simbolos), 0))
-            continue
+            return [("WAIT", tiempo(espera[1], base, simbolos), 0)]
         paso = asignacion(linea, base, simbolos) if simbolos else None
         if paso:
-            pasos.append(paso)
-            continue
+            return [paso]
         cmd = re.fullmatch(r"(GET|FREE|USE)\s+(?:(\d{1,4})\s+)?(\w+)(?:\s+FOR\s+(.+))?", linea, re.I)
         if not cmd or (cmd[1].upper()=="USE") != bool(cmd[4]):
             raise ValueError(f"Operación no admitida: {linea}. Usa GET Operario; WAIT 5 min; FREE Operario.")
@@ -146,12 +139,12 @@ def programa(op, base, nombres, unidades, simbolos=None):
         if not 1 <= n <= unidades[nombre]:
             raise ValueError(f"{linea}: se requieren entre 1 y {unidades[nombre]} unidades.")
         if verbo == "USE":
-            pasos.extend([("GET",nombre,n),("WAIT",tiempo(cmd[4],base,simbolos),0),("FREE",nombre,n)])
-        else:
-            pasos.append((verbo,nombre,n))
+            return [("GET",nombre,n),("WAIT",tiempo(cmd[4],base,simbolos),0),("FREE",nombre,n)]
+        return [(verbo,nombre,n)]
+    pasos = compilar(op or "WAIT 0", hoja, simbolos, _unidad, base)
     if not pasos:
         raise ValueError("Operación vacía")
-    return tuple(pasos)
+    return pasos
 
 
 def _compilar(p):
@@ -357,6 +350,11 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             return calcular(parametros[1], "duracion", nombre, uid, positivo)
         return muestra_tiempo(parametros,motor.flujo(nombre)) if parametros[1] else parametros[0]
 
+    def saltar(paso, pc, nombre, uid):
+        """Siguiente paso después de un IF o un salto."""
+        cmd, prueba, destino = paso
+        return pc if cmd == "IF" and calcular(prueba, "evaluar", nombre, uid) else destino
+
     def asignar(paso, nombre, uid):
         (clase, indice, entera), expresion = paso
         valor = calcular(expresion, "evaluar", nombre, uid)
@@ -402,6 +400,9 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         while pc < len(pasos):
             cmd, valor, n = pasos[pc]
             pc += 1
+            if cmd in ("IF", "JUMP"):
+                pc = saltar(pasos[pc-1], pc, f"logica:{entidad}:{destino}", uid)
+                continue
             if cmd == "SET":
                 asignar(valor, f"logica:{entidad}:{destino}", uid)
                 continue
@@ -529,8 +530,14 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                         yield
                 if iniciales:
                     atributos[uid] = list(iniciales)
-                for _, paso, _ in logica:
-                    asignar(paso, f"llegada:{a['entidad']}:{l} ({i+1})", uid)
+                pc, flujo = 0, f"llegada:{a['entidad']}:{l} ({i+1})"
+                while pc < len(logica):
+                    paso = logica[pc]
+                    pc += 1
+                    if paso[0] == "SET":
+                        asignar(paso[1], flujo, uid)
+                    else:
+                        pc = saltar(paso, pc, flujo, uid)
                 pendientes[uid] = (None, a["entidad"], motor.reloj, i, None)
                 colas[l][uid] = None
             yield from admitir(l)

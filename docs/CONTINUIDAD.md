@@ -1,3 +1,9 @@
+# Motor 15 sobre Motor 14
+
+Base: 43f52c2, 435 aprobadas y 3 omitidas en Windows. Hacia v1.0.0-alpha.2; la versión visible no cambia. Esquema 12 sin cambios. motor/instrucciones.py divide el texto y genera pasos planos con IF y JUMP; un texto sin IF sigue la división anterior. motor/expresiones.py suma comparaciones y lógica; leer(condicion=True) exige una condición. ui/widgets/logic_editor.py es el editor amplio y usa revisar_textos. FlowDialog.fit fija el alto en un solo paso. En una celda de varias líneas, la tabla abre ese mismo editor. En la nube: 484 aprobadas y 3 omitidas. Comprobado en Windows el 22 de diciembre de 2026, salvo tres ajustes finales de interfaz. Ver docs/PRUEBAS_MOTOR15.md.
+
+Siguiente: segunda colección de figuras y cierre de v1.0.0-alpha.2.
+
 # Motor 14 sobre v1.0.0-alpha.1
 
 Base: cbc00e4, etiqueta v1.0.0-alpha.1, 374 aprobadas y 3 omitidas en Windows. Trabajo hacia v1.0.0-alpha.2; la versión visible no cambia hasta el cierre. Esquema 12: Project.variables y Project.atributos, diccionarios de nombre a {tipo, inicial}. models/simbolos.py valida, renombra y busca usos. motor/expresiones.py compila expresiones sin eval. simulador.tiempo intenta primero _tiempo, así que los tiempos anteriores conservan valores y secuencias aleatorias; solo lo que no reconoce pasa a Lector. Las asignaciones son pasos SET. Contexto da acceso a variables, atributos de la pieza, reloj y ocupación. ui/pages/symbols.py contiene la sección. Ver docs/PRUEBAS_MOTOR14.md. Validado en Windows el 22 de diciembre de 2026, salvo la lista de tipos, ensanchada después de esa prueba. El campo Operación queda corto para varias instrucciones: Motor 15 debe incluir un editor de varias líneas.

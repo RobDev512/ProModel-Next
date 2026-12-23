@@ -301,6 +301,10 @@ class CatalogDelegate(QStyledItemDelegate):
         source = index.data(Qt.UserRole)
         if self.page.locked not in (None, source) or self.page.warning is not None:
             return None
+        if self.page.multiline(index):
+            # F2, doble clic o una tecla: el editor de varias líneas se abre al terminar el evento.
+            QTimer.singleShot(0, self.page, lambda: self.page.start_edit(self.page.table.currentIndex()))
+            return None
         editor = QLineEdit(parent)
         if self.page.key in ("arribos", "procesos"):
             from PySide6.QtWidgets import QCompleter
@@ -384,6 +388,7 @@ class TablePage(QWidget):
 
         self.locked = None
         self.warning = None
+        self.editing_lines = False
         self.key = key
         self.fields = list(CAMPOS_TABLAS[key])
         if key in ("locaciones", "entidades"):
@@ -556,8 +561,28 @@ class TablePage(QWidget):
                 self.set_project(self.project)
                 self.record_changed.emit()
             return
+        if self.multiline(index):
+            self.edit_lines(index)
+            return
         if index.isValid() and self.table.state() != QAbstractItemView.State.EditingState:
             self.table.edit(index)
+
+    def multiline(self, index):
+        return (index.isValid() and self.fields[index.column()] in ("operacion", "logica")
+                and "\n" in (index.data() or ""))
+
+    def edit_lines(self, index):
+        from ..widgets.logic_editor import LogicEditor
+        if self.locked is not None or self.warning is not None or self.editing_lines:
+            return
+        self.editing_lines = True
+        dialog = LogicEditor(self, self.project, index.data(), self.key == "arribos")
+        try:
+            if dialog.exec():
+                self.table.itemDelegate().setModelData(dialog, self.table.model(), index)
+        finally:
+            self.editing_lines = False
+            dialog.deleteLater()
 
     def edit_flow(self, index):
         if index.isValid() and self.project is not None:
