@@ -4,10 +4,11 @@ import re
 from dataclasses import dataclass, field, asdict, fields
 
 from .turnos import vacia as turnos_vacios
+from .escenarios import vacios as escenarios_vacios
 
 
 FORMAT_NAME = "promodel-next"
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 17
 
 
 CAMPOS_TABLAS = {
@@ -68,6 +69,8 @@ class Project:
 
     turnos: dict[str, dict] = field(default_factory=dict)
     disponibilidad: dict[str, object] = field(default_factory=turnos_vacios)
+    escenarios: dict[str, object] = field(default_factory=escenarios_vacios)
+    ciclos: dict[str, dict] = field(default_factory=dict)
 
     def validar_recursos(self):
         if not isinstance(self.recursos, dict):
@@ -190,6 +193,10 @@ class Project:
         validar_moviles(self.moviles, self.recursos, self.redes)
         from .turnos import validar as validar_turnos
         validar_turnos(self.turnos, self.disponibilidad, self.recursos, locations)
+        from .ciclos import validar as validar_ciclos
+        validar_ciclos(self.ciclos)
+        from .escenarios import validar as validar_escenarios
+        validar_escenarios(self)
         if not isinstance(self.graficos, dict) or not self.graficos.keys() <= destinos:
             raise ValueError("Destino gráfico inválido")
         from .graphics import validate
@@ -279,7 +286,7 @@ class Project:
 
         version = data.get("version_esquema")
 
-        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, SCHEMA_VERSION):
+        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, SCHEMA_VERSION):
             raise ValueError(
                 f"Version de esquema no compatible: {version}"
             )
@@ -291,6 +298,14 @@ class Project:
 
         esperados = {campo.name for campo in fields(cls)}
 
+        if version < 17:
+            if contenido.get("ciclos", {}) != {}:
+                raise ValueError("Ciclos en versión anterior")
+            contenido = dict(contenido, ciclos={})
+        if version < 16:
+            if contenido.get("escenarios", escenarios_vacios()) != escenarios_vacios():
+                raise ValueError("Escenarios en versión anterior")
+            contenido = dict(contenido, escenarios=escenarios_vacios())
         if version < 15:
             if contenido.get("turnos", {}) != {} or contenido.get("disponibilidad", turnos_vacios()) != turnos_vacios():
                 raise ValueError("Turnos en versión anterior")

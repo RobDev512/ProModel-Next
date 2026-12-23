@@ -410,6 +410,10 @@ class TablePage(QWidget):
             self.add_button = square_button("Nuevo arribo" if key == "arribos" else "Nueva ruta", "catalog_add")
             self.add_button.clicked.connect(lambda: self.open_flow(None))
             self.add_button.setEnabled(False)
+            if key == "arribos":
+                self.cycles_button = square_button("Ciclos de arribo", "cycle")
+                self.cycles_button.clicked.connect(self.open_cycles)
+                header.addWidget(self.cycles_button)
             header.addWidget(self.add_button)
             layout.addLayout(header)
         else:
@@ -501,6 +505,15 @@ class TablePage(QWidget):
         self.project = None
         note.setWordWrap(True)
         layout.addWidget(note)
+
+    def open_cycles(self):
+        if self.project is None or self.locked is not None or self.warning is not None:
+            return
+        from .cycles import CyclesDialog
+        dialog = CyclesDialog(self, self.project)
+        dialog.changed.connect(self.record_changed)
+        dialog.exec()
+        dialog.deleteLater()
 
     def lock_row(self, source):
         if self.locked is None:

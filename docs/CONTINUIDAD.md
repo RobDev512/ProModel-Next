@@ -1,3 +1,17 @@
+# Cierre de v1.0.0-alpha.4
+
+Base: 52f7941, v1.0.0-alpha.3. Robert pidió hacer alpha 4 en un solo bloque, así que un mismo commit incluye Motor 19 y lo siguiente. Esquema 17: Project.ciclos, en models/ciclos.py; el motor usa el evento ciclo y la clase Ciclo. motor/series.py acumula 240 promedios por medida; simular(series=False) las omite y los escenarios lo usan. io/excel.py escribe .xlsx sin dependencias; Report.book y CompareTab.book arman las hojas. io/recuperacion.py guarda copias en los datos locales de la persona, con un QLockFile por ventana. io/versiones.py elige el release y ui/updates.py descarga y comprueba; REPOSITORIO está ahí. 754 aprobadas y 3 omitidas en Linux y en Windows. Validado en Windows el 23 de diciembre de 2026; tests/conftest.py fija el estilo Fusion, igual que __main__, porque con ventanas reales Qt usaba el de Windows 11; falta abrir un libro exportado en Excel. Ver docs/PRUEBAS_ALPHA4.md.
+
+Para que funcione la actualización: repositorio público, revisado antes en todo su historial, y un release con etiqueta vX.Y.Z y un .exe o .msi. GitHub publica solo la huella SHA-256 de cada archivo.
+
+Siguiente: v1.0.0-beta.1. Sin funciones nuevas: ejecutable e instalador, manual, rendimiento y correcciones.
+
+# Motor 19 sobre v1.0.0-alpha.3
+
+Base: 52f7941, 687 aprobadas y 3 omitidas en Windows. Hacia v1.0.0-alpha.4; la versión visible no cambia. Esquema 16: Project.escenarios, descrito en models/escenarios.py, que también valida, aplica y corrige referencias. motor/estadistica.py calcula la t de Student, intervalos, réplicas sugeridas e indicadores. ui/pages/scenarios.py: Experiment corre los escenarios con el diálogo Progress. window_minimum fija 800 de alto, pedido por Robert. 711 aprobadas y 3 omitidas en Linux. Validado en Windows con el cierre de alpha 4. Ver docs/PRUEBAS_MOTOR19.md.
+
+Siguiente: series de tiempo y exportación a Excel; después, guardado automático y actualización desde la app.
+
 # Cierre de v1.0.0-alpha.3
 
 Base: 671de71, 680 aprobadas y 3 omitidas en Windows. Versión visible 1.0.0-alpha.3 en src/promodel_next/__init__.py; APP_STATUS debe cambiar con ella y tests/test_alpha1.py lo comprueba. Esquema 15 sin cambios. 687 aprobadas y 3 omitidas. Validado en Windows el 23 de diciembre de 2026, incluida una corrida con ventanas reales. Ver docs/PRUEBAS_ALPHA3.md y docs/versions/v1.0.0-alpha.3.md. Robert hace el commit y la etiqueta v1.0.0-alpha.3.

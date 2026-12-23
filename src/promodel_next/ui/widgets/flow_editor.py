@@ -210,6 +210,7 @@ class ArrivalDialog(FlowDialog):
         self.frecuencia = self.line("Frecuencia", row.get("frecuencia", ""), "Por ejemplo e(5)min")
         self.logica = self.line("Lógica", row.get("logica", ""), "Peso = U(2, 5); INC Total")
         self.logica.setToolTip("Asignaciones que se ejecutan al llegar cada pieza. Declara los nombres en Variables y atributos.")
+        self.frecuencia.setToolTip('Tiempo entre arribos, o CICLO "Nombre" para seguir un ciclo de arribo.')
         self.watch(frecuencia=self.frecuencia, logica=self.logica)
         self.frecuencia.setFocus()
 

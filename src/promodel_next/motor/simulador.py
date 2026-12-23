@@ -11,6 +11,8 @@ from ..models.redes import camino, recorrido, red_citada
 from ..models import moviles as movilidad
 from .flota import Flota
 from .paros import Paros
+from .series import Serie
+from ..models import ciclos
 from .expresiones import Contexto, ErrorEvaluacion, ErrorExpresion, Expresion, Lector, Simbolos, Variable
 
 
@@ -49,6 +51,14 @@ def _tiempo(texto, base, *, positivo=False, constante=False):
     if not math.isfinite(valor) or (valor == 0 and (positivo or expo)) or (constante and expo):
         raise ValueError(f"Tiempo inválido: {texto}")
     return valor, bool(expo)
+
+
+class Ciclo:
+    """Frecuencia de un arribo que sigue un ciclo."""
+
+    def __init__(self, p, nombre):
+        self.datos = p.ciclos[ciclos.buscar(p, nombre)]
+        self.duracion = ciclos.duracion(self.datos)
 
 
 def tiempo(texto, base, simbolos=None, *, positivo=False, atributos=True):
@@ -297,6 +307,7 @@ def _compilar(p):
             pila.extend(r[:2] for r in rutas[nodo] if r[1] != "EXIT")
         fuentes.append((_tiempo(a["primera_vez"] or "0", base, constante=True)[0],
                          _entero(a["ocurrencias"], True), _entero(a["cantidad"]),
+                         Ciclo(p, ciclos.citado(a["frecuencia"])) if ciclos.citado(a["frecuencia"]) else
                          leer(f"Frecuencia del arribo de {lugar}", tiempo, a["frecuencia"], base, simbolos,
                               positivo=True, atributos=False), logica))
     if not fuentes:
@@ -352,7 +363,9 @@ def revisar_textos(proyecto, operacion="", movimiento="", frecuencia=None, logic
                 raise ValueError(f"No existe la red «{red_citada(movimiento)}». Créala en Redes de caminos.")
         elif movimiento.strip() and not re.fullmatch(r"\s*MOVE\s+DIST\s+.+", movimiento, re.I):
             tiempo(re.sub(r"^\s*MOVE(?:\s+FOR)?\s+", "", movimiento, flags=re.I), base, simbolos)
-        if frecuencia is not None and frecuencia.strip():
+        if frecuencia is not None and ciclos.citado(frecuencia):
+            ciclos.buscar(proyecto, ciclos.citado(frecuencia))
+        elif frecuencia is not None and frecuencia.strip():
             tiempo(frecuencia, base, simbolos, positivo=True, atributos=False)
         programa_arribo(logica, base, simbolos)
     except ValueError as error:
@@ -371,9 +384,9 @@ def validar(proyecto):
 
 
 def simular(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000,
-            *, cancelar=None, registrar=None):
+            *, cancelar=None, registrar=None, series=True):
     corrida = por_bloques(proyecto, minutos, semilla, calentamiento, limite,
-                          cancelar=cancelar, registrar=registrar)
+                          cancelar=cancelar, registrar=registrar, series=series)
     while True:
         try:
             next(corrida)
@@ -382,7 +395,7 @@ def simular(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000,
 
 
 def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000,
-            *, cancelar=None, registrar=None):
+            *, cancelar=None, registrar=None, series=True):
     """Horizonte total inclusivo. Los promedios temporales excluyen el calentamiento."""
     if not math.isfinite(minutos) or not 0 <= calentamiento < minutos:
         raise ValueError("Se requiere 0 <= calentamiento < minutos.")
@@ -436,6 +449,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             valor = math.trunc(valor)
         if clase == "V":
             variables[indice].poner(motor.reloj, valor)
+            if series:
+                valores[indice].poner(motor.reloj, valor)
         else:
             atributos[uid][indice] = valor
 
@@ -443,7 +458,14 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         area[l] += ocupadas[l] * max(0, motor.reloj - max(ultimo[l], calentamiento))
         ultimo[l] = motor.reloj
         ocupadas[l] += delta
+        if series:
+            contenidos[l].poner(motor.reloj, ocupadas[l])
 
+    if series:
+        en_sistema = Serie(minutos)
+        contenidos = {l: Serie(minutos) for l in capacidad}
+        uso = {n: (Serie(minutos), Serie(minutos)) for n in proyecto.recursos}
+        valores = [Serie(minutos, v.valor) for v in variables]
     reservas = dict.fromkeys(capacidad, 0)
     pendientes = {}
     en_transito = 0
@@ -489,6 +511,9 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     vigilante = Vigilante(capacidad, ocupadas, reservas, colas, recursos, asignados)
 
     def registrar_grupo(nombre):
+        if series:
+            uso[nombre][0].poner(motor.reloj, recursos[nombre].ocupadas)
+            uso[nombre][1].poner(motor.reloj, len(recursos[nombre].cola))
         if hasattr(registrar, "recurso"):
             g = recursos[nombre]
             registrar.recurso(motor.reloj,nombre,g.ocupadas,len(g.cola))
@@ -584,6 +609,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         atributos.pop(uid, None)
         nonlocal salidas, medidas, tiempo_total
         salidas += 1
+        if series:
+            en_sistema.poner(motor.reloj, generadas-salidas)
         por_tipo[salida]["salidas"] += 1
         if motor.reloj >= calentamiento:
             medidas += 1
@@ -702,6 +729,15 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             partir(origen, entidad, inicio, uid, ruta, acompanados[nombres[entidad, origen, ruta[1]]][0])
             yield from admitir(origen)
             return
+        if evento.tipo == "ciclo":
+            i, restantes = evento.datos
+            ciclo = fuentes[i][3]
+            for instante in ciclos.sortear(ciclo.datos, motor.reloj, motor.flujo(f"arribo:{i}")):
+                if instante <= minutos:
+                    motor.programar(instante, "arribo", (i, 1), prioridad=1)
+            if restantes > 1:
+                motor.en(ciclo.duracion, "ciclo", (i, restantes-1))
+            return
         if evento.tipo == "arribo":
             i, restantes = evento.datos
             a = proyecto.arribos[i]
@@ -709,6 +745,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             if generadas + cantidad > limite:
                 raise LimiteEventos("Se excedió el límite de entidades.")
             generadas += cantidad
+            if series:
+                en_sistema.poner(motor.reloj, generadas-salidas)
             por_tipo[a["entidad"]]["generadas"] += cantidad
             l = a["locacion"]
             for uid in range(generadas - cantidad, generadas):
@@ -766,8 +804,9 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             colas[destino][uid] = None
         vigilante.bloquear(uid, origen, entidad, motor.reloj, destinos=opciones)
 
-    for i, (inicio, cantidad, *_) in enumerate(fuentes):
-        motor.programar(inicio, "arribo", (i, cantidad), prioridad=1)
+    for i, (inicio, cantidad, _, frecuencia, _) in enumerate(fuentes):
+        por_ciclo = isinstance(frecuencia, Ciclo)
+        motor.programar(inicio, "ciclo" if por_ciclo else "arribo", (i, cantidad), prioridad=0 if por_ciclo else 1)
     paros.iniciar()
     eventos = 0
     while motor.siguiente and motor.siguiente.instante <= minutos:
@@ -791,7 +830,14 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     for l in capacidad:
         cambiar(l, 0)
     medias = {l: area[l] / (minutos - calentamiento) for l in capacidad}
-    return dict(recursos={n: g.informe(minutos) for n,g in recursos.items()},
+    curvas = {}
+    if series:
+        curvas = {"Piezas en el sistema": en_sistema, **{f"Contenido · {l}": s for l, s in contenidos.items()}}
+        for n, (ocupado, cola) in uso.items():
+            curvas |= {f"En uso · {n}": ocupado, f"Cola · {n}": cola}
+        curvas |= {f"Variable · {n}": s for n, s in zip(proyecto.variables, valores)}
+    return dict(series={n: s.cerrar(minutos) for n, s in curvas.items()},
+                recursos={n: g.informe(minutos) for n,g in recursos.items()},
                 interbloqueos=vigilante.informe(),
                 moviles={n: f.informe() for n, f in flotas.items()},
                 paros=paros.informe(minutos),

@@ -302,10 +302,10 @@ def test_schema_roundtrip_and_migration():
     poner(p, "Prensa", "Uno", ("Falla", "uso", "e(4)hr", "U(10,20)"))
     poner(p, "Operario", "Uno")
     data = p.to_dict()
-    assert data["version_esquema"] == 15 and Project.from_dict(data) == p
+    assert data["version_esquema"] == 17 and Project.from_dict(data) == p
     previo = taller().to_dict()
     previo["version_esquema"] = 14
-    for campo in ("turnos", "disponibilidad"):
+    for campo in ("turnos", "disponibilidad", "escenarios", "ciclos"):
         del previo["proyecto"][campo]
     q = Project.from_dict(previo)
     assert q.turnos == {} and q.disponibilidad == T.vacia()

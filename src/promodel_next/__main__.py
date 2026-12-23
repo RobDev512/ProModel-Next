@@ -1,7 +1,7 @@
 import argparse
 import sys
 
-from PySide6.QtCore import QLibraryInfo, QTranslator
+from PySide6.QtCore import QLibraryInfo, QTimer, QTranslator
 from PySide6.QtWidgets import QApplication
 
 from . import APP_NAME, APP_VERSION
@@ -54,6 +54,8 @@ def main():
         cascade(window)
     if options.modelo:
         window.open_native_path(options.modelo)
+    elif not options.otra_ventana:
+        QTimer.singleShot(0, window, window.offer_recovery)
 
     return app.exec()
 

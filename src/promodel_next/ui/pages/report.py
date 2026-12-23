@@ -3,6 +3,8 @@ import csv
 from statistics import mean
 from PySide6.QtCore import Qt, QRectF
 from ...motor.interbloqueos import describir_pieza
+from ...motor.estadistica import resumir
+from ...io.excel import Porcentaje
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QTableWidget, QTableWidgetItem,
                                QHeaderView, QAbstractItemView, QScrollArea, QLabel, QFrame, QGridLayout)
@@ -95,7 +97,8 @@ class Report(QWidget):
         for col in range(2):
             grid.setColumnStretch(col,1)
 
-    def load(self, rows):
+    def load(self, rows, level=95):
+        self.level = level
         headers = ("Entidad","Salidas","Media (min)","Generadas","Medidas","Total (min)")
         self.rows = rows
         self.data = [headers]
@@ -149,7 +152,10 @@ class Report(QWidget):
         yield ("Réplica","Generadas","Salidas","Externas","En tránsito","Media (min)")
         for i,r in enumerate(self.rows,1):
             yield (i,r["generadas"],r["salidas"],r["externas"],r["en_transito"],fmt(r["tiempo_medio"]))
-
+        if len(self.rows) > 1:
+            yield (f"Confianza {self.level} %","Media","± intervalo","Desviación","Mínimo","Máximo")
+            for key,d in resumir(self.rows,self.level).items():
+                yield (key[1],*(fmt(d[k]) for k in ("media","mitad","desviacion","minimo","maximo")))
         if self.rows[0].get("recursos"):
             yield ("Réplica","Recurso","Unidades","Capturas","Liberaciones","Libres al fin","En cola al fin","Espera media (min)","Utilización")
             for i,r in enumerate(self.rows,1):
@@ -185,6 +191,53 @@ class Report(QWidget):
                     for p in case["piezas"]:
                         yield (i,n,fmt(case["minuto"]),f"{p['entidad']} {p['pieza']}",p["locacion"],
                                *describir_pieza(p),fmt(p["desde"]))
+
+    def book(self, job):
+        """Hojas de Excel con números sin redondear."""
+        rows, percent = self.rows, Porcentaje
+        minutes = lambda v: None if v is None else float(v)
+        sheets = [("Resumen", [("Dato", "Valor"), ("Modelo", job.project.nombre), ("Ejecución", job.label), ("Duración (min)", float(job.minutes)),
+                               ("Calentamiento (min)", float(job.warm)), ("Semilla inicial", job.seed), ("Réplicas", len(rows)),
+                               ("Generadas", sum(r["generadas"] for r in rows)), ("Salidas", sum(r["salidas"] for r in rows))])]
+        if len(rows) > 1:
+            sheets.append(("Intervalos", [("Indicador", f"Media ({self.level} % de confianza)", "Límite inferior", "Límite superior", "Desviación", "Mínimo", "Máximo")] + [
+                (k[1], float(d["media"]), float(d["media"]-d["mitad"]), float(d["media"]+d["mitad"]), float(d["desviacion"]), float(d["minimo"]), float(d["maximo"]))
+                for k, d in resumir(rows, self.level).items()]))
+        each = lambda f: [line for i, r in enumerate(rows, 1) for line in f(i, r)]
+        sheets.append(("Réplicas", [("Réplica", "Semilla", "Generadas", "Salidas", "Externas", "En tránsito", "Medidas", "Tiempo medio (min)")] + each(
+            lambda i, r: [(i, job.seed+i-1, r["generadas"], r["salidas"], r["externas"], r["en_transito"], r["salidas_medidas"], minutes(r["tiempo_medio"]))])))
+        sheets.append(("Entidades", [("Réplica", "Entidad", "Generadas", "Salidas", "Medidas", "Tiempo medio (min)")] + each(
+            lambda i, r: [(i, n, e["generadas"], e["salidas"], e["medidas"], e["tiempo"]/e["medidas"] if e["medidas"] else None) for n, e in r["entidades"].items()])))
+        sheets.append(("Locaciones", [("Réplica", "Locación", "Contenido medio", "Contenido final", "Utilización", "Traslados", "Viaje total (min)")] + each(
+            lambda i, r: [(i, n, float(v), r["ocupacion_final"][n], percent(r["utilizacion"][n]) if n in r["utilizacion"] else "Sin límite",
+                           r["traslados"][n], float(r["minutos_traslado"][n])) for n, v in r["ocupacion_media"].items()])))
+        if rows[0]["recursos"]:
+            sheets.append(("Recursos", [("Réplica", "Recurso", "Unidades", "Capturas", "Utilización", "Espera media (min)", "En cola al fin")] + each(
+                lambda i, r: [(i, n, g["unidades"], g["capturas"], percent(g["utilizacion"]), minutes(g["espera_media"]), g["en_cola"]) for n, g in r["recursos"].items()])))
+        if rows[0]["moviles"]:
+            sheets.append(("Recursos móviles", [("Réplica", "Recurso", "Viajes con carga", "Con carga", "Va por piezas", "Regresa a base", "Distancia")] + each(
+                lambda i, r: [(i, n, m["viajes"], *(percent(m[k]) for k in ("cargado", "vacio", "regreso")), float(m["distancia"])) for n, m in r["moviles"].items()])))
+        if rows[0]["paros"]:
+            sheets.append(("Turnos y fallas", [("Réplica", "Elemento", "Tipo", "Disponible", "Fuera de turno", "En falla", "Fallas", "Uso del tiempo disponible")] + each(
+                lambda i, r: [(i, f["nombre"], f["tipo"], *(percent(f[k]) for k in ("disponible", "turno", "falla")), f["fallas"],
+                               None if f["uso"] is None else percent(f["uso"])) for f in r["paros"]])))
+        if any(rows[0]["redes"].values()):
+            sheets.append(("Redes", [("Réplica", "Red", "Tramo", "Distancia", "Recorridos", "Piezas en promedio")] + each(
+                lambda i, r: [(i, n, t["tramo"], float(t["distancia"]), t["recorridos"], float(t["ocupacion"])) for n, red in r["redes"].items() for t in red])))
+        if rows[0]["variables"]:
+            sheets.append(("Variables", [("Réplica", "Variable", "Media", "Mínimo", "Máximo", "Final", "Cambios")] + each(
+                lambda i, r: [(i, n, *(float(v[k]) for k in ("media", "minimo", "maximo", "final")), v["cambios"]) for n, v in r["variables"].items()])))
+        if any(r["interbloqueos"]["casos"] for r in rows):
+            sheets.append(("Interbloqueos", [("Réplica", "Caso", "Minuto", "Pieza", "Locación", "Retiene", "Espera", "Desde (min)")] + each(
+                lambda i, r: [(i, n, float(c["minuto"]), f"{p['entidad']} {p['pieza']}", p["locacion"], *describir_pieza(p), float(p["desde"]))
+                              for n, c in enumerate(r["interbloqueos"]["casos"], 1) for p in c["piezas"]])))
+        names = list(rows[0]["series"])
+        if names:
+            count = len(rows[0]["series"][names[0]])
+            title = "Series (promedio)" if len(rows) > 1 else "Series"
+            sheets.append((title, [("Minuto", *names)] + [
+                (job.minutes*(k+.5)/count, *(sum(r["series"][n][k] for r in rows)/len(rows) for n in names)) for k in range(count)]))
+        return sheets
 
     def export(self,path,detail=False):
         with open(path,"w",encoding="utf-8-sig",newline="") as out:

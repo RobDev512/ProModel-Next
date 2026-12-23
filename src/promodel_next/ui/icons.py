@@ -115,6 +115,18 @@ ICONS = {
                  a3 3 0 0 0 0 6h10"/>
     """,
 
+    "scenarios": """
+        <path d="M4 20V10M10 20V4M16 20v-7"/>
+        <path d="M2 20h20M20 17v-3M20 9v-1"/>
+    """,
+
+    "cycle": """
+        <path d="M4 12a8 8 0 0 1 14-5l2 2"/>
+        <path d="M20 4v5h-5"/>
+        <path d="M20 12a8 8 0 0 1-14 5l-2-2"/>
+        <path d="M4 20v-5h5"/>
+    """,
+
     "shifts": """
         <circle cx="12" cy="12" r="9"/>
         <path d="M12 7v5l3.5 2"/>

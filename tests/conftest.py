@@ -34,6 +34,14 @@ def windows_fonts():
     yield app
 
 
+@pytest.fixture(scope="session", autouse=True)
+def app_style(windows_fonts):
+    """El mismo estilo que fija __main__: con ventanas reales Qt usaría el de Windows 11, con filas más altas."""
+    app = QApplication.instance() or QApplication([])
+    app.setStyle("Fusion")
+    yield
+
+
 @pytest.hookimpl(optionalhook=True)
 def pytest_xdist_auto_num_workers(config):
     """Con -n auto usa como máximo ocho procesos: más ya no ayudan y ocupan memoria."""
@@ -47,7 +55,11 @@ def isolated_settings(tmp_path_factory):
     path = str(tmp_path_factory.mktemp("ajustes")/"ajustes.ini")
     original = main_window.QSettings
     main_window.QSettings = lambda *_: QSettings(path, QSettings.Format.IniFormat)
+    from src.promodel_next.io import recuperacion
+    copies, folder = recuperacion.carpeta, tmp_path_factory.mktemp("copias")
+    recuperacion.carpeta = lambda: folder
     yield
+    recuperacion.carpeta = copies
     main_window.QSettings = original
 
 

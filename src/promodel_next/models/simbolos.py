@@ -6,6 +6,8 @@ los citan por nombre, sin distinguir mayúsculas; al renombrar se actualizan.
 import math
 import re
 
+from . import escenarios
+
 TIPOS = ("Entera", "Real")
 UNIDADES = ("d dia día días dias s seg segundo segundos m min minuto minutos h hr hora horas").split()
 DISTRIBUCIONES = ("E", "U", "TRI", "N", "GAMMA", "WEIBULL", "LOGN")
@@ -107,7 +109,11 @@ def actualizar(proyecto, clase, anterior, nombre, tipo="Real", inicial=0):
         for tabla, campo in CAMPOS:
             for fila in getattr(proyecto, tabla):
                 fila[campo] = patron.sub(lambda m: m[0] if m[0].startswith('"') else nombre, fila[campo])
+        escenarios.corregir_textos(proyecto, lambda t: patron.sub(lambda m: m[0] if m[0].startswith('"') else nombre, t))
+        if clase == "variables":
+            escenarios.renombrar(proyecto, clase, anterior, nombre)
     setattr(proyecto, clase, nuevo)
+    escenarios.limpiar(proyecto)
 
 
 def renombrar_locacion(proyecto, anterior, nombre):
@@ -117,3 +123,4 @@ def renombrar_locacion(proyecto, anterior, nombre):
     for tabla, campo in CAMPOS:
         for fila in getattr(proyecto, tabla):
             fila[campo] = patron.sub(lambda m: m[1] + cita + m[2], fila[campo])
+    escenarios.corregir_textos(proyecto, lambda t: patron.sub(lambda m: m[1] + cita + m[2], t))

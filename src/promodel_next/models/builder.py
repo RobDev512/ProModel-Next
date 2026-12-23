@@ -4,6 +4,7 @@ from uuid import uuid4
 from .project import CAMPOS_TABLAS
 from .redes import quitar_locacion
 from .simbolos import renombrar_locacion
+from .escenarios import limpiar
 
 REFERENCIAS = {
     "locaciones": ("locacion", "destino"),
@@ -81,6 +82,7 @@ def eliminar(project, tabla, indice):
     project.graficos.pop(rows[indice]["id"], None)
     project.figuras.pop(rows[indice]["id"], None)
     del rows[indice]
+    limpiar(project)
 
 
 # ==================================================
@@ -160,6 +162,7 @@ def eliminar_arribo(project, indice):
     row = project.arribos[indice]
     project.posiciones_graficas.pop(f"arrival:{row['id']}", None)
     del project.arribos[indice]
+    limpiar(project)
 
 
 def editar_proceso(project, indice, entidad, locacion, destino, operacion="",
@@ -195,5 +198,6 @@ def editar_proceso(project, indice, entidad, locacion, destino, operacion="",
 
 def eliminar_proceso(project, indice):
     del project.procesos[indice]
+    limpiar(project)
     _limpiar_exit(project)
 

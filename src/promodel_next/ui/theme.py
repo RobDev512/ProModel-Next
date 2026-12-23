@@ -169,6 +169,48 @@ QToolButton {
     padding: 8px;
 }
 
+QToolBar#mainTools {
+    padding: 5px 8px;
+}
+
+QToolBar#mainTools QToolButton {
+    padding: 0px;
+    min-width: 34px;
+    max-width: 34px;
+    min-height: 34px;
+    max-height: 34px;
+    background: @surface@;
+    border: 1px solid @border@;
+    border-radius: 7px;
+}
+
+QToolBar#mainTools QToolButton:hover {
+    background: @hover@;
+    border-color: @accent@;
+}
+
+QToolBar#mainTools QToolButton:disabled {
+    background: transparent;
+}
+
+QListWidget#cycleList {
+    background: @surface@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+    padding: 4px;
+    outline: none;
+}
+
+QListWidget#cycleList::item {
+    padding: 7px 8px;
+    border-radius: 6px;
+}
+
+QListWidget#cycleList::item:selected {
+    background: @selection@;
+    color: @selected_text@;
+}
+
 QToolButton:hover {
     background: @hover@;
     border-color: @border@;
@@ -193,7 +235,7 @@ QListWidget#navigation {
 QListWidget#navigation::item {
     border: 1px solid transparent;
     border-radius: 7px;
-    padding: 8px 10px;
+    padding: 6px 10px;
     min-height: 22px;
     margin: 0;
 }

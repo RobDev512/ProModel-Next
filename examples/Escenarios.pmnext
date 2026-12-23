@@ -1,0 +1,320 @@
+{
+    "formato": "promodel-next",
+    "version_esquema": 16,
+    "proyecto": {
+        "nombre": "Taller · Escenarios",
+        "descripcion": "Demuestra Motor 19. Compara uno, dos y tres montacargas, y qué pasa si llegan más piezas.",
+        "unidades_tiempo": "Minutos",
+        "unidades_distancia": "Pies",
+        "duracion": null,
+        "unidad_duracion": "",
+        "entidades": [
+            {
+                "nombre": "Pieza",
+                "velocidad": "150",
+                "estadisticas": "",
+                "costos": "",
+                "id": "4dad2986ce8349606a06e9ab85a0bcc1"
+            }
+        ],
+        "locaciones": [
+            {
+                "nombre": "Recepcion",
+                "capacidad": "INF",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "2cb85f3f4a24e39a5d998017f5e2fc57"
+            },
+            {
+                "nombre": "Corte",
+                "capacidad": "2",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "8a4996efb447c0ceb48438b5c41f9dfd"
+            },
+            {
+                "nombre": "Ensamble",
+                "capacidad": "2",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "eae0d2c11c339464473d212ba950666d"
+            },
+            {
+                "nombre": "Embarque",
+                "capacidad": "INF",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "d0b0090d625909923fb81d2706e55426"
+            }
+        ],
+        "arribos": [
+            {
+                "entidad": "Pieza",
+                "locacion": "Recepcion",
+                "cantidad": "1",
+                "primera_vez": "0",
+                "ocurrencias": "INF",
+                "frecuencia": "e(6)min",
+                "logica": "",
+                "id": "dc159e6a409c38f26b68b48ebf13c171"
+            }
+        ],
+        "procesos": [
+            {
+                "entidad": "Pieza",
+                "locacion": "Recepcion",
+                "operacion": "WAIT 1 min",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "Corte",
+                "regla": "FIRST 1",
+                "movimiento": "MOVE WITH Montacargas THEN FREE",
+                "id": "a3f96f0e51436d1fcd68615c80690847"
+            },
+            {
+                "entidad": "Pieza",
+                "locacion": "Corte",
+                "operacion": "WAIT U(3, 5) min",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "Ensamble",
+                "regla": "FIRST 1",
+                "movimiento": "MOVE WITH Montacargas THEN FREE",
+                "id": "b969ec07f1f83a79af371d87d8a8f065"
+            },
+            {
+                "entidad": "Pieza",
+                "locacion": "Ensamble",
+                "operacion": "WAIT TRI(5, 7, 10) min",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "Embarque",
+                "regla": "FIRST 1",
+                "movimiento": "MOVE WITH Montacargas THEN FREE",
+                "id": "8d1a6bffff9a39142335e9e266cea9fa"
+            },
+            {
+                "entidad": "Pieza",
+                "locacion": "Embarque",
+                "operacion": "WAIT 2 min",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "EXIT",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "caa7e9bfd00724a123cf493f0febddf8"
+            }
+        ],
+        "origen": "nativo",
+        "archivo_origen": "",
+        "importacion_parcial": false,
+        "graficos": {},
+        "figuras": {
+            "4dad2986ce8349606a06e9ab85a0bcc1": "box",
+            "2cb85f3f4a24e39a5d998017f5e2fc57": "dock",
+            "8a4996efb447c0ceb48438b5c41f9dfd": "saw",
+            "eae0d2c11c339464473d212ba950666d": "station",
+            "d0b0090d625909923fb81d2706e55426": "truck"
+        },
+        "posiciones_graficas": {
+            "exit:0": [
+                -312.0,
+                336.0
+            ],
+            "location:2cb85f3f4a24e39a5d998017f5e2fc57": [
+                0.0,
+                0.0
+            ],
+            "location:8a4996efb447c0ceb48438b5c41f9dfd": [
+                432.0,
+                0.0
+            ],
+            "location:eae0d2c11c339464473d212ba950666d": [
+                432.0,
+                336.0
+            ],
+            "location:d0b0090d625909923fb81d2706e55426": [
+                0.0,
+                336.0
+            ],
+            "arrival:dc159e6a409c38f26b68b48ebf13c171": [
+                -312.0,
+                0.0
+            ]
+        },
+        "recursos": {
+            "Montacargas": 2
+        },
+        "variables": {},
+        "atributos": {},
+        "decoraciones": [],
+        "redes": {
+            "Pasillo": {
+                "escala": 20.0,
+                "nodos": {
+                    "N1": [
+                        108.0,
+                        156.0
+                    ],
+                    "N2": [
+                        108.0,
+                        192.0
+                    ],
+                    "N3": [
+                        540.0,
+                        192.0
+                    ],
+                    "N4": [
+                        540.0,
+                        156.0
+                    ],
+                    "N5": [
+                        540.0,
+                        240.0
+                    ],
+                    "N6": [
+                        540.0,
+                        276.0
+                    ],
+                    "N7": [
+                        108.0,
+                        240.0
+                    ],
+                    "N8": [
+                        108.0,
+                        276.0
+                    ]
+                },
+                "tramos": [
+                    {
+                        "desde": "N1",
+                        "hasta": "N2",
+                        "distancia": 30.0,
+                        "auto": true,
+                        "doble": true,
+                        "factor": 1.0
+                    },
+                    {
+                        "desde": "N2",
+                        "hasta": "N3",
+                        "distancia": 360.0,
+                        "auto": true,
+                        "doble": false,
+                        "factor": 1.0
+                    },
+                    {
+                        "desde": "N3",
+                        "hasta": "N4",
+                        "distancia": 30.0,
+                        "auto": true,
+                        "doble": true,
+                        "factor": 1.0
+                    },
+                    {
+                        "desde": "N3",
+                        "hasta": "N5",
+                        "distancia": 40.0,
+                        "auto": true,
+                        "doble": true,
+                        "factor": 1.0
+                    },
+                    {
+                        "desde": "N5",
+                        "hasta": "N6",
+                        "distancia": 30.0,
+                        "auto": true,
+                        "doble": true,
+                        "factor": 0.5
+                    },
+                    {
+                        "desde": "N5",
+                        "hasta": "N7",
+                        "distancia": 360.0,
+                        "auto": true,
+                        "doble": false,
+                        "factor": 1.0
+                    },
+                    {
+                        "desde": "N7",
+                        "hasta": "N8",
+                        "distancia": 30.0,
+                        "auto": true,
+                        "doble": true,
+                        "factor": 1.0
+                    },
+                    {
+                        "desde": "N2",
+                        "hasta": "N7",
+                        "distancia": 40.0,
+                        "auto": true,
+                        "doble": true,
+                        "factor": 1.0
+                    }
+                ],
+                "accesos": {
+                    "2cb85f3f4a24e39a5d998017f5e2fc57": "N1",
+                    "8a4996efb447c0ceb48438b5c41f9dfd": "N4",
+                    "eae0d2c11c339464473d212ba950666d": "N6",
+                    "d0b0090d625909923fb81d2706e55426": "N8"
+                }
+            }
+        },
+        "moviles": {
+            "Montacargas": {
+                "red": "Pasillo",
+                "base": "N7",
+                "cargado": 250.0,
+                "vacio": 350.0,
+                "recoger": 0.3,
+                "dejar": 0.3,
+                "regresa": true,
+                "figura": "forklift"
+            }
+        },
+        "turnos": {},
+        "disponibilidad": {
+            "inicio": [
+                0,
+                480
+            ],
+            "locaciones": {},
+            "recursos": {}
+        },
+        "escenarios": {
+            "parametros": [
+                [
+                    "recursos",
+                    "Montacargas",
+                    "unidades"
+                ],
+                [
+                    "arribos",
+                    "dc159e6a409c38f26b68b48ebf13c171",
+                    "frecuencia"
+                ]
+            ],
+            "casos": {
+                "Un montacargas": [
+                    "1",
+                    ""
+                ],
+                "Tres montacargas": [
+                    "3",
+                    ""
+                ],
+                "Más demanda": [
+                    "",
+                    "e(5)min"
+                ]
+            }
+        }
+    }
+}

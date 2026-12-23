@@ -43,7 +43,8 @@ def test_replicas(window):
     assert table.item(0, 2).text() == "94"
     assert table.item(2, 0).text() == "44"
     w.run_simulation()
-    assert len(w.results.dashboard.tables) == 3
+    assert len(w.results.dashboard.tables) == 4  # Con varias réplicas se agregan los intervalos.
+    assert w.results.dashboard.tables[3].horizontalHeaderItem(2).text() == "Intervalo"
 
 
 def test_calentamiento(window):

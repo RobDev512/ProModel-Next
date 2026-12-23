@@ -17,6 +17,7 @@ from .dashboard import Dashboard
 from .visual_controls import Switch
 from ..widgets.gallery import Selector
 from ...motor.simulador import por_bloques, validar, Cancelada
+from ...motor.estadistica import NIVELES, replicas_para, resumir
 from ...motor.interbloqueos import describir, describir_pieza
 from ..widgets.controls import Stepper, square_button
 
@@ -296,7 +297,7 @@ class SimulationPage(QWidget):
         self.hint.setWordWrap(True)
         layout.addWidget(self.hint)
         form = QFormLayout()
-        form.setVerticalSpacing(12)
+        form.setVerticalSpacing(8)
         self.duration = Stepper(1, 10000000, 480, label="duración")
         self.unit = Selector()
         for label, scale in (("Minutos", 1), ("Horas", 60), ("Segundos", 1/60), ("Días", 1440)):
@@ -306,6 +307,10 @@ class SimulationPage(QWidget):
         self.count = Stepper(1, 100, 1, label="réplicas")
         for field in (self.duration, self.warm, self.seed, self.count):
             field.field.setValidator(QRegularExpressionValidator(QRegularExpression("[0-9]{1,10}"), field))
+        self.level = Selector()
+        for value in NIVELES:
+            self.level.addItem(f"{value} %", value)
+        self.level.setToolTip("Confianza de los intervalos entre réplicas y entre escenarios.")
         self.run_name = QLineEdit()
         self.run_name.setPlaceholderText("Escenario base")
         self.run_name.setMaxLength(60)
@@ -315,6 +320,7 @@ class SimulationPage(QWidget):
         form.addRow("Calentamiento incluido", self.warm)
         form.addRow("Semilla inicial", self.seed)
         form.addRow("Réplicas", self.count)
+        form.addRow("Nivel de confianza", self.level)
         self.record = Switch("Registrar animación de todas las réplicas")
         self.record.setToolTip("Las trazas grandes usan archivos temporales hasta cerrar los resultados.")
         self.paused = Switch("Abrir animación en pausa")
@@ -334,7 +340,7 @@ class SimulationPage(QWidget):
         self.paused.setText("Iniciar la reproducción posterior en pausa")
         self.record.setText("Registrar movimientos de todas las réplicas")
         self.initial.setText("Pausar al inicio de la animación en vivo")
-        self.export.setText("Elegir dónde guardar el CSV al finalizar")
+        self.export.setText("Elegir dónde guardar los resultados al finalizar")
         panels = QHBoxLayout()
         panels.setSpacing(18)
         def section(name):
@@ -390,6 +396,7 @@ class SimulationPage(QWidget):
         self.adapt.setChecked(True)
         self.paused.setChecked(True)
         self.unit.setCurrentIndex(0)
+        self.level.setCurrentIndex(NIVELES.index(95))
         for field, value in ((self.duration, 480), (self.warm, 0), (self.seed, 42), (self.count, 1)):
             field.setValue(value)
         if project is None:
@@ -415,6 +422,31 @@ class SimulationPage(QWidget):
         box.setAttribute(Qt.WA_DeleteOnClose)
         box.open()
 
+    def experiment(self, project, page):
+        """Corre los escenarios con la configuración de esta sección."""
+        from .scenarios import Experiment
+        self.message.clear()
+        try:
+            for field in (self.duration, self.warm, self.seed, page.replicas):
+                field.commit_text()
+            if self.warm.value() >= self.duration.value():
+                raise ValueError("El calentamiento debe ser menor que la duración total.")
+            scale = self.unit.currentData()
+            job = Experiment(project, self.duration.value()*scale, self.warm.value()*scale, self.seed.value(), page.replicas.value())
+        except (ValueError, KeyError, TypeError) as exc:
+            self.report_error(f"Revisa los escenarios. {exc}")
+            return False
+        dialog = Progress(self.window(), job)
+        dialog.status.setText(f"Simulando {len(job.names)} escenarios…")
+        dialog.exec()
+        dialog.deleteLater()
+        if job.error or len(job.rows) != job.count:
+            if job.error and "cancelada" not in job.error:
+                self.report_error(job.error)
+            return False
+        page.finish(job, self.level.currentData())
+        return True
+
     def execute(self, project, results):
         self.message.clear()
         try:
@@ -431,6 +463,7 @@ class SimulationPage(QWidget):
                        self.seed.value(), self.count.value())
         if not self.record.isChecked():
             job.trace = None
+        job.level = self.level.currentData()
         job.label = self.run_name.text().strip() or "Escenario base"
         job.adaptive = self.adapt.isChecked()
         job.live = self.live.isChecked() and job.trace is not None
@@ -455,7 +488,7 @@ class SimulationPage(QWidget):
         jams = any(r["interbloqueos"]["casos"] for r in job.rows)
         self.message.setText("Corrida finalizada con interbloqueos. Consulta Resultados." if jams else "Corrida finalizada. Consulta Resultados.")
         if self.export.isChecked():
-            results.save_csv()
+            results.save_file()
         return True
 
 
@@ -497,13 +530,16 @@ class ResultsPage(QWidget):
         self.views.addWidget(self.dashboard)
         self.views.addWidget(self.replay)
         self.views.addWidget(self.report)
-        for index, label in enumerate(("Resumen", "Gráficas", "Animación", "Tablas")):
+        from .series import SeriesView
+        self.series = SeriesView()
+        self.views.addWidget(self.series)
+        for index, label in enumerate(("Resumen", "Gráficas", "Animación", "Tablas", "Series")):
             button = QPushButton(label)
             button.setCheckable(True)
             button.setStyleSheet("QPushButton:checked {background:#245695;color:white;}")
             button.clicked.connect(lambda _, i=index: self.switch(i))
             self.buttons.append(button)
-            buttons.insertWidget((0, 1, 2, 1)[index], button)
+            buttons.insertWidget((0, 1, 2, 1, 3)[index], button)
         buttons.addStretch()
         animation = self.buttons[2]
         buttons.removeWidget(animation)
@@ -511,8 +547,9 @@ class ResultsPage(QWidget):
         animation.setIcon(make_icon("play","#ffffff"))
         animation.setStyleSheet("QPushButton{background:#126a79;color:white;font-weight:600;padding:9px 20px} QPushButton:hover,QPushButton:checked{background:#178699} QPushButton:disabled{background:#334155;color:#96a7bb}")
         buttons.addWidget(animation)
-        save = QPushButton("Exportar CSV")
-        save.clicked.connect(self.save_csv)
+        save = QPushButton("Exportar")
+        save.setToolTip("Excel con todas las tablas y series, o CSV.")
+        save.clicked.connect(self.save_file)
         buttons.addWidget(save)
         layout.addWidget(self.modes)
         layout.addWidget(self.views, 1)
@@ -521,22 +558,30 @@ class ResultsPage(QWidget):
         layout.addWidget(self.note)
         self.clear()
 
-    def save_csv(self):
-        path,kind = QFileDialog.getSaveFileName(self,"Guardar resultados","Resultados.csv","Indicadores CSV (*.csv);;Detalle CSV (*.csv)")
+    def save_file(self):
+        path,kind = QFileDialog.getSaveFileName(self,"Guardar resultados","Resultados","Excel (*.xlsx);;Indicadores CSV (*.csv);;Detalle CSV (*.csv)")
         if path:
+            from pathlib import Path
+            suffix = ".xlsx" if kind.startswith("Excel") else ".csv"
+            if Path(path).suffix.lower() != suffix:
+                path += suffix
             try:
-                self.report.export(path,kind.startswith("Detalle"))
+                if suffix == ".xlsx":
+                    from ...io.excel import guardar
+                    guardar(path, self.report.book(self.job))
+                else:
+                    self.report.export(path,kind.startswith("Detalle"))
             except OSError as exc:
                 QMessageBox.warning(self,"Error de escritura",str(exc))
 
     def switch(self, index):
         self.report.kpi.setVisible(index==0)
-        self.views.setCurrentIndex(2 if index in (0,1) else int(index == 2))
+        self.views.setCurrentIndex(3 if index == 4 else 2 if index in (0,1) else int(index == 2))
         if index==3:
             self.dashboard.arrange()
         for i, button in enumerate(self.buttons):
             button.setChecked(index == i)
-        self.note.setVisible(index != 2)
+        self.note.setVisible(index not in (2, 4))
         if index != 2:
             self.replay.pause()
 
@@ -555,7 +600,7 @@ class ResultsPage(QWidget):
     def check(self, project):
         if self.source is not None and (project is None or any(
                 getattr(project, k) != getattr(self.source, k)
-                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "variables", "atributos", "redes", "moviles", "turnos", "disponibilidad", "unidades_tiempo", "nombre"))):
+                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "variables", "atributos", "redes", "moviles", "turnos", "disponibilidad", "ciclos", "unidades_tiempo", "nombre"))):
             self.clear()
             self.caption.setText("El modelo cambió. Vuelve a ejecutar con F5.")
 
@@ -609,7 +654,9 @@ class ResultsPage(QWidget):
     def render(self, job):
         self.clear()
         self.source = job.project
+        self.job = job
         rows = job.rows
+        self.series.load(job)
         self.caption.setText(f"{job.label}   ·   {job.project.nombre}   ·   {job.minutes:g} min   ·   "
                              f"Calentamiento {job.warm:g} min   ·   {job.count} réplica(s)   ·   "
                              f"Semilla inicial {job.seed}")
@@ -643,11 +690,19 @@ class ResultsPage(QWidget):
         self.table("Réplicas", ["Semilla", "Generadas", "Salidas", "Externas al fin", "En tránsito", "Medidas", "Media (min)"],
                    [(job.seed+i, r["generadas"], r["salidas"], r["externas"], r["en_transito"], r["salidas_medidas"],
                      number(r["tiempo_medio"])) for i, r in enumerate(rows)])
+        if len(rows) > 1:
+            level = getattr(job, "level", 95)
+            self.table(f"Intervalos de confianza al {level} % entre {len(rows)} réplicas",
+                       ["Indicador", "Media", "Intervalo", "± %", "Desviación", "Mínimo", "Máximo", "Réplicas para ±5 %"],
+                       [(k[1], number(d["media"]), f"{number(d['media']-d['mitad'])} a {number(d['media']+d['mitad'])}",
+                         f"{100*d['mitad']/abs(d['media']):.1f} %" if d["media"] else "—", number(d["desviacion"]),
+                         number(d["minimo"]), number(d["maximo"]), replicas_para(d, level) or "—")
+                        for k, d in resumir(rows, level).items()])
         self.note.setText("Los conteos suman todas las réplicas. El tiempo medio incluye la espera externa "
                           "de cada salida medida. La utilización incluye bloqueo. — indica que no hubo salidas medidas.")
         self.views.show()
         self.modes.show()
-        self.report.load(rows)
+        self.report.load(rows, getattr(job, "level", 95))
         if any(r["movimiento"].strip() or r["regla"].strip().upper() not in ("", "FIRST 1")
                for r in job.project.procesos):
             self.table("Rutas · traslados iniciados", ["Ruta", "Total", "Media por réplica"],

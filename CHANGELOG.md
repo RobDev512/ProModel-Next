@@ -8,6 +8,48 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+## [1.0.0-alpha.4] - 2026-12-23
+
+Análisis y seguridad del trabajo. Última alpha antes de las betas. Ver [notas de la versión](docs/versions/v1.0.0-alpha.4.md).
+
+### Ciclos de arribo
+
+- En Arribos, Ciclos de arribo reparte las llegadas en tramos que se repiten, con cantidad fija o al azar (Poisson) y una gráfica de llegadas por hora. Un arribo lo usa con la frecuencia `CICLO "Nombre"`.
+- Esquema 17, con migración automática. Ejemplo `HoraPico.pmnext`.
+
+### Series de tiempo
+
+- Resultados › Series muestra cómo cambian las piezas en el sistema, el contenido de cada locación, el uso y la cola de cada recurso y las variables. Con varias réplicas dibuja el promedio y la banda entre la más baja y la más alta.
+
+### Excel
+
+- Exportar guarda un libro de Excel con todas las tablas, los intervalos y las series, con números sin redondear. También en Escenarios. Los CSV siguen disponibles. No requiere Excel ni paquetes nuevos.
+
+### Guardado automático
+
+- Cada minuto se guarda una copia aparte del modelo con cambios. Si la app se cierra de golpe, al abrirla ofrece recuperarlo. El archivo de la persona no cambia hasta que guarda. Se puede apagar en Archivo.
+
+### Actualizaciones
+
+- Ayuda › Buscar actualizaciones consulta los releases de GitHub solo cuando se pide, muestra las notas y descarga el instalador, que se abre solo si su huella SHA-256 coincide. Requiere que el repositorio sea público y que el release tenga instalador, previsto en las betas.
+
+### Barra de herramientas
+
+- Los botones son cuadrados y solo con icono; el nombre y el atajo aparecen en la ayuda emergente.
+
+### Motor 19 · Escenarios e intervalos de confianza
+
+- Sección Escenarios: una tabla donde cada columna es un escenario y cada fila un dato que cambia (unidades, capacidad, frecuencia y cantidad de arribo, operación o valor inicial). Una celda vacía conserva el valor del modelo.
+- Ejecutar escenarios corre todos con las mismas semillas y compara cualquier indicador, con gráfica, intervalo de la diferencia y conclusión: sube, baja o sin diferencia clara. Se exporta a CSV.
+- Con varias réplicas, Resultados y el CSV de detalle muestran intervalos de confianza al 90, 95 o 99 % y las réplicas aproximadas para llegar a ±5 %.
+- Al renombrar o eliminar recursos, variables, locaciones, arribos o rutas se actualizan los escenarios.
+- Esquema 16, con migración automática. Los modelos existentes dan los mismos resultados. Ejemplo `Escenarios.pmnext`.
+
+### Ventana
+
+- El alto mínimo es de 800 puntos cuando la pantalla tiene ese espacio.
+- El menú lateral junta un poco sus renglones para que quepan todas las secciones.
+
 ## [1.0.0-alpha.3] - 2026-12-23
 
 Movimiento y disponibilidad. Reúne Motor 16, Motor 17, Motor 18 y el control de velocidad de la animación. Ver [notas de la versión](docs/versions/v1.0.0-alpha.3.md).

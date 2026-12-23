@@ -4,7 +4,7 @@ import sys
 from math import ceil, hypot, isfinite
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, Qt, QSettings, QSize
+from PySide6.QtCore import QTimer, QRectF, Qt, QSettings, QSize
 from PySide6.QtGui import QAction, QKeySequence
 
 from PySide6.QtWidgets import (
@@ -37,6 +37,7 @@ from .widgets.window_chrome import (
     FramelessMainWindow,
     WindowHeader,
 )
+from ..io.recuperacion import Copia, abrir, descartar, pendientes
 from .pages.project_pages import OverviewPage, TablePage, titulo
 from .pages.workspace_page import WorkspacePage
 
@@ -52,8 +53,10 @@ def window_minimum(pixels, available, millimeters):
     # Allow room to move the title bar on small displays.
     limit = min(1, max(1, available.width()-48) / width,
                 max(1, available.height()-48) / height)
+    # Robert fijó 800 de alto; solo baja si la pantalla no tiene ese espacio.
+    lowest = 800 if available.height() >= 800 else 640
     return QSize(min(available.width(), max(950, int(width * limit))),
-                 min(available.height(), max(640, int(height * limit))))
+                 min(available.height(), max(lowest, int(height * limit))))
 
 
 def file_digest(path):
@@ -93,6 +96,10 @@ class MainWindow(FramelessMainWindow):
 
         self._sizing_screen = None
         self._screen_hooked = False
+        self.recovery = Copia()
+        self.autosave_timer = QTimer(self)
+        self.autosave_timer.setInterval(60_000)
+        self.autosave_timer.timeout.connect(self.autosave)
         self.resize(1280, 800)
         self.create_actions()
         self.window_header = WindowHeader(self)
@@ -223,6 +230,15 @@ class MainWindow(FramelessMainWindow):
         archivo.addAction(self.close_action)
 
         archivo.addSeparator()
+        self.autosave_action = QAction("Guardado automático", self)
+        self.autosave_action.setCheckable(True)
+        self.autosave_action.setChecked(self.settings.value("autosave", True, type=bool))
+        self.autosave_action.setToolTip("Cada minuto guarda una copia aparte, para recuperarla si la app se cierra de golpe. Tu archivo no cambia hasta que guardas.")
+        self.autosave_action.toggled.connect(self.set_autosave)
+        archivo.addAction(self.autosave_action)
+        archivo.setToolTipsVisible(True)
+
+        archivo.addSeparator()
 
         salir = QAction("Salir", self)
         salir.triggered.connect(self.close)
@@ -284,6 +300,10 @@ class MainWindow(FramelessMainWindow):
 
         simulacion.addAction(options)
         self.model_actions.append(options)
+        scenarios = QAction("Escenarios", self)
+        scenarios.triggered.connect(lambda: self.navigation.setCurrentRow(self.stack.indexOf(self.scenarios)))
+        simulacion.addAction(scenarios)
+        self.model_actions.append(scenarios)
 
         ver = self.app_menu_bar.addMenu("Ver")
 
@@ -302,6 +322,9 @@ class MainWindow(FramelessMainWindow):
 
         ayuda = self.app_menu_bar.addMenu("Ayuda")
 
+        updates = QAction("Buscar actualizaciones…", self)
+        updates.triggered.connect(self.check_updates)
+        ayuda.addAction(updates)
         about = QAction("Acerca de ProModel Next", self)
         about.triggered.connect(self.show_about)
 
@@ -320,6 +343,8 @@ class MainWindow(FramelessMainWindow):
         if handle and not self._screen_hooked:
             handle.screenChanged.connect(self.sync_monitor)
             self._screen_hooked = True
+            if self.autosave_action.isChecked():
+                self.autosave_timer.start()
         self.sync_monitor(self.screen())
 
     def sync_monitor(self, screen):
@@ -372,9 +397,8 @@ class MainWindow(FramelessMainWindow):
         toolbar.setMovable(False)
         toolbar.setIconSize(QSize(22, 22))
 
-        toolbar.setToolButtonStyle(
-            Qt.ToolButtonStyle.ToolButtonTextBesideIcon
-        )
+        toolbar.setObjectName("mainTools")
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
 
         toolbar.addAction(self.new_action)
         toolbar.addAction(self.open_action)
@@ -389,6 +413,14 @@ class MainWindow(FramelessMainWindow):
 
         toolbar.addAction(self.run_action)
 
+        for action in toolbar.actions():
+            button = toolbar.widgetForAction(action)
+            if not action.isSeparator():
+                # Sin texto, el nombre y el atajo quedan en la ayuda emergente.
+                keys = action.shortcut().toString(QKeySequence.SequenceFormat.NativeText)
+                action.setToolTip(f"{action.text()} ({keys})" if keys else action.text())
+                button.setAccessibleName(action.text())
+        self.toolbar = toolbar
         self.addToolBar(toolbar)
 
     # ==================================================
@@ -443,6 +475,7 @@ class MainWindow(FramelessMainWindow):
             "Variables y atributos",
             "Simulación",
             "Resultados",
+            "Escenarios",
         ])
 
         self.navigation.setObjectName("navigation")
@@ -462,6 +495,7 @@ class MainWindow(FramelessMainWindow):
             "variables",
             "play",
             "results",
+            "scenarios",
         ]
 
         for index, name in enumerate(navigation_icons):
@@ -517,6 +551,11 @@ class MainWindow(FramelessMainWindow):
         self.simulation.start.clicked.connect(self.run_simulation)
         self.stack.addWidget(self.simulation)
         self.stack.addWidget(self.results)
+        from .pages.scenarios import ScenariosPage
+        self.scenarios = ScenariosPage(titulo("Escenarios"))
+        self.scenarios.changed.connect(self.on_scenarios_changed)
+        self.scenarios.run_requested.connect(self.run_scenarios)
+        self.stack.addWidget(self.scenarios)
         self.workspace_page = WorkspacePage()
 
         for key in ("locaciones", "entidades"):
@@ -624,6 +663,7 @@ class MainWindow(FramelessMainWindow):
         self.disk_digest = file_digest(path) if path is not None else None
 
         self.dirty = dirty
+        self.drop_recovery()
 
         self.refresh_project()
 
@@ -837,6 +877,7 @@ class MainWindow(FramelessMainWindow):
         self.project_path = Path(saved_path)
         self.disk_digest = file_digest(saved_path)
         self.dirty = False
+        self.drop_recovery()
 
         self.add_recent_project(saved_path)
         self.update_window_state()
@@ -847,6 +888,80 @@ class MainWindow(FramelessMainWindow):
         )
 
         return True
+
+    # ==================================================
+    # GUARDADO AUTOMÁTICO Y RECUPERACIÓN
+    # ==================================================
+
+    def set_autosave(self, on):
+        self.settings.setValue("autosave", on)
+        if on:
+            self.autosave_timer.start()
+        else:
+            self.autosave_timer.stop()
+            self.drop_recovery()
+
+    def autosave(self):
+        """Guarda la copia de recuperación. Devuelve False si no hacía falta o no se pudo."""
+        if self.project is None or not self.dirty:
+            return False
+        try:
+            self.recovery.guardar(self.project, self.project_path)
+        except (OSError, ValueError):
+            self.statusBar().showMessage("No se pudo guardar la copia de recuperación", 4000)
+            return False
+        return True
+
+    def drop_recovery(self):
+        try:
+            self.recovery.borrar()
+        except OSError:
+            pass  # Se ofrecerá al abrir de nuevo; no debe impedir guardar ni cerrar.
+
+    def offer_recovery(self):
+        """Pregunta por las copias de sesiones que se cerraron de golpe."""
+        for copy in pendientes():
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Icon.Question)
+            box.setWindowTitle("Recuperar modelo")
+            box.setTextFormat(Qt.TextFormat.PlainText)
+            box.setText(f"ProModel Next se cerró con cambios sin guardar en «{copy['nombre']}».")
+            box.setInformativeText(f"Hay una copia del {copy['fecha']:%d/%m/%Y a las %H:%M}. ¿Quieres recuperarla?")
+            restore = box.addButton("Recuperar", QMessageBox.ButtonRole.AcceptRole)
+            discard = box.addButton("Descartar copia", QMessageBox.ButtonRole.DestructiveRole)
+            later = box.addButton("Más tarde", QMessageBox.ButtonRole.RejectRole)
+            box.setDefaultButton(restore)
+            box.setEscapeButton(later)
+            box.exec()
+            pressed = box.clickedButton()
+            box.deleteLater()
+            if pressed is discard:
+                descartar(copy)
+            elif pressed is restore and self.restore(copy):
+                return
+
+    def restore(self, copy):
+        try:
+            project = abrir(copy)
+        except Exception as error:
+            self.show_error("No se pudo recuperar el modelo", error)
+            return False
+        path = Path(copy["ruta"]) if copy["ruta"] else None
+        # Si el archivo cambió después de la copia, se recupera como modelo sin guardar para no pisarlo.
+        if path is not None and (not path.is_file() or path.stat().st_mtime > copy["fecha"].timestamp()+1):
+            path = None
+        self.set_project(project, path=path, dirty=True)
+        if self.autosave():
+            descartar(copy)
+        self.statusBar().showMessage("Modelo recuperado. Guárdalo para conservarlo.", 8000)
+        return True
+
+    def check_updates(self):
+        from .updates import UpdateDialog
+        dialog = UpdateDialog(self)
+        dialog.check()
+        dialog.exec()
+        dialog.deleteLater()
 
     def close_project(self):
 
@@ -876,7 +991,7 @@ class MainWindow(FramelessMainWindow):
         editor = QApplication.focusWidget()
         if isinstance(editor, QLineEdit) and self.shifts.isAncestorOf(editor):
             editor.clearFocus()  # Guarda el horario que se estaba escribiendo.
-        for table in (self.resources.table, self.symbols.variables.table, self.symbols.attributes.table, self.shifts.assign.failures):
+        for table in (self.resources.table, self.symbols.variables.table, self.symbols.attributes.table, self.shifts.assign.failures, self.scenarios.define.table):
             if editor and table.viewport().isAncestorOf(editor):
                 table.setFocus()
         for key in ("locaciones", "entidades", "arribos", "procesos"):
@@ -894,6 +1009,12 @@ class MainWindow(FramelessMainWindow):
         self.results.check(self.project)
         self.dirty = True
         self.refresh_project()
+
+    def on_scenarios_changed(self):
+        # Los escenarios no cambian el modelo base: sus resultados siguen valiendo.
+        self.scenarios.set_project(self.project)
+        self.workspace_page.history_sync()
+        self.mark_layout_dirty()
 
     def mark_layout_dirty(self):
 
@@ -969,6 +1090,8 @@ class MainWindow(FramelessMainWindow):
             )
 
             self.settings.sync()
+            self.autosave_timer.stop()
+            self.drop_recovery()
 
             self.animate_close(event)
 
@@ -1073,6 +1196,7 @@ class MainWindow(FramelessMainWindow):
         )
 
         self.networks.set_project(self.project)
+        self.scenarios.set_project(self.project)
         for page in self.table_pages.values():
             page.set_project(self.project)
 
@@ -1087,6 +1211,7 @@ class MainWindow(FramelessMainWindow):
         self.run_action.setEnabled(ready)
         self.simulation.start.setEnabled(ready)
         self.results.check(self.project)
+        self.scenarios.check()
         self.save_action.setEnabled(active)
         self.save_as_action.setEnabled(active)
         self.close_action.setEnabled(active)
@@ -1189,6 +1314,14 @@ class MainWindow(FramelessMainWindow):
                 self.navigation.setCurrentRow(self.stack.indexOf(self.results))
         finally:
             self.update_window_state()
+
+    def run_scenarios(self):
+        if self.scenarios.run.isEnabled() and self.finish_cell_edit():
+            self.scenarios.run.setEnabled(False)
+            try:
+                self.simulation.experiment(self.project, self.scenarios)
+            finally:
+                self.update_window_state()
 
     def show_about(self):
 

@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QStyledItemDelegate
 from PySide6.QtWidgets import (QWidget, QLabel, QLineEdit, QPushButton, QVBoxLayout,
     QHBoxLayout, QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox)
 from ..widgets.controls import Stepper
-from ...models import moviles
+from ...models import escenarios, moviles
 
 
 class CellEditor(QStyledItemDelegate):
@@ -37,6 +37,8 @@ def update_resource(project, old, name, units):
     if old and name != old:
         if name is not None:
             moviles.renombrar(project, old, name)
+            escenarios.renombrar(project, "recursos", old, name)
+            escenarios.corregir_textos(project, lambda text: pattern.sub(lambda m: m[1]+name, text))
         project.moviles = {name if k == old else k: v for k, v in project.moviles.items() if k != old or name is not None}
         available = project.disponibilidad["recursos"]
         project.disponibilidad["recursos"] = {name if k == old else k: v for k, v in available.items() if k != old or name is not None}
@@ -46,6 +48,7 @@ def update_resource(project, old, name, units):
         values = {name if k == old else k: units if k == old else v
                   for k, v in project.recursos.items()}
     project.recursos = values
+    escenarios.limpiar(project)
 
 
 class Resources(QWidget):

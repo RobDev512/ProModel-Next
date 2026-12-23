@@ -5,7 +5,11 @@ from src.promodel_next.ui.main_window import window_minimum
 
 def test_monitor_minimum():
     size = window_minimum(QSize(1920,1080), QSize(1920,1040), QSizeF(531,299))
-    assert 14.5 <= hypot(size.width()*531/1920, size.height()*299/1080)/25.4 < 14.53
+    # El ancho sigue la diagonal de 14.5 pulgadas; el alto nunca baja de 800 si la pantalla lo permite.
+    assert 14.5 <= size.width()*hypot(531/1920, 299/1080*1080/1920)/25.4 < 14.53
+    assert size.height() == 800
+    assert window_minimum(QSize(1920,1080), QSize(1920,800), QSizeF(531,299)).height() == 800
+    assert window_minimum(QSize(3840,2160), QSize(3840,2100), QSizeF(344,194)).height() > 800
 
 
 def test_small_and_unknown_display():

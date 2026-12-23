@@ -1,0 +1,167 @@
+{
+    "formato": "promodel-next",
+    "version_esquema": 17,
+    "proyecto": {
+        "nombre": "Cafetería · Hora pico",
+        "descripcion": "Demuestra los ciclos de arribo. Llegan más clientes de 12 a 2 y las series muestran cómo crece la fila.",
+        "unidades_tiempo": "Minutos",
+        "unidades_distancia": "Pies",
+        "duracion": null,
+        "unidad_duracion": "",
+        "entidades": [
+            {
+                "nombre": "Cliente",
+                "velocidad": "150",
+                "estadisticas": "",
+                "costos": "",
+                "id": "69caf94e9be14e1aa6a262a3cacdf7bb"
+            }
+        ],
+        "locaciones": [
+            {
+                "nombre": "Fila",
+                "capacidad": "INF",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "39d4b750951f458a96687a960de4b41b"
+            },
+            {
+                "nombre": "Caja",
+                "capacidad": "2",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "ff5e041a4704485b8daaf369a765c500"
+            },
+            {
+                "nombre": "Mesas",
+                "capacidad": "30",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "97e42a18d1ba431da8986d0b2c5aaa4e"
+            }
+        ],
+        "arribos": [
+            {
+                "entidad": "Cliente",
+                "locacion": "Fila",
+                "cantidad": "1",
+                "primera_vez": "0",
+                "ocurrencias": "INF",
+                "frecuencia": "CICLO \"Comida\"",
+                "logica": "",
+                "id": "87842202af824dc8a8e114ef0264b647"
+            }
+        ],
+        "procesos": [
+            {
+                "entidad": "Cliente",
+                "locacion": "Fila",
+                "operacion": "",
+                "bloque": "1",
+                "salida": "Cliente",
+                "destino": "Caja",
+                "regla": "FIRST 1",
+                "movimiento": "MOVE FOR 0.2 min",
+                "id": "fc7808014cf048e68d8f409089a57e25"
+            },
+            {
+                "entidad": "Cliente",
+                "locacion": "Caja",
+                "operacion": "WAIT U(2,4) min",
+                "bloque": "1",
+                "salida": "Cliente",
+                "destino": "Mesas",
+                "regla": "FIRST 1",
+                "movimiento": "MOVE FOR 0.3 min",
+                "id": "b1d1dfb253c34aafb55045e5bc022973"
+            },
+            {
+                "entidad": "Cliente",
+                "locacion": "Mesas",
+                "operacion": "WAIT U(15,35) min",
+                "bloque": "1",
+                "salida": "Cliente",
+                "destino": "EXIT",
+                "regla": "FIRST 1",
+                "movimiento": "MOVE FOR 0.3 min",
+                "id": "fbd791c90802444fb5ee5fd527586472"
+            }
+        ],
+        "origen": "nativo",
+        "archivo_origen": "",
+        "importacion_parcial": false,
+        "graficos": {},
+        "figuras": {
+            "39d4b750951f458a96687a960de4b41b": "waiting",
+            "ff5e041a4704485b8daaf369a765c500": "register",
+            "97e42a18d1ba431da8986d0b2c5aaa4e": "table",
+            "69caf94e9be14e1aa6a262a3cacdf7bb": "customer"
+        },
+        "posiciones_graficas": {
+            "arrival:87842202af824dc8a8e114ef0264b647": [
+                -300,
+                10
+            ],
+            "location:39d4b750951f458a96687a960de4b41b": [
+                0,
+                0
+            ],
+            "location:ff5e041a4704485b8daaf369a765c500": [
+                330,
+                0
+            ],
+            "location:97e42a18d1ba431da8986d0b2c5aaa4e": [
+                660,
+                0
+            ],
+            "exit:0": [
+                990,
+                10
+            ]
+        },
+        "recursos": {},
+        "variables": {},
+        "atributos": {},
+        "decoraciones": [],
+        "redes": {},
+        "moviles": {},
+        "turnos": {},
+        "disponibilidad": {
+            "inicio": [
+                0,
+                480
+            ],
+            "locaciones": {},
+            "recursos": {}
+        },
+        "escenarios": {
+            "parametros": [],
+            "casos": {}
+        },
+        "ciclos": {
+            "Comida": {
+                "azar": true,
+                "tramos": [
+                    [
+                        240,
+                        40
+                    ],
+                    [
+                        120,
+                        90
+                    ],
+                    [
+                        120,
+                        20
+                    ]
+                ]
+            }
+        }
+    }
+}

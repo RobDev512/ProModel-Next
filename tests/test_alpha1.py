@@ -37,7 +37,7 @@ def test_home_without_model(quiet):
     assert quiet.stack.currentWidget() is home
     assert home.title.text() == "Bienvenido a ProModel Next"
     assert home.current.isHidden() and home.actions_title.isHidden()
-    assert enabled(quiet) == [True] + [False]*12
+    assert enabled(quiet) == [True] + [False]*13
     assert len(recents(quiet)) == 1
 
 
@@ -85,7 +85,7 @@ def test_spanish_buttons(window):
 
 def test_version():
     from src.promodel_next import APP_STATUS
-    assert APP_VERSION == "1.0.0-alpha.3"
+    assert APP_VERSION == "1.0.0-alpha.4"
     assert APP_STATUS == "Alpha " + APP_VERSION.rsplit(".", 1)[1]  # Se ve en Acerca de.
     assert (ROOT/f"docs/versions/v{APP_VERSION}.md").is_file()
 
@@ -94,7 +94,7 @@ def test_menus_need_a_model(quiet):
     """Construir y Configuración permitían entrar a secciones vacías."""
     names = {a.text() for a in quiet.model_actions}
     assert {"Lienzo gráfico", "Información del modelo", "Variables y atributos", "Configuración"} <= names
-    assert len(quiet.model_actions) == 11 and all(a.isEnabled() for a in quiet.model_actions)
+    assert len(quiet.model_actions) == 12 and all(a.isEnabled() for a in quiet.model_actions)
     quiet.set_project(None)
     for action in quiet.model_actions:
         action.trigger()
