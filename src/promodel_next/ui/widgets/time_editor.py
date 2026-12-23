@@ -67,6 +67,7 @@ class TimeEditor(QDialog):
         self.setFixedWidth(510)
         self.positive = positive
         layout = QVBoxLayout(self)
+        layout.setSizeConstraint(QVBoxLayout.SetNoConstraint)  # fit_height fija el alto
         layout.setContentsMargins(20,18,20,18)
         layout.setSpacing(10)
         form = QFormLayout()
@@ -141,7 +142,16 @@ class TimeEditor(QDialog):
                 field.setText(values[i].strip() if i<len(values) else "")
                 field.blockSignals(False)
         self.preview()
-        self.adjustSize()
+        self.fit_height()
+
+    def fit_height(self,grow=False):
+        """Un solo cambio de tamaño con el alto exacto; evita que Windows corrija la petición."""
+        layout = self.layout()
+        layout.invalidate()
+        layout.activate()
+        height = layout.totalHeightForWidth(self.width())
+        if height != self.height() and (not grow or height > self.height()):
+            self.setFixedHeight(height)
 
     def preview(self,*_):
         unit,factor = list(UNITS.items())[self.unit.currentIndex()]
@@ -167,6 +177,7 @@ class TimeEditor(QDialog):
             self.expression.setText(expr)
             self.apply.setEnabled(True)
         self.hist.update()
+        self.fit_height(grow=True)
 
 
 def split_time(text,role):

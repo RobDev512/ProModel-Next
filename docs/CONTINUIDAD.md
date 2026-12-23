@@ -1,3 +1,11 @@
+# Motor 13 sobre Motor 12.1
+
+Base: feature/visual-builder, 51c7263, 356 aprobadas y 3 omitidas en Windows. Motor 13 añade motor/interbloqueos.py (sin Qt). El simulador avisa a Vigilante cuando una pieza queda bloqueada o se libera; revisar() se llama después de cada evento con bloqueos nuevos. El análisis supone que toda pieza activa liberará lo que tiene, así que solo marca bloqueos permanentes. El resultado incluye interbloqueos = {casos, detenidas}. ResultsPage.show_jams muestra el aviso y la tabla, y Report.detail lo agrega al CSV. El error por agenda vacía se conserva con la explicación. Ver docs/PRUEBAS_MOTOR13.md. Validado en la interfaz de Windows el 22 de diciembre de 2026; el CSV de detalle solo tiene prueba automática. Detalle pendiente: los avisos estándar de Qt muestran botones en inglés (Save, Discard, Cancel).
+
+TimeEditor.fit_height fija el alto del asistente en un solo paso; su layout usa SetNoConstraint. Si se agregan controles, llamar a fit_height y no a adjustSize.
+
+Pendiente de Robert: aprobar el camino a v1.0.0 propuesto en ROADMAP.md y autorizar v1.0.0-alpha.1. Mantener 0.1.0-prealpha.3 hasta entonces.
+
 # Motor 12.1 sobre Motor 12
 
 Base confirmada por Robert: feature/visual-builder, 7af05b6 (VB22 + Motor 12), 348 aprobadas y 3 omitidas en Windows. Motor 12.1 sustituye el combo de distribuciones del asistente ƒx por una galería de tarjetas con miniaturas (ui/widgets/distribution_picker.py) y separa 7 px el botón ƒx de su campo (FX_GAP en flow_editor.py). El motor, las expresiones, el esquema 11 y los resultados no cambian. Ver docs/PRUEBAS_MOTOR12_1.md. Validado por Robert en Windows con 354 aprobadas y 3 omitidas; commit c8096cc. Mantener 0.1.0-prealpha.3.

@@ -5,6 +5,7 @@ import re
 
 from .distribuciones import Distribucion
 from .agenda import Motor, LimiteEventos
+from .interbloqueos import Vigilante, describir
 
 
 def _unidad(nombre):
@@ -278,6 +279,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     recursos = {n: Grupo(u, calentamiento) for n, u in proyecto.recursos.items()}
 
     asignados = {}
+    vigilante = Vigilante(capacidad, ocupadas, reservas, colas, recursos, asignados)
 
     def registrar_grupo(nombre):
         if hasattr(registrar, "recurso"):
@@ -304,6 +306,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 concedido = grupo.solicitar(motor.reloj, (datos,pc), n)
                 registrar_grupo(valor)
                 if not concedido:
+                    vigilante.bloquear(uid, destino, entidad, motor.reloj, recurso=valor, cantidad=n)
                     return
                 propios[valor] = prev+n
             else:
@@ -316,6 +319,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 else:
                     propios[valor] = prev-n
                 for (esperando, indice), cantidad in grupo.liberar(motor.reloj,n):
+                    vigilante.desbloquear(esperando[3])
                     otra = asignados[esperando[3]]
                     otra[valor] = otra.get(valor,0)+cantidad
                     motor.en(0, "continuar", (esperando,indice), prioridad=-1)
@@ -385,6 +389,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 else:
                     for otro in opciones:
                         colas[otro].pop(uid, None)
+                    vigilante.desbloquear(uid)
                     transferir(origen, entidad, inicio, uid, opciones[destino])
                     libres.append(origen)
 
@@ -444,6 +449,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         pendientes[uid] = (origen, entidad, inicio, origen, opciones)
         for destino in opciones:
             colas[destino][uid] = None
+        vigilante.bloquear(uid, origen, entidad, motor.reloj, destinos=opciones)
 
     for i, (inicio, cantidad, _, _) in enumerate(fuentes):
         motor.programar(inicio, "arribo", (i, cantidad))
@@ -454,19 +460,23 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         if getattr(registrar, "live", False):
             yield motor.siguiente.instante
         yield from atender(motor.paso())
+        if vigilante.nuevas:
+            vigilante.revisar(motor.reloj)
         eventos += 1
         if eventos % 128 == 0 and not getattr(registrar,"live",False):
             yield motor.reloj
     if getattr(registrar,"live",False):
         yield minutos
     if not motor.siguiente and any(g.cola for g in recursos.values()):
-        raise ValueError("Bloqueo de recursos sin eventos pendientes. Revisa el orden de GET y FREE.")
+        detalle = " ".join(describir(c) for c in vigilante.registros[:3])
+        raise ValueError("Bloqueo de recursos sin eventos pendientes. Revisa el orden de GET y FREE. " + detalle)
     motor.ejecutar(minutos, atender)  # Solo avanza el reloj hasta el horizonte.
 
     for l in capacidad:
         cambiar(l, 0)
     medias = {l: area[l] / (minutos - calentamiento) for l in capacidad}
     return dict(recursos={n: g.informe(minutos) for n,g in recursos.items()},
+                interbloqueos=vigilante.informe(),
                 entidades=por_tipo, eventos=eventos, generadas=generadas, salidas=salidas,
                 traslados=traslados, minutos_traslado=viajes, en_transito=en_transito, rutas=conteos,
                 externas=generadas-salidas-sum(ocupadas.values())-en_transito, ocupacion_final=ocupadas,

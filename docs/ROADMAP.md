@@ -105,6 +105,21 @@ v1.0.0-alpha.1 → v1.0.0-alpha.2 → v1.0.0-beta.1 → v1.0.0 → v1.0.1
 
 VB19 y Motor 01–02 identifican entregas de trabajo. Los antiguos códigos v0 y Pre-Alpha son referencias internas históricas. Ninguno consume una alpha o beta de v1.0.0. El esquema .pmnext se numera por separado. Solo Robert autoriza los cierres y etiquetas.
 
+### Camino propuesto a v1.0.0 · 22 de diciembre de 2026
+
+Propuesta pendiente de aprobación de Robert. La siguiente versión etiquetada sería v1.0.0-alpha.1 y cerraría Pre-Alpha 4. Con un máximo de cuatro alphas, cada una agrupa un bloque completo.
+
+| Versión | Contenido |
+|---|---|
+| v1.0.0-alpha.1 | Lo construido hasta Motor 13: constructor visual, motor, distribuciones, recursos, animación, resultados e interbloqueos. |
+| v1.0.0-alpha.2 | Variables, atributos, expresiones, condiciones y lógica de arribo, con validación de sintaxis. |
+| v1.0.0-alpha.3 | Redes de caminos, recursos móviles, turnos, descansos y fallas. |
+| v1.0.0-alpha.4 | Escenarios, intervalos de confianza, series de tiempo, exportación a Excel y guardado automático. |
+| v1.0.0-beta.1 a beta.3 | Sin funciones nuevas. Ejecutable e instalador, manual, rendimiento, modelos de validación y corrección de errores. |
+| v1.0.0 | Lanzamiento oficial. |
+
+Candidatos a pasar a v1.1 o posterior: transportadores, subrutinas, agrupación y separación de entidades, costos, interfaz en inglés y exportación a MOD.
+
 ### Hitos internos previos al lanzamiento
 
 Los códigos siguientes conservan el alcance del plan original. No son versiones públicas.
@@ -452,11 +467,12 @@ Validación del 22 de diciembre de 2026 en Windows (c8096cc, ZonaProduccion, 480
 - [x] Motor 10. Recursos estáticos compartidos y estadísticas por réplica.
 - [x] Motor 11. GET, FREE, solicitudes múltiples e indicadores. Ver [pruebas](PRUEBAS_MOTOR11.md).
 - [x] Motor 12. Distribuciones positivas y asistente de tiempos. [Pruebas](PRUEBAS_MOTOR12.md).
-- [ ] Motor 12.1. Galería visual de distribuciones y separación del botón ƒx. Pendiente validación en Windows. [Pruebas](PRUEBAS_MOTOR12_1.md).
+- [x] Motor 12.1. Galería visual de distribuciones y separación del botón ƒx. Validado en Windows. [Pruebas](PRUEBAS_MOTOR12_1.md).
+- [x] Motor 13. Detección y diagnóstico de interbloqueos. Validado en Windows el 22 de diciembre de 2026. [Pruebas](PRUEBAS_MOTOR13.md).
 - [x] VB20. Vistas del lienzo y animación. Ver [pruebas](PRUEBAS_VB20.md).
 - [ ] Configuración avanzada de referencia. Formatos adicionales al CSV, reportes periódicos y por lotes, calendario semanal, precisión numérica del motor, series temporales, rastreo y comparación de escenarios con números aleatorios comunes.
 - [ ] Trayectorias por redes y estado operativo detallado. Incorporar costos, turnos y redes cuando existan sus modelos. Revisar integraciones externas por separado.
 
 Agrupar funcionalidades que puedan probarse de principio a fin en una misma actualización. Los pasos técnicos se registran dentro de la entrega.
 
-Pendientes transversales: editor avanzado de rutas, detección de interbloqueos, búsqueda lateral, más figuras, modos visuales e importación de gráficos. La casilla Nuevo se aplaza porque el lienzo decide según la zona. El cierre de Pre-Alpha 4 sigue pendiente de revisión.
+Pendientes transversales: editor avanzado de rutas, búsqueda lateral, más figuras, modos visuales e importación de gráficos. La casilla Nuevo se aplaza porque el lienzo decide según la zona. El cierre de Pre-Alpha 4 sigue pendiente de revisión.

@@ -8,6 +8,15 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Motor 13
+
+- Detección de interbloqueos entre recursos y locaciones durante la corrida, también cuando siguen llegando piezas. Una cola larga o una estación lenta no se marcan.
+- Aviso en Resultados con la primera réplica afectada, el minuto, qué retiene y qué espera cada pieza, y cuántas piezas ya no pueden avanzar. Tabla de detalle, CSV de detalle y salida de consola (`interbloqueos`).
+- El error «Bloqueo de recursos sin eventos pendientes» ahora incluye esa misma explicación.
+- Ejemplo `Interbloqueo.pmnext`.
+- El asistente ƒx cambia de alto una sola vez al elegir distribución, para evitar los avisos `QWindowsWindow::setGeometry` en la consola.
+- Sin cambios en el esquema 11 ni en los resultados de los modelos existentes.
+
 ### Motor 12.1
 
 - Galería de distribuciones en el asistente ƒx: tarjetas con miniatura, nombre y notación, resalte animado, selección marcada y uso completo con teclado. Se cierra con Esc, clic fuera o al cambiar de aplicación.

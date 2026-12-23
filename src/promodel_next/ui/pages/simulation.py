@@ -17,6 +17,7 @@ from .dashboard import Dashboard
 from .visual_controls import Switch
 from ..widgets.gallery import Selector
 from ...motor.simulador import por_bloques, validar, Cancelada
+from ...motor.interbloqueos import describir, describir_pieza
 from ..widgets.controls import Stepper, square_button
 
 
@@ -451,7 +452,8 @@ class SimulationPage(QWidget):
                 self.message.setText("Simulación cancelada.")
             return False
         results.render(job)
-        self.message.setText("Corrida finalizada. Consulta Resultados.")
+        jams = any(r["interbloqueos"]["casos"] for r in job.rows)
+        self.message.setText("Corrida finalizada con interbloqueos. Consulta Resultados." if jams else "Corrida finalizada. Consulta Resultados.")
         if self.export.isChecked():
             results.save_csv()
         return True
@@ -475,6 +477,14 @@ class ResultsPage(QWidget):
         self.summary.setWordWrap(True)
         self.summary.setStyleSheet("font-size: 17px; font-weight: 600; padding: 8px 0;")
         layout.addWidget(self.summary)
+        self.alert = QLabel()
+        self.alert.setObjectName("jamAlert")
+        self.alert.setWordWrap(True)
+        self.alert.setTextFormat(Qt.TextFormat.PlainText)
+        self.alert.setStyleSheet("QLabel#jamAlert {background:#3a2a12;color:#fde3b0;border:1px solid #b7791f;"
+                                 "border-radius:8px;padding:9px 12px;}")
+        self.alert.hide()
+        layout.addWidget(self.alert)
         self.dashboard = Dashboard()
         self.modes = QWidget()
         buttons = QHBoxLayout(self.modes)
@@ -537,6 +547,8 @@ class ResultsPage(QWidget):
         self.source = None
         self.caption.setText("Ejecuta una simulación con F5 para ver los resultados.")
         self.summary.clear()
+        self.alert.clear()
+        self.alert.hide()
         self.note.clear()
         self.dashboard.clear()
 
@@ -570,6 +582,29 @@ class ResultsPage(QWidget):
                                           min(220, table.sizeHintForColumn(col)+12)))
         table.horizontalHeader().setStretchLastSection(True)
         self.dashboard.add_table(table, name)
+
+    def show_jams(self, rows):
+        """Aviso visible en todas las vistas y tabla con cada pieza del ciclo."""
+        found = [(i, r["interbloqueos"]) for i, r in enumerate(rows, 1) if r["interbloqueos"]["casos"]]
+        if not found:
+            return
+        replica, first = found[0]
+        where = f"Interbloqueo en {len(found)} de {len(rows)} réplicas. Réplica {replica}. " if len(rows) > 1 else "Interbloqueo. "
+        extra = len(first["casos"])-1
+        self.alert.setText("⚠  " + where + describir(first["casos"][0]) +
+                           (f" Hay {extra} interbloqueo(s) más en esa réplica." if extra else "") +
+                           f"\nAl final, {first['detenidas']} pieza(s) ya no pueden avanzar, así que las salidas y los promedios "
+                           "no representan un sistema estable. Detalle en Tablas.")
+        self.alert.show()
+        data = []
+        for i, report in found:
+            for number_, case in enumerate(report["casos"], 1):
+                for piece in case["piezas"]:
+                    holds, waits = describir_pieza(piece)
+                    data.append((i, number_, number(case["minuto"]), f"{piece['entidad']} {piece['pieza']}",
+                                 piece["locacion"], holds, waits, number(piece["desde"])))
+        self.table("Interbloqueos · piezas que se esperan entre sí",
+                   ["Réplica", "Caso", "Minuto", "Pieza", "Locación", "Retiene", "Espera", "Espera desde (min)"], data)
 
     def render(self, job):
         self.clear()
@@ -624,6 +659,7 @@ class ResultsPage(QWidget):
                        [(i,n,g["unidades"],g["capturas"],g["liberaciones"],g["disponibles"],
                          g["en_cola"],number(g["espera_media"]),f'{100*g["utilizacion"]:.2f} %')
                         for i,r in enumerate(rows,1) for n,g in r["recursos"].items()])
+        self.show_jams(rows)
         self.dashboard.arrange()
         self.buttons[2].setEnabled(job.trace is not None)
         if job.trace is not None:

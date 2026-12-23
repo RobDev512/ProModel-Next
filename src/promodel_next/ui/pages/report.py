@@ -2,6 +2,7 @@
 import csv
 from statistics import mean
 from PySide6.QtCore import Qt, QRectF
+from ...motor.interbloqueos import describir_pieza
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QTableWidget, QTableWidgetItem,
                                QHeaderView, QAbstractItemView, QScrollArea, QLabel, QFrame, QGridLayout)
@@ -155,6 +156,13 @@ class Report(QWidget):
                 for name,g in r["recursos"].items():
                     yield (i,name,g["unidades"],g["capturas"],g["liberaciones"],g["disponibles"],
                            g["en_cola"],fmt(g["espera_media"]),fmt(100*g["utilizacion"])+" %")
+        if any(r["interbloqueos"]["casos"] for r in self.rows):
+            yield ("Réplica","Interbloqueo","Minuto","Pieza","Locación","Retiene","Espera","Espera desde (min)")
+            for i,r in enumerate(self.rows,1):
+                for n,case in enumerate(r["interbloqueos"]["casos"],1):
+                    for p in case["piezas"]:
+                        yield (i,n,fmt(case["minuto"]),f"{p['entidad']} {p['pieza']}",p["locacion"],
+                               *describir_pieza(p),fmt(p["desde"]))
 
     def export(self,path,detail=False):
         with open(path,"w",encoding="utf-8-sig",newline="") as out:
