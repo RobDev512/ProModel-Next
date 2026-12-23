@@ -8,6 +8,16 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+## [1.0.0-alpha.3] - 2026-12-23
+
+Movimiento y disponibilidad. Reúne Motor 16, Motor 17, Motor 18 y el control de velocidad de la animación. Ver [notas de la versión](docs/versions/v1.0.0-alpha.3.md).
+
+### Cierre
+
+- Acerca de muestra el estado de la versión actual; en alpha.2 seguía diciendo Alpha 1.
+- El aviso de un tiempo de falla inválido incluye ejemplos.
+- Prueba con redes, recursos móviles, turnos, fallas y condiciones en un mismo modelo.
+
 ### Motor 18 · Turnos, descansos y fallas
 
 - Sección Turnos y fallas: turnos por días y horario, también nocturnos, con descansos y una vista de la semana. Se asignan a locaciones y recursos, y se elige el día y la hora en que empieza la simulación.

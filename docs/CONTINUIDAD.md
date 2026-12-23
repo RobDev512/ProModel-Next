@@ -1,3 +1,9 @@
+# Cierre de v1.0.0-alpha.3
+
+Base: 671de71, 680 aprobadas y 3 omitidas en Windows. Versión visible 1.0.0-alpha.3 en src/promodel_next/__init__.py; APP_STATUS debe cambiar con ella y tests/test_alpha1.py lo comprueba. Esquema 15 sin cambios. 687 aprobadas y 3 omitidas. Validado en Windows el 23 de diciembre de 2026, incluida una corrida con ventanas reales. Ver docs/PRUEBAS_ALPHA3.md y docs/versions/v1.0.0-alpha.3.md. Robert hace el commit y la etiqueta v1.0.0-alpha.3.
+
+Siguiente: v1.0.0-alpha.4, escenarios, intervalos de confianza, series de tiempo, Excel y guardado automático; al final, actualización desde la app.
+
 # Motor 18 sobre la velocidad de la animación
 
 Base: 1ee730f, 631 aprobadas y 3 omitidas en Windows. Hacia v1.0.0-alpha.3. Esquema 15: Project.turnos y Project.disponibilidad, descritos en models/turnos.py, que también valida, edita y calcula el calendario semanal. motor/paros.py detiene locaciones y recursos: Cuenta es un tiempo que se pausa y cuya versión descarta avisos viejos; Puesto es una locación; los recursos cambian Grupo.fuera. Los arribos pasaron a prioridad 1 para que un cambio de turno en el mismo minuto se atienda antes; los modelos anteriores no cambian. ui/pages/shifts.py es la página; Trace.paro y Stage.stopped dibujan los paros. 680 aprobadas y 3 omitidas. Validado en Windows el 23 de diciembre de 2026. Ver docs/PRUEBAS_MOTOR18.md.

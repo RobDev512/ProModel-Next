@@ -431,7 +431,10 @@ class AssignTab(QWidget):
             if sum(f["nombre"].casefold() == text.casefold() for f in data["fallas"]) > 1 and key == "nombre":
                 raise ValueError("Ya hay una falla con ese nombre en este elemento.")
             if key != "nombre":
-                leer_tiempo_paro(self.project, text)
+                try:
+                    leer_tiempo_paro(self.project, text)
+                except ValueError as error:
+                    raise ValueError(f"{error}\n\nUsa un tiempo fijo o una distribución, por ejemplo 45 min, e(4) hr o U(10, 20) min.") from None
         except ValueError as error:
             QMessageBox.warning(self, "Turnos y fallas", str(error))
             self.show_current()
