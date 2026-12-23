@@ -8,6 +8,21 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+## [1.0.0-alpha.1] - 2026-12-22
+
+Primera alpha de v1.0.0. Cierra Pre-Alpha 4 y reúne las entregas VB05 a VB22 y Motor 01 a 13. Ver [notas de la versión](docs/versions/v1.0.0-alpha.1.md).
+
+### Inicio dinámico
+
+- Sin modelo, Inicio da la bienvenida y ofrece los modelos recientes; las demás secciones se desactivan hasta abrir uno.
+- Con un modelo abierto muestra su nombre, estado, archivo y resumen, con accesos para continuar en el lienzo, ejecutar, cerrar o cambiar de modelo.
+- Sin modelo, las opciones de Construir y Simulación › Configuración también se desactivan.
+- Archivo › Nueva ventana (Ctrl+Shift+N) y Abrir en otra ventana (Ctrl+Shift+O). Cada ventana es independiente y comparte los recientes.
+- Al guardar, avisa si el archivo cambió en otra ventana o programa después de abrirlo.
+- La aplicación acepta un archivo al iniciar: `python -m src.promodel_next Modelo.pmnext`.
+- Las pruebas usan ajustes propios y ya no modifican el tema ni los recientes de la persona.
+- Los botones y menús estándar de Qt aparecen en español (Guardar, Descartar, Cancelar, Copiar).
+
 ### Motor 13
 
 - Detección de interbloqueos entre recursos y locaciones durante la corrida, también cuando siguen llegando piezas. Una cola larga o una estación lenta no se marcan.

@@ -1,3 +1,6 @@
+import hashlib
+import subprocess
+import sys
 from math import ceil, hypot, isfinite
 from pathlib import Path
 
@@ -52,6 +55,14 @@ def window_minimum(pixels, available, millimeters):
                  min(available.height(), max(640, int(height * limit))))
 
 
+def file_digest(path):
+    """Huella del archivo, o None si no se puede leer."""
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
 class MainWindow(FramelessMainWindow):
 
     def __init__(self):
@@ -59,6 +70,7 @@ class MainWindow(FramelessMainWindow):
 
         self.project = None
         self.project_path = None
+        self.disk_digest = None
         self.dirty = False
 
         self.settings = QSettings(
@@ -195,6 +207,15 @@ class MainWindow(FramelessMainWindow):
         self.recent_menu = archivo.addMenu("Proyectos recientes")
 
         archivo.addSeparator()
+        self.new_window_action = QAction("Nueva ventana", self)
+        self.new_window_action.setShortcut(QKeySequence("Ctrl+Shift+N"))
+        self.new_window_action.triggered.connect(lambda: self.open_window())
+        self.other_window_action = QAction("Abrir en otra ventana…", self)
+        self.other_window_action.setShortcut(QKeySequence("Ctrl+Shift+O"))
+        self.other_window_action.triggered.connect(self.open_in_other_window)
+        archivo.addActions([self.new_window_action, self.other_window_action])
+
+        archivo.addSeparator()
 
         archivo.addAction(self.save_action)
         archivo.addAction(self.save_as_action)
@@ -218,6 +239,8 @@ class MainWindow(FramelessMainWindow):
         )
 
         construir.addAction(workspace_action)
+        # Entradas de menú que solo tienen sentido con un modelo abierto.
+        self.model_actions = [workspace_action]
         construir.addSeparator()
 
         modules = [
@@ -241,6 +264,7 @@ class MainWindow(FramelessMainWindow):
             )
 
             construir.addAction(action)
+            self.model_actions.append(action)
 
         simulacion = self.app_menu_bar.addMenu("Simulación")
 
@@ -257,6 +281,7 @@ class MainWindow(FramelessMainWindow):
         )
 
         simulacion.addAction(options)
+        self.model_actions.append(options)
 
         ver = self.app_menu_bar.addMenu("Ver")
 
@@ -525,76 +550,25 @@ class MainWindow(FramelessMainWindow):
         self.setCentralWidget(container)
 
     def create_home_page(self):
+        from .pages.home import HomePage
+        self.home = HomePage(titulo(""), self.new_action, self.open_action, self.import_action,
+                             self.run_action, self.close_action)
+        self.home.open_recent.connect(self.open_native_path)
+        self.home.go_to.connect(lambda row: self.navigation.setCurrentRow(row))
+        return self.home
 
-        page = QWidget()
-
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(32, 32, 32, 32)
-        layout.setSpacing(16)
-
-        layout.addWidget(titulo("Bienvenido a ProModel Next"))
-
-        subtitle = QLabel(
-            "Diseña, administra y simula modelos "
-            "de eventos discretos."
-        )
-
-        subtitle.setWordWrap(True)
-        layout.addWidget(subtitle)
-
-        layout.addSpacing(10)
-
-        for action, description in (
-            (
-                self.new_action,
-                "Comienza un modelo de simulación desde cero.",
-            ),
-            (
-                self.open_action,
-                "Abre un proyecto nativo con extensión PMNEXT.",
-            ),
-            (
-                self.import_action,
-                "Importa modelos MOD o exportaciones TXT "
-                "de ProModel.",
-            ),
-        ):
-
-            button = QPushButton(
-                action.icon(),
-                action.text(),
-            )
-
-            button.setObjectName("homeAction")
-            button.setMinimumHeight(52)
-            button.setMinimumWidth(300)
-            button.setMaximumWidth(420)
-            button.setIconSize(QSize(23, 23))
-            button.clicked.connect(action.trigger)
-
-            layout.addWidget(
-                button,
-                0,
-                Qt.AlignmentFlag.AlignLeft,
-            )
-
-            label = QLabel(description)
-            label.setWordWrap(True)
-
-            layout.addWidget(label)
-
-        layout.addSpacing(12)
-
-        note = QLabel(
-            "Abre un modelo y configura su ejecución en Simulación. F5 inicia la corrida."
-        )
-
-        note.setWordWrap(True)
-
-        layout.addWidget(note)
-        layout.addStretch()
-
-        return page
+    def refresh_home(self):
+        """Inicio cambia con el modelo y las demás secciones requieren uno abierto."""
+        self.home.load(self.project, self.project_path, self.dirty, self.recent_projects)
+        for action in self.model_actions:
+            action.setEnabled(self.project is not None)
+        for row in range(1, self.navigation.count()):
+            item = self.navigation.item(row)
+            enabled = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
+            flags = item.flags() | enabled if self.project is not None else item.flags() & ~enabled
+            if flags != item.flags():
+                item.setFlags(flags)
+                item.setToolTip("" if self.project is not None else "Abre o crea un modelo para usar esta sección.")
 
     def create_placeholder(self, text):
 
@@ -630,6 +604,7 @@ class MainWindow(FramelessMainWindow):
         self.project_path = (
             Path(path) if path is not None else None
         )
+        self.disk_digest = file_digest(path) if path is not None else None
 
         self.dirty = dirty
 
@@ -665,6 +640,33 @@ class MainWindow(FramelessMainWindow):
 
         if path:
             self.open_native_path(path)
+
+    def open_window(self, path=None):
+        """Abre otra ventana en un proceso propio: una corrida o un fallo no afecta a las demás."""
+        package = __package__.rpartition(".")[0]
+        command = [sys.executable, "-m", package, "--otra-ventana"]
+        if path:
+            command.append(str(path))
+        try:
+            subprocess.Popen(command, cwd=Path(__file__).resolve().parents[package.count(".") + 2],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except OSError as exc:
+            self.show_error("No se pudo abrir otra ventana", exc)
+            return
+        self.statusBar().showMessage("Abriendo otra ventana…", 4000)
+
+    def open_in_other_window(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Abrir en otra ventana", "", "ProModel Next (*.pmnext)")
+        if path:
+            self.open_window(path)
+
+    def changed_outside(self, path):
+        """El archivo abierto cambió en disco después de cargarlo o guardarlo aquí."""
+        if self.disk_digest is None or Path(path) != self.project_path:
+            return False
+        current = file_digest(path)
+        return current is not None and current != self.disk_digest
 
     def open_native_path(self, path):
 
@@ -794,6 +796,14 @@ class MainWindow(FramelessMainWindow):
         return self.write_project(path)
 
     def write_project(self, path):
+        if self.changed_outside(path) and QMessageBox.question(
+                self, "El archivo cambió",
+                f"{Path(path).name} se modificó en otra ventana o programa después de abrirlo aquí.\n\n"
+                "Si continúas, esos cambios se perderán. Para conservar ambos, elige No y usa Guardar como.\n\n"
+                "¿Quieres reemplazarlo?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+            return False
 
         try:
 
@@ -808,6 +818,7 @@ class MainWindow(FramelessMainWindow):
             return False
 
         self.project_path = Path(saved_path)
+        self.disk_digest = file_digest(saved_path)
         self.dirty = False
 
         self.add_recent_project(saved_path)
@@ -951,6 +962,9 @@ class MainWindow(FramelessMainWindow):
     def add_recent_project(self, path):
 
         path = str(Path(path).resolve())
+        # Otra ventana pudo agregar modelos a la lista compartida.
+        self.settings.sync()
+        self.recent_projects = self.settings.value("recent_projects", [], type=list)
 
         self.recent_projects = [
             item
@@ -1012,6 +1026,7 @@ class MainWindow(FramelessMainWindow):
         )
 
         self.update_recent_menu()
+        self.refresh_home()
 
     # ==================================================
     # ESTADO Y ACTUALIZACIÓN VISUAL
@@ -1076,6 +1091,8 @@ class MainWindow(FramelessMainWindow):
             self.status_label.setText(
                 "Sin proyecto abierto"
             )
+
+        self.refresh_home()
 
     # ==================================================
     # TEMAS Y DIÁLOGOS

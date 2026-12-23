@@ -202,6 +202,11 @@ QListWidget#navigation::item:hover {
     background: @hover@;
 }
 
+QListWidget#navigation::item:disabled {
+    color: @disabled@;
+    background: transparent;
+}
+
 QListWidget#navigation::item:selected {
     background: @selection@;
     border-color: @border@;

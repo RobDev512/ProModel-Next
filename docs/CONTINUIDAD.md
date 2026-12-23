@@ -1,10 +1,14 @@
+# v1.0.0-alpha.1 sobre Motor 13
+
+Base: c03d789, 364 aprobadas y 3 omitidas en Windows. Versión visible 1.0.0-alpha.1. ui/pages/home.py contiene HomePage; MainWindow.refresh_home() la actualiza desde update_window_state y desactiva las secciones 1 a 11 sin modelo. MainWindow.model_actions agrupa las entradas de menú que requieren modelo; agregar ahí las nuevas. open_window lanza otro proceso con el mismo intérprete (revisar al empaquetar). changed_outside compara la huella del archivo antes de guardar. __main__.use_spanish carga qtbase_es para los textos estándar de Qt. Ver docs/PRUEBAS_ALPHA1.md y docs/versions/v1.0.0-alpha.1.md. Validado en la interfaz de Windows el 22 de diciembre de 2026; la etiqueta la crea Robert.
+
+Siguiente bloque, v1.0.0-alpha.2: variables, atributos, expresiones y condiciones, y la segunda colección de figuras.
+
 # Motor 13 sobre Motor 12.1
 
-Base: feature/visual-builder, 51c7263, 356 aprobadas y 3 omitidas en Windows. Motor 13 añade motor/interbloqueos.py (sin Qt). El simulador avisa a Vigilante cuando una pieza queda bloqueada o se libera; revisar() se llama después de cada evento con bloqueos nuevos. El análisis supone que toda pieza activa liberará lo que tiene, así que solo marca bloqueos permanentes. El resultado incluye interbloqueos = {casos, detenidas}. ResultsPage.show_jams muestra el aviso y la tabla, y Report.detail lo agrega al CSV. El error por agenda vacía se conserva con la explicación. Ver docs/PRUEBAS_MOTOR13.md. Validado en la interfaz de Windows el 22 de diciembre de 2026; el CSV de detalle solo tiene prueba automática. Detalle pendiente: los avisos estándar de Qt muestran botones en inglés (Save, Discard, Cancel).
+Base: feature/visual-builder, 51c7263, 356 aprobadas y 3 omitidas en Windows. Motor 13 añade motor/interbloqueos.py (sin Qt). El simulador avisa a Vigilante cuando una pieza queda bloqueada o se libera; revisar() se llama después de cada evento con bloqueos nuevos. El análisis supone que toda pieza activa liberará lo que tiene, así que solo marca bloqueos permanentes. El resultado incluye interbloqueos = {casos, detenidas}. ResultsPage.show_jams muestra el aviso y la tabla, y Report.detail lo agrega al CSV. El error por agenda vacía se conserva con la explicación. Ver docs/PRUEBAS_MOTOR13.md. Validado en la interfaz de Windows el 22 de diciembre de 2026; el CSV de detalle solo tiene prueba automática.
 
 TimeEditor.fit_height fija el alto del asistente en un solo paso; su layout usa SetNoConstraint. Si se agregan controles, llamar a fit_height y no a adjustSize.
-
-Pendiente de Robert: aprobar el camino a v1.0.0 propuesto en ROADMAP.md y autorizar v1.0.0-alpha.1. Mantener 0.1.0-prealpha.3 hasta entonces.
 
 # Motor 12.1 sobre Motor 12
 

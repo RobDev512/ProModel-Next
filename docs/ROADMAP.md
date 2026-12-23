@@ -4,7 +4,7 @@
 
 ## Información del proyecto
 
-- Estado: Pre-Alpha
+- Estado: Alpha 1
 - Primera release publica objetivo: v1.0.0
 - Inicio del desarrollo: 25/11/2026
 - Plataforma inicial: Windows 10 y 11
@@ -107,12 +107,12 @@ VB19 y Motor 01–02 identifican entregas de trabajo. Los antiguos códigos v0 y
 
 ### Camino propuesto a v1.0.0 · 22 de diciembre de 2026
 
-Propuesta pendiente de aprobación de Robert. La siguiente versión etiquetada sería v1.0.0-alpha.1 y cerraría Pre-Alpha 4. Con un máximo de cuatro alphas, cada una agrupa un bloque completo.
+Plan de trabajo acordado con Robert; el contenido puede ajustarse. v1.0.0-alpha.1 cierra Pre-Alpha 4. Con un máximo de cuatro alphas, cada una agrupa un bloque completo.
 
 | Versión | Contenido |
 |---|---|
-| v1.0.0-alpha.1 | Lo construido hasta Motor 13: constructor visual, motor, distribuciones, recursos, animación, resultados e interbloqueos. |
-| v1.0.0-alpha.2 | Variables, atributos, expresiones, condiciones y lógica de arribo, con validación de sintaxis. |
+| v1.0.0-alpha.1 | Lo construido hasta Motor 13: constructor visual, motor, distribuciones, recursos, animación, resultados, interbloqueos e Inicio dinámico. |
+| v1.0.0-alpha.2 | Variables, atributos, expresiones, condiciones y lógica de arribo, con validación de sintaxis. Segunda colección de figuras: de 24 a unas 48. |
 | v1.0.0-alpha.3 | Redes de caminos, recursos móviles, turnos, descansos y fallas. |
 | v1.0.0-alpha.4 | Escenarios, intervalos de confianza, series de tiempo, exportación a Excel y guardado automático. |
 | v1.0.0-beta.1 a beta.3 | Sin funciones nuevas. Ejecutable e instalador, manual, rendimiento, modelos de validación y corrección de errores. |
@@ -436,9 +436,9 @@ La compatibilidad sigue siendo experimental y parcial.
 
 ### Revisión de cierre de Pre-Alpha 4
 
-La aplicación aún muestra 0.1.0-prealpha.3. La lista de Pre-Alpha 3 está completa. VB20 implementa los tres modos. VB21 añade decoración e imágenes. VB22 añade formas, edición visual, historial y transiciones. Robert confirmó VB22 en Windows con 334 aprobadas y 3 omitidas. Mantener la versión visible y el cierre pendiente por decisión de Robert. Ver [pruebas](PRUEBAS_VB21.md). Revisar su alcance con Robert antes de cerrar o trasladar pendientes.
+La aplicación muestra 1.0.0-alpha.1 desde el 22 de diciembre de 2026. La lista de Pre-Alpha 3 está completa. VB20 implementa los tres modos. VB21 añade decoración e imágenes. VB22 añade formas, edición visual, historial y transiciones. Robert confirmó VB22 en Windows con 334 aprobadas y 3 omitidas. Ver [pruebas](PRUEBAS_VB21.md).
 
-Validación del 22 de diciembre de 2026 en Windows (c8096cc, ZonaProduccion, 480 min, semilla 42, sin calentamiento): 98 generadas, 94 salidas y 13.03 min de media; con dos réplicas, 199, 195 y 12.18 min. En vivo, al pausar, al saltar con la barra, al reiniciar y al cambiar de réplica, el contador, la luz de estado y el medidor de Prensa coinciden con la ocupación. Durante el movimiento el contador cambia al instante y la luz y el medidor completan su transición de 160 ms. Al cambiar de vista en pausa se conserva el reloj. En la vista Gráfico los componentes de Prensa quedaban encima de la figura porque el ejemplo los colocaba en esa zona; se movieron a la izquierda de la figura. Con esto la lista de Pre-Alpha 4 está completa; el cambio de versión visible y la etiqueta quedan a decisión de Robert. No se ha etiquetado ninguna alpha ni beta de v1.0.0. Motor 11 es un hito interno.
+Validación del 22 de diciembre de 2026 en Windows (c8096cc, ZonaProduccion, 480 min, semilla 42, sin calentamiento): 98 generadas, 94 salidas y 13.03 min de media; con dos réplicas, 199, 195 y 12.18 min. En vivo, al pausar, al saltar con la barra, al reiniciar y al cambiar de réplica, el contador, la luz de estado y el medidor de Prensa coinciden con la ocupación. Durante el movimiento el contador cambia al instante y la luz y el medidor completan su transición de 160 ms. Al cambiar de vista en pausa se conserva el reloj. En la vista Gráfico los componentes de Prensa quedaban encima de la figura porque el ejemplo los colocaba en esa zona; se movieron a la izquierda de la figura. Con esto la lista de Pre-Alpha 4 está completa y se cierra con v1.0.0-alpha.1. La etiqueta la crea Robert. Motor 11 es un hito interno.
 
 ### Compatibilidad pendiente
 
@@ -475,4 +475,4 @@ Validación del 22 de diciembre de 2026 en Windows (c8096cc, ZonaProduccion, 480
 
 Agrupar funcionalidades que puedan probarse de principio a fin en una misma actualización. Los pasos técnicos se registran dentro de la entrega.
 
-Pendientes transversales: editor avanzado de rutas, búsqueda lateral, más figuras, modos visuales e importación de gráficos. La casilla Nuevo se aplaza porque el lienzo decide según la zona. El cierre de Pre-Alpha 4 sigue pendiente de revisión.
+Pendientes transversales: editor avanzado de rutas, búsqueda lateral, más figuras, modos visuales e importación de gráficos. La casilla Nuevo se aplaza porque el lienzo decide según la zona.

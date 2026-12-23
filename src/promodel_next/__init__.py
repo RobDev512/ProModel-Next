@@ -1,4 +1,4 @@
 APP_NAME = "ProModel Next"
-APP_VERSION = "0.1.0-prealpha.3"
-APP_STATUS = "Pre-Alpha #3"
-APP_CODENAME = "Model Workspace"
+APP_VERSION = "1.0.0-alpha.1"
+APP_STATUS = "Alpha 1"
+APP_CODENAME = "Visual Builder"
