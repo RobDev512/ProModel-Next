@@ -1,6 +1,12 @@
+# Biblioteca de 96 figuras sobre Motor 15
+
+Base: f1a2a25. 23 figuras rediseñadas, Tarima sin cambios y 72 nuevas: ui/figures/*.svg y GROUPS en ui/widgets/gallery.py. Las claves se guardan en los modelos, así que no se renombran ni se quitan; las categorías solo ordenan. WorkspacePage.quick_category filtra la barra del lienzo ocultando filas. Los símbolos de salud usan cruz azul porque la cruz roja es un emblema protegido. 584 aprobadas y 3 omitidas. Validada en Windows el 22 de diciembre de 2026. Ver docs/PRUEBAS_FIGURAS96.md. Pendiente menor: contraste de los textos decorativos de color fijo en tema claro.
+
+Siguiente: cierre de v1.0.0-alpha.2, con autorización de Robert.
+
 # Motor 15 sobre Motor 14
 
-Base: 43f52c2, 435 aprobadas y 3 omitidas en Windows. Hacia v1.0.0-alpha.2; la versión visible no cambia. Esquema 12 sin cambios. motor/instrucciones.py divide el texto y genera pasos planos con IF y JUMP; un texto sin IF sigue la división anterior. motor/expresiones.py suma comparaciones y lógica; leer(condicion=True) exige una condición. ui/widgets/logic_editor.py es el editor amplio y usa revisar_textos. FlowDialog.fit fija el alto en un solo paso. En una celda de varias líneas, la tabla abre ese mismo editor. En la nube: 484 aprobadas y 3 omitidas. Comprobado en Windows el 22 de diciembre de 2026, salvo tres ajustes finales de interfaz. Ver docs/PRUEBAS_MOTOR15.md.
+Base: 43f52c2, 435 aprobadas y 3 omitidas en Windows. Hacia v1.0.0-alpha.2; la versión visible no cambia. Esquema 12 sin cambios. motor/instrucciones.py divide el texto y genera pasos planos con IF y JUMP; un texto sin IF sigue la división anterior. motor/expresiones.py suma comparaciones y lógica; leer(condicion=True) exige una condición. ui/widgets/logic_editor.py es el editor amplio y usa revisar_textos. FlowDialog.fit fija el alto en un solo paso. En una celda de varias líneas, la tabla abre ese mismo editor. 484 aprobadas y 3 omitidas en Windows. Validado el 22 de diciembre de 2026. Ver docs/PRUEBAS_MOTOR15.md.
 
 Siguiente: segunda colección de figuras y cierre de v1.0.0-alpha.2.
 

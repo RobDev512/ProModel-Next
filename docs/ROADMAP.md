@@ -112,7 +112,7 @@ Plan de trabajo acordado con Robert; el contenido puede ajustarse. v1.0.0-alpha.
 | Versión | Contenido |
 |---|---|
 | v1.0.0-alpha.1 | Lo construido hasta Motor 13: constructor visual, motor, distribuciones, recursos, animación, resultados, interbloqueos e Inicio dinámico. |
-| v1.0.0-alpha.2 | Variables, atributos, expresiones, condiciones y lógica de arribo, con validación de sintaxis. Segunda colección de figuras: de 24 a unas 48. |
+| v1.0.0-alpha.2 | Variables, atributos, expresiones, condiciones y lógica de arribo, con validación de sintaxis. Biblioteca de figuras: de 24 a 96, con las originales rediseñadas. |
 | v1.0.0-alpha.3 | Redes de caminos, recursos móviles, turnos, descansos y fallas. |
 | v1.0.0-alpha.4 | Escenarios, intervalos de confianza, series de tiempo, exportación a Excel y guardado automático. |
 | v1.0.0-beta.1 a beta.3 | Sin funciones nuevas. Ejecutable e instalador, manual, rendimiento, modelos de validación y corrección de errores. |
@@ -470,7 +470,8 @@ Validación del 22 de diciembre de 2026 en Windows (c8096cc, ZonaProduccion, 480
 - [x] Motor 12.1. Galería visual de distribuciones y separación del botón ƒx. Validado en Windows. [Pruebas](PRUEBAS_MOTOR12_1.md).
 - [x] Motor 13. Detección y diagnóstico de interbloqueos. Validado en Windows el 22 de diciembre de 2026. [Pruebas](PRUEBAS_MOTOR13.md).
 - [x] Motor 14. Variables, atributos, expresiones y lógica de arribo. Validado en Windows. [Pruebas](PRUEBAS_MOTOR14.md).
-- [ ] Motor 15. Condiciones IF, THEN y ELSE en operaciones y lógica de arribo, y editor de operaciones de varias líneas. Comprobado en Windows, salvo los ajustes finales de interfaz. [Pruebas](PRUEBAS_MOTOR15.md).
+- [x] Motor 15. Condiciones IF, THEN y ELSE en operaciones y lógica de arribo, y editor de operaciones de varias líneas. Validado en Windows el 22 de diciembre de 2026. [Pruebas](PRUEBAS_MOTOR15.md).
+- [x] Biblioteca de 96 figuras: originales rediseñadas y 72 nuevas, con filtro en el lienzo. Validada en Windows el 22 de diciembre de 2026. [Pruebas](PRUEBAS_FIGURAS96.md).
 - [x] VB20. Vistas del lienzo y animación. Ver [pruebas](PRUEBAS_VB20.md).
 - [ ] Configuración avanzada de referencia. Formatos adicionales al CSV, reportes periódicos y por lotes, calendario semanal, precisión numérica del motor, series temporales, rastreo y comparación de escenarios con números aleatorios comunes.
 - [ ] Trayectorias por redes y estado operativo detallado. Incorporar costos, turnos y redes cuando existan sus modelos. Revisar integraciones externas por separado.

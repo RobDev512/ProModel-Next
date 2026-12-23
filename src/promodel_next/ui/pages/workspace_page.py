@@ -37,7 +37,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..widgets.composer import artwork, render_card, paint_card_texts, label_width, on_resize_handle
-from ..widgets.gallery import Symbols, Gallery, symbol, MIME, FIGURES, assign
+from ..widgets.gallery import Symbols, Gallery, Selector, symbol, MIME, FIGURES, GROUPS, assign
 from PySide6.QtCore import QEvent, QSize, QMimeData
 from ...models.graphics import (TOOLS, place, item_at, hit_box, on_region_border,
     LABEL_TEXT_LIMIT, item_extent, resize, card_size, resized_card, figure_center, figure_scale)
@@ -922,6 +922,14 @@ class WorkspacePage(QWidget):
         side = QVBoxLayout()
         side.setSpacing(5)
         side.addWidget(self.gallery_button)
+        self.quick_category = Selector()
+        self.quick_category.setAccessibleName("Categoría de figuras")
+        self.quick_category.setToolTip("Mostrar solo una categoría")
+        self.quick_category.addItems(["Todas", *GROUPS])
+        self.quick_category.setFixedSize(138, 32)
+        self.quick_category.setStyleSheet("QComboBox#selector {padding:0px 0px 0px 7px;} QComboBox#selector::drop-down {width:24px; border:none;}")
+        self.quick_category.currentIndexChanged.connect(self.filter_quick)
+        side.addWidget(self.quick_category)
         side.addWidget(grid, 1)
         canvas.addLayout(side)
         from .resource_strip import ResourceStrip
@@ -1290,6 +1298,13 @@ class WorkspacePage(QWidget):
     def restore_stamp(self):
         if self.graph_tool in FIGURES:
             self.quick_figures.item(list(FIGURES).index(self.graph_tool)).setSelected(True)
+
+    def filter_quick(self):
+        # Se ocultan filas en vez de quitarlas: el índice de cada figura no cambia.
+        group = GROUPS.get(self.quick_category.currentText(), FIGURES)
+        for row, key in enumerate(FIGURES):
+            self.quick_figures.setRowHidden(row, key not in group)
+        self.quick_figures.scrollToTop()
 
     def pick_quick(self, item):
         key = item.data(Qt.UserRole)
@@ -1875,6 +1890,7 @@ class WorkspacePage(QWidget):
         self.graph_exit()
         self.tool_strip.setVisible(project is not None)
         self.quick_figures.setVisible(project is not None)
+        self.quick_category.setVisible(project is not None)
 
         self.gallery.hide()
         self.gallery_button.setEnabled(project is not None)

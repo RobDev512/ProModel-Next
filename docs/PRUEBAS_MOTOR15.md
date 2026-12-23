@@ -2,7 +2,7 @@
 
 Pruebas automáticas: tests/test_motor15.py. Incluyen 2000 condiciones y 400 programas al azar comparados con Python.
 
-Estado: 484 aprobadas y 3 omitidas en Linux sin pantalla. Condiciones, editor y regresiones comprobados en Windows el 22 de diciembre de 2026. Tres ajustes son posteriores a esa prueba y falta verlos en Windows: letra Consolas, inicio del texto visible en el formulario y paso 5.
+Estado: 484 aprobadas y 3 omitidas, en Linux sin pantalla y en Windows. Condiciones, editor, ajustes finales y regresiones validados en Windows el 22 de diciembre de 2026.
 
 ## Sintaxis
 

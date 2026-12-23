@@ -141,17 +141,52 @@ from PySide6.QtWidgets import (
 
 ROOT = Path(__file__).resolve().parents[1] / "figures"
 GROUPS = {
-    "Planta": {"forklift": "Montacargas", "worker": "Operario", "silo": "Silo",
-               "tank": "Depósito", "station": "Banco de trabajo", "cart": "Carrito",
-               "bottle": "Botella", "cone": "Cono vial"},
-    "Producción": {"press": "Prensa hidráulica", "oven": "Horno industrial",
-                   "robot": "Brazo robótico", "inspection": "Inspección"},
-    "Logística": {"rack": "Estantería", "belt": "Transportador",
-                  "truck": "Camión", "load": "Carga en tarima"},
-    "Embalaje": {"box": "Caja", "pallet": "Tarima", "drum": "Tambor",
-                 "container": "Contenedor"},
-    "Componentes": {"gear": "Engrane", "bearing": "Rodamiento",
-                    "chip": "Microchip", "battery": "Batería"},
+    "Planta": {
+        "forklift": "Montacargas", "worker": "Operario", "supervisor": "Supervisor",
+        "station": "Banco de trabajo", "silo": "Silo", "tank": "Depósito", "cart": "Carrito",
+        "toolbox": "Caja de herramientas", "generator": "Generador", "pump": "Bomba", "valve": "Válvula",
+        "fan": "Ventilador", "panel": "Tablero eléctrico", "extinguisher": "Extintor", "cone": "Cono vial",
+        "trash": "Contenedor de basura",
+    },
+    "Producción": {
+        "press": "Prensa hidráulica", "oven": "Horno industrial", "robot": "Brazo robótico",
+        "inspection": "Inspección", "cnc": "Centro CNC", "lathe": "Torno", "mill": "Fresadora",
+        "drill": "Taladro de columna", "saw": "Sierra circular", "grinder": "Esmeril",
+        "laser": "Cortadora láser", "welder": "Soldadora", "injection": "Inyectora de plástico",
+        "mixer": "Mezcladora", "foundry": "Crisol de fundición", "paint": "Cabina de pintura",
+        "printer3d": "Impresora 3D", "compressor": "Compresor",
+    },
+    "Logística": {
+        "rack": "Estantería", "belt": "Transportador", "rollers": "Banda con rodillos",
+        "load": "Carga en tarima", "crane": "Grúa pórtico", "scale": "Báscula", "dock": "Puerta de andén",
+        "agv": "Vehículo guiado", "pallet_jack": "Transpaleta", "lift": "Mesa elevadora",
+        "barcode": "Lector de código",
+    },
+    "Transporte": {
+        "truck": "Camión", "trailer": "Tráiler", "van": "Camioneta de reparto", "car": "Automóvil",
+        "bus": "Autobús", "ambulance": "Ambulancia", "train": "Tren", "ship": "Barco de carga",
+        "plane": "Avión", "drone": "Dron de reparto",
+    },
+    "Embalaje": {
+        "box": "Caja", "pallet": "Tarima", "drum": "Tambor", "container": "Contenedor", "bottle": "Botella",
+        "can": "Lata", "bag": "Costal", "crate": "Huacal", "wrap": "Rollo de película",
+    },
+    "Componentes": {
+        "gear": "Engrane", "bearing": "Rodamiento", "chip": "Microchip", "battery": "Batería",
+        "bolt": "Tornillo", "nut": "Tuerca", "spring": "Resorte", "motor": "Motor eléctrico",
+        "wheel": "Rueda", "pipe": "Tubos", "coil": "Rollo de lámina", "bulb": "Foco",
+    },
+    "Edificios": {
+        "factory": "Fábrica", "warehouse": "Almacén", "office": "Oficinas", "computer": "Computadora",
+        "printer": "Impresora",
+    },
+    "Servicios": {
+        "customer": "Cliente", "nurse": "Personal de salud", "cook": "Cocinero", "waiter": "Mesero",
+        "counter": "Mostrador", "register": "Caja registradora", "atm": "Cajero automático",
+        "waiting": "Sala de espera", "bed": "Cama de hospital", "wheelchair": "Silla de ruedas",
+        "stove": "Estufa", "fridge": "Refrigerador", "table": "Mesa y sillas",
+        "shopping": "Carrito de compras", "fuel": "Bomba de gasolina",
+    },
 }
 FIGURES = {key: name for group in GROUPS.values() for key, name in group.items()}
 

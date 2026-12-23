@@ -8,6 +8,13 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Biblioteca de 96 figuras
+
+- Las figuras originales se rediseñan con un mismo estilo en perspectiva, salvo Tarima, que conserva su dibujo. El engrane mantiene su diseño, ahora con espesor. Todas conservan su clave, así que los modelos guardados muestran el dibujo nuevo sin cambios en el archivo.
+- 72 figuras nuevas, todas SVG propios: maquinaria, manejo de materiales, transporte, edificios, componentes, embalaje y servicios como hospital, restaurante, tienda y banco.
+- Categorías nuevas: Transporte, Edificios y Servicios. Algunas figuras cambian de categoría.
+- El lienzo permite filtrar por categoría la barra de figuras.
+
 ### Motor 15 · Condiciones y editor de varias líneas
 
 - `IF condición THEN ... ELSE ...` en Operación y en Lógica del arribo, con comparaciones, `AND`, `OR`, `NOT`, `ELSE IF` y bloques `BEGIN ... END` o `{ }`.
