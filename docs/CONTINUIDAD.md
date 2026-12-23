@@ -1,6 +1,12 @@
+# Cierre de v1.0.0-alpha.2
+
+Base: a614982, 584 aprobadas y 3 omitidas en Windows. Versión visible 1.0.0-alpha.2 en src/promodel_next/__init__.py. ui/pages/decor.py: readable ajusta el color de los textos decorativos según el fondo solo al dibujar; text_background lo omite sobre imágenes. En la nube: 590 aprobadas y 3 omitidas. La etiqueta v1.0.0-alpha.2 la crea Robert. Ver docs/versions/v1.0.0-alpha.2.md y docs/PRUEBAS_ALPHA2.md.
+
+Siguiente: v1.0.0-alpha.3, redes de caminos, recursos móviles, turnos, descansos y fallas.
+
 # Biblioteca de 96 figuras sobre Motor 15
 
-Base: f1a2a25. 23 figuras rediseñadas, Tarima sin cambios y 72 nuevas: ui/figures/*.svg y GROUPS en ui/widgets/gallery.py. Las claves se guardan en los modelos, así que no se renombran ni se quitan; las categorías solo ordenan. WorkspacePage.quick_category filtra la barra del lienzo ocultando filas. Los símbolos de salud usan cruz azul porque la cruz roja es un emblema protegido. 584 aprobadas y 3 omitidas. Validada en Windows el 22 de diciembre de 2026. Ver docs/PRUEBAS_FIGURAS96.md. Pendiente menor: contraste de los textos decorativos de color fijo en tema claro.
+Base: f1a2a25. 23 figuras rediseñadas, Tarima sin cambios y 72 nuevas: ui/figures/*.svg y GROUPS en ui/widgets/gallery.py. Las claves se guardan en los modelos, así que no se renombran ni se quitan; las categorías solo ordenan. WorkspacePage.quick_category filtra la barra del lienzo ocultando filas. Los símbolos de salud usan cruz azul porque la cruz roja es un emblema protegido. 584 aprobadas y 3 omitidas. Validada en Windows el 22 de diciembre de 2026. Ver docs/PRUEBAS_FIGURAS96.md.
 
 Siguiente: cierre de v1.0.0-alpha.2, con autorización de Robert.
 

@@ -84,7 +84,7 @@ def test_spanish_buttons(window):
 
 
 def test_version():
-    assert APP_VERSION == "1.0.0-alpha.1"
+    assert APP_VERSION == "1.0.0-alpha.2"
     assert (ROOT/f"docs/versions/v{APP_VERSION}.md").is_file()
 
 

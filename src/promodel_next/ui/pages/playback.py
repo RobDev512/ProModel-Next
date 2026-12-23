@@ -400,11 +400,11 @@ class Stage(QWidget):
         q.scale(max(0.01, factor), max(0.01, factor))
         q.translate(-self.bounds.center())
         if self.display_mode != "Esquemático":
-            from .decor import draw
+            from .decor import draw, text_background
             for d in self.decorations:
                 q.save()
                 q.translate(d["x"],d["y"])
-                draw(q,d)
+                draw(q,d,background=text_background(d,self.decorations,"#0c1627"))
                 q.restore()
         q.setPen(QPen(QColor("#5481b7"), 2, Qt.DashLine))
         for src, dst in self.paths:

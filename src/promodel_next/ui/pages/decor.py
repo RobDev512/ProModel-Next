@@ -37,7 +37,38 @@ def bounds(d):
     return QRectF(d["x"],d["y"],d["w"],d["h"])
 
 
-def draw(q,d,selected=False):
+def contrast(a,b):
+    """Contraste entre dos colores, de 1 a 21 (WCAG)."""
+    def light(c):
+        parts = [v/12.92 if v <= .04045 else ((v+.055)/1.055)**2.4 for v in (c.redF(),c.greenF(),c.blueF())]
+        return .2126*parts[0]+.7152*parts[1]+.0722*parts[2]
+    x,y = sorted((light(QColor(a)),light(QColor(b))))
+    return (y+.05)/(x+.05)
+
+
+@lru_cache(maxsize=256)
+def readable(color,background,wanted=4.5):
+    """Mismo tono, más oscuro o más claro solo lo necesario para leerse sobre el fondo."""
+    c = QColor(color)
+    if contrast(c,background) >= wanted:
+        return color
+    h,s,l,_ = c.getHslF()
+    step = -.02 if contrast("#000000",background) > contrast("#ffffff",background) else .02
+    while 0 < l < 1 and contrast(c,background) < wanted:
+        l = max(0.,min(1.,l+step))
+        c = QColor.fromHslF(max(h,0.),s,l)
+    return c.name() if contrast(c,background) >= wanted else ("#000000" if step < 0 else "#ffffff")
+
+
+def text_background(d,items,background):
+    """Un texto colocado sobre una imagen conserva el color que eligió la persona."""
+    if d["kind"] != "Texto" or any(o["kind"] == "Imagen" and bounds(o).intersects(bounds(d)) for o in items):
+        return None
+    return background
+
+
+def draw(q,d,selected=False,background=None):
+    """background es el color del fondo; solo cambia cómo se muestra el texto, no el valor guardado."""
     q.save()
     try:
         r = QRectF(0,0,d["w"],d["h"])
@@ -59,6 +90,8 @@ def draw(q,d,selected=False):
             font = q.font()
             font.setPixelSize(d["size"])
             q.setFont(font)
+            if background:
+                q.setPen(QColor(readable(d["color"],background)))
             q.drawText(r,Qt.AlignCenter | Qt.TextWordWrap,d["text"])
         elif d["kind"] in ("Flecha","Línea"):
             mid = r.height()/2
@@ -98,7 +131,9 @@ class LayerItem(QGraphicsItem):
         return QRectF(0,0,self.d["w"],self.d["h"])
 
     def paint(self,q,*args):
-        draw(q,self.d,self.isSelected())
+        project = self.page.project
+        draw(q,self.d,self.isSelected(),
+             text_background(self.d,project.decoraciones if project else (),self.page.view.colors["background"]))
 
     def mouseReleaseEvent(self,event):
         super().mouseReleaseEvent(event)

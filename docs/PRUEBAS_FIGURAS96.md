@@ -30,5 +30,4 @@ No guardes el ejemplo.
 
 ## Límites
 
-- Los textos decorativos guardan un color fijo. Los de ZonaProduccion son claros y se leen mal con el tema claro.
 - v1.0.0-alpha.1 no conoce las 72 figuras nuevas.

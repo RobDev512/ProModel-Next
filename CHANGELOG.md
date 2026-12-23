@@ -8,6 +8,14 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+## [1.0.0-alpha.2] - 2026-12-22
+
+Lógica del modelo y biblioteca de figuras. Reúne Motor 14, Motor 15 y las 96 figuras. Ver [notas de la versión](docs/versions/v1.0.0-alpha.2.md).
+
+### Textos decorativos legibles
+
+- Los textos decorativos se oscurecen o aclaran al mostrarse, solo lo necesario para leerse en el tema activo. El color guardado no cambia, y un texto sobre una imagen conserva el suyo.
+
 ### Biblioteca de 96 figuras
 
 - Las figuras originales se rediseñan con un mismo estilo en perspectiva, salvo Tarima, que conserva su dibujo. El engrane mantiene su diseño, ahora con espesor. Todas conservan su clave, así que los modelos guardados muestran el dibujo nuevo sin cambios en el archivo.

@@ -112,7 +112,7 @@ Plan de trabajo acordado con Robert; el contenido puede ajustarse. v1.0.0-alpha.
 | Versión | Contenido |
 |---|---|
 | v1.0.0-alpha.1 | Lo construido hasta Motor 13: constructor visual, motor, distribuciones, recursos, animación, resultados, interbloqueos e Inicio dinámico. |
-| v1.0.0-alpha.2 | Variables, atributos, expresiones, condiciones y lógica de arribo, con validación de sintaxis. Biblioteca de figuras: de 24 a 96, con las originales rediseñadas. |
+| v1.0.0-alpha.2 | Cerrada el 22 de diciembre de 2026. Variables, atributos, expresiones, condiciones y lógica de arribo, con validación de sintaxis. Biblioteca de figuras: de 24 a 96, con las originales rediseñadas. |
 | v1.0.0-alpha.3 | Redes de caminos, recursos móviles, turnos, descansos y fallas. |
 | v1.0.0-alpha.4 | Escenarios, intervalos de confianza, series de tiempo, exportación a Excel y guardado automático. |
 | v1.0.0-beta.1 a beta.3 | Sin funciones nuevas. Ejecutable e instalador, manual, rendimiento, modelos de validación y corrección de errores. |
@@ -436,7 +436,7 @@ La compatibilidad sigue siendo experimental y parcial.
 
 ### Revisión de cierre de Pre-Alpha 4
 
-La aplicación muestra 1.0.0-alpha.1 desde el 22 de diciembre de 2026. La lista de Pre-Alpha 3 está completa. VB20 implementa los tres modos. VB21 añade decoración e imágenes. VB22 añade formas, edición visual, historial y transiciones. Robert confirmó VB22 en Windows con 334 aprobadas y 3 omitidas. Ver [pruebas](PRUEBAS_VB21.md).
+La aplicación mostró 1.0.0-alpha.1 en su cierre y muestra 1.0.0-alpha.2 desde el 22 de diciembre de 2026. La lista de Pre-Alpha 3 está completa. VB20 implementa los tres modos. VB21 añade decoración e imágenes. VB22 añade formas, edición visual, historial y transiciones. Robert confirmó VB22 en Windows con 334 aprobadas y 3 omitidas. Ver [pruebas](PRUEBAS_VB21.md).
 
 Validación del 22 de diciembre de 2026 en Windows (c8096cc, ZonaProduccion, 480 min, semilla 42, sin calentamiento): 98 generadas, 94 salidas y 13.03 min de media; con dos réplicas, 199, 195 y 12.18 min. En vivo, al pausar, al saltar con la barra, al reiniciar y al cambiar de réplica, el contador, la luz de estado y el medidor de Prensa coinciden con la ocupación. Durante el movimiento el contador cambia al instante y la luz y el medidor completan su transición de 160 ms. Al cambiar de vista en pausa se conserva el reloj. En la vista Gráfico los componentes de Prensa quedaban encima de la figura porque el ejemplo los colocaba en esa zona; se movieron a la izquierda de la figura. Con esto la lista de Pre-Alpha 4 está completa y se cierra con v1.0.0-alpha.1. La etiqueta la crea Robert. Motor 11 es un hito interno.
 
