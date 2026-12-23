@@ -18,6 +18,12 @@ experimentación, validación y preparación del lanzamiento.
 
 - Validados en Windows el contador, la luz de estado y el medidor en vivo y en reproducción con una y dos réplicas. La lista de Pre-Alpha 4 queda completa; la versión visible no cambia.
 
+### Ajustes posteriores
+
+- ZonaProduccion: el contador, la luz y el medidor de Prensa se mueven a la izquierda de la figura para que no la tapen en la vista Gráfico. Los resultados no cambian.
+- Asistente ƒx: la columna de etiquetas toma el ancho del nombre más largo, así que «Desviación de ln(t)» ya no se recorta.
+- Galería de distribuciones: la notación de tarjetas y botón sube un punto.
+
 ### Motor 12
 
 - Normal positiva, gamma, Weibull y lognormal para frecuencias, esperas y traslados.

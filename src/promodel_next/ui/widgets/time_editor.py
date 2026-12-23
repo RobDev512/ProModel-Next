@@ -119,11 +119,20 @@ class TimeEditor(QDialog):
         for _,field in self.fields:
             field.textChanged.connect(self.preview)
 
+    def fit_titles(self):
+        """La columna de etiquetas cabe con el nombre más largo de cualquier distribución."""
+        names = {n for family in FAMILIES.values() for n in family[1]}
+        for title,_ in self.fields:
+            title.ensurePolished()
+            metrics = title.fontMetrics()
+            title.setMinimumWidth(max(metrics.horizontalAdvance(n) for n in names)+6)
+
     def configure(self,existing=None):
         self.key = list(FAMILIES)[self.family.currentIndex()]
         _,names,defaults,note = FAMILIES[self.key]
         self.note.setText(note)
         values = (existing or defaults).split(",")
+        self.fit_titles()
         for i,(title,field) in enumerate(self.fields):
             self.form.setRowVisible(field,i<len(names))
             if i<len(names):

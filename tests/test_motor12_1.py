@@ -126,3 +126,28 @@ def test_fx_gap(window):
             assert abs(a.center().y() - b.center().y()) <= 1
             assert b.height() >= a.height() - 2 and button.objectName() == "fxButton"
         dialog.deleteLater()
+
+
+def test_parameter_titles_fit(editor):
+    editor.family.setCurrentIndex(list(FAMILIES).index("LOGN"))
+    QApplication.processEvents()
+    title = editor.fields[1][0]
+    assert title.text() == "Desviación de ln(t)"
+    assert title.width() >= title.fontMetrics().horizontalAdvance(title.text())
+    longest = title.fontMetrics().horizontalAdvance("Desviación de ln(t)")
+    assert all(t.minimumWidth() >= longest for t, _ in editor.fields)
+
+
+def test_zona_components_clear_figure():
+    from pathlib import Path
+    from src.promodel_next.io.project_file import load_project
+    from src.promodel_next.models.graphics import figure_box, item_extent, item_to_card
+    project = load_project(Path("examples/ZonaProduccion.pmnext"))
+    prensa = next(l for l in project.locaciones if l["nombre"] == "Prensa")
+    items = project.graficos[prensa["id"]]["items"]
+    left = figure_box()[0]
+    for item in items:
+        x, _ = item_to_card(item)
+        half = {"Contador": 20, "Estado": 11}.get(item[0]) or item_extent(item)[0]
+        assert x + half <= left, item
+        assert x - half >= 80, item  # deja libre el nombre de la tarjeta del editor

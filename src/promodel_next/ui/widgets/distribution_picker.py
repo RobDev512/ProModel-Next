@@ -343,7 +343,7 @@ class Gallery(QWidget):
             name_font.setPointSizeF(max(7.5, self.font().pointSizeF() - 0.5))
             name_font.setBold(True)
             small = QFont(self.font())
-            small.setPointSizeF(max(7.0, self.font().pointSizeF() - 1.5))
+            small.setPointSizeF(max(8.0, self.font().pointSizeF() - 0.5))
             for i, (_, name, notation, shape) in enumerate(CARDS):
                 r = QRectF(self.card_rect(i))
                 g = self.glow[i]
@@ -539,7 +539,7 @@ class DistributionPicker(QWidget):
             q.drawText(QRectF(r.left() + 84, r.top() + 6, r.width() - 124, r.height() / 2 - 4),
                        Qt.AlignLeft | Qt.AlignBottom, name)
             small = QFont(self.font())
-            small.setPointSizeF(max(7.0, self.font().pointSizeF() - 1))
+            small.setPointSizeF(max(8.0, self.font().pointSizeF()))
             q.setFont(small)
             q.setPen(QColor(c["muted"]))
             q.drawText(QRectF(r.left() + 84, r.center().y() + 1, r.width() - 124, r.height() / 2 - 6),
