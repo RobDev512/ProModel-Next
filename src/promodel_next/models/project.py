@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, asdict, fields
 
 
 FORMAT_NAME = "promodel-next"
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 14
 
 
 CAMPOS_TABLAS = {
@@ -62,6 +62,7 @@ class Project:
     decoraciones: list[dict] = field(default_factory=list)
 
     redes: dict[str, dict] = field(default_factory=dict)
+    moviles: dict[str, dict] = field(default_factory=dict)
 
     def validar_recursos(self):
         if not isinstance(self.recursos, dict):
@@ -180,6 +181,8 @@ class Project:
         locations = {r["id"] for r in self.locaciones}
         from .redes import validar as validar_redes
         validar_redes(self.redes, locations)
+        from .moviles import validar as validar_moviles
+        validar_moviles(self.moviles, self.recursos, self.redes)
         if not isinstance(self.graficos, dict) or not self.graficos.keys() <= destinos:
             raise ValueError("Destino gráfico inválido")
         from .graphics import validate
@@ -269,7 +272,7 @@ class Project:
 
         version = data.get("version_esquema")
 
-        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, SCHEMA_VERSION):
+        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, SCHEMA_VERSION):
             raise ValueError(
                 f"Version de esquema no compatible: {version}"
             )
@@ -281,6 +284,10 @@ class Project:
 
         esperados = {campo.name for campo in fields(cls)}
 
+        if version < 14:
+            if contenido.get("moviles", {}) != {}:
+                raise ValueError("Recursos móviles en versión anterior")
+            contenido = dict(contenido, moviles={})
         if version < 13:
             if contenido.get("redes", {}) != {}:
                 raise ValueError("Redes en versión anterior")

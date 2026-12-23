@@ -21,6 +21,7 @@ class Vigilante:
         self.colas = colas
         self.recursos = recursos
         self.asignados = asignados
+        self.apartados = {}  # pieza que espera transporte: lugar que ya reservó
         self.bloqueadas = {}
         self.en_locacion = {l: OrderedDict() for l in capacidad}
         self.nuevas = []
@@ -41,10 +42,12 @@ class Vigilante:
     # Análisis -----------------------------------------------------------
     def retiene_algo_pedido(self, uid):
         """Sin nadie esperando lo que tiene, la pieza no puede cerrar un ciclo."""
-        locacion = self.bloqueadas[uid][0]
+        return any(self.pedida(l) for l in (self.bloqueadas[uid][0], self.apartados.get(uid)) if l) or any(
+            self.recursos[r].cola for r in self.asignados.get(uid, ()))
+
+    def pedida(self, locacion):
         return (self.ocupadas[locacion] + self.reservas[locacion] >= self.capacidad[locacion]
-                and bool(self.colas[locacion])
-                or any(self.recursos[r].cola for r in self.asignados.get(uid, ())))
+                and bool(self.colas[locacion]))
 
     def anteriores(self):
         """Pieza que va justo delante en la cola FIFO de cada recurso."""
@@ -63,6 +66,7 @@ class Vigilante:
             causas = set()
             for destino in destinos:
                 ocupan = [u for u in self.en_locacion[destino] if u in detenidas]
+                ocupan += [u for u, l in self.apartados.items() if l == destino and u in detenidas]
                 if len(ocupan) < self.capacidad[destino]:
                     return set()
                 causas.update(ocupan)
@@ -148,7 +152,7 @@ class Vigilante:
     def ficha(self, uid):
         locacion, entidad, desde, recurso, cantidad, destinos = self.bloqueadas[uid]
         return dict(pieza=uid + 1, entidad=entidad, locacion=locacion, desde=desde,
-                    retiene=dict(self.asignados.get(uid, {})),
+                    retiene=dict(self.asignados.get(uid, {})), aparta=self.apartados.get(uid),
                     espera=dict(recurso=recurso, cantidad=cantidad) if recurso else dict(lugar=list(destinos)))
 
     def informe(self):
@@ -162,6 +166,8 @@ class Vigilante:
 def describir_pieza(p):
     """Textos de lo que retiene y de lo que espera una pieza."""
     retiene = [f"lugar en {p['locacion']}"] + [f"{n} {r}" for r, n in p["retiene"].items()]
+    if p.get("aparta"):
+        retiene.append(f"lugar apartado en {p['aparta']}")
     espera = p["espera"]
     falta = (f"{espera['cantidad']} {espera['recurso']}" if "recurso" in espera
              else "lugar en " + " o ".join(espera["lugar"]))

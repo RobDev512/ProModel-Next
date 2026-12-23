@@ -8,6 +8,17 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Motor 17 · Recursos móviles
+
+- En Recursos, un recurso se puede mover por una red: base, velocidad con y sin carga, tiempos para recoger y dejar, figura y regreso a la base.
+- `MOVE WITH recurso THEN FREE` en Movimiento: va la unidad libre más cercana, recoge la pieza y la lleva por el camino más rápido. Sin `THEN FREE`, la pieza conserva el recurso hasta `FREE`.
+- `USE` y `GET` con un recurso móvil esperan a que llegue a la locación.
+- `MOVE WITH recurso FOR tiempo THEN FREE` para recursos fijos.
+- La animación muestra cada unidad, con la pieza encima cuando va cargada. Unidades y piezas se dibujan al tamaño real de la pantalla, sin bordes dentados.
+- Resultados y CSV de detalle: viajes, distancia y porcentaje del tiempo con carga, en camino por piezas y de regreso.
+- El diagnóstico de interbloqueos considera el lugar que una pieza apartó mientras espera transporte.
+- Esquema 14, con migración automática. Los modelos existentes dan los mismos resultados. Ejemplo `Montacargas.pmnext`.
+
 ### Motor 16 · Redes de caminos
 
 - Sección Redes de caminos: se dibujan nodos y tramos sobre las locaciones, con distancia medida del plano o escrita a mano, sentido único o doble y porcentaje de velocidad.

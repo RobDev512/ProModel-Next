@@ -555,7 +555,7 @@ class ResultsPage(QWidget):
     def check(self, project):
         if self.source is not None and (project is None or any(
                 getattr(project, k) != getattr(self.source, k)
-                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "variables", "atributos", "redes", "unidades_tiempo", "nombre"))):
+                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "variables", "atributos", "redes", "moviles", "unidades_tiempo", "nombre"))):
             self.clear()
             self.caption.setText("El modelo cambió. Vuelve a ejecutar con F5.")
 
@@ -659,6 +659,11 @@ class ResultsPage(QWidget):
                        [(i,n,g["unidades"],g["capturas"],g["liberaciones"],g["disponibles"],
                          g["en_cola"],number(g["espera_media"]),f'{100*g["utilizacion"]:.2f} %')
                         for i,r in enumerate(rows,1) for n,g in r["recursos"].items()])
+        if job.project.moviles:
+            self.table("Recursos móviles por réplica · porcentaje del tiempo de sus unidades",
+                       ["Réplica", "Recurso", "Viajes con carga", "Con carga", "Va por piezas", "Regresa a base", "Distancia"],
+                       [(i, n, m["viajes"], *(f"{100*m[k]:.2f} %" for k in ("cargado", "vacio", "regreso")), number(m["distancia"]))
+                        for i, r in enumerate(rows, 1) for n, m in r["moviles"].items()])
         if job.project.redes:
             data = [(i, n, t["tramo"], f"{t['distancia']:g}", t["recorridos"], number(t["ocupacion"]))
                     for i, r in enumerate(rows, 1) for n, red in r["redes"].items() for t in red]

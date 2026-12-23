@@ -475,6 +475,7 @@ Validación del 22 de diciembre de 2026 en Windows (c8096cc, ZonaProduccion, 480
 - [x] Motor 15. Condiciones IF, THEN y ELSE en operaciones y lógica de arribo, y editor de operaciones de varias líneas. Validado en Windows el 22 de diciembre de 2026. [Pruebas](PRUEBAS_MOTOR15.md).
 - [x] Biblioteca de 96 figuras: originales rediseñadas y 72 nuevas, con filtro en el lienzo. Validada en Windows el 22 de diciembre de 2026. [Pruebas](PRUEBAS_FIGURAS96.md).
 - [x] Motor 16. Redes de caminos y MOVE ON. Validado en Windows el 23 de diciembre de 2026. [Pruebas](PRUEBAS_MOTOR16.md).
+- [x] Motor 17. Recursos móviles y MOVE WITH. Validado en Windows el 23 de diciembre de 2026. [Pruebas](PRUEBAS_MOTOR17.md).
 - [x] VB20. Vistas del lienzo y animación. Ver [pruebas](PRUEBAS_VB20.md).
 - [ ] Configuración avanzada de referencia. Formatos adicionales al CSV, reportes periódicos y por lotes, calendario semanal, precisión numérica del motor, series temporales, rastreo y comparación de escenarios con números aleatorios comunes.
 - [ ] Estado operativo detallado. Incorporar costos, turnos y redes cuando existan sus modelos. Revisar integraciones externas por separado.

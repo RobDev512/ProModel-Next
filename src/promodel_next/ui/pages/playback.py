@@ -33,7 +33,7 @@ class FrameClock:
 
 from math import inf
 
-from PySide6.QtCore import Qt, QTimer, QRectF, QPointF, QPropertyAnimation, QEasingCurve
+from PySide6.QtCore import Qt, QTimer, QRectF, QPointF, QSize, QPropertyAnimation, QEasingCurve
 from PySide6.QtGui import QColor, QPainter, QPen, QPainterPath
 from .visual_controls import Timeline
 from .movements import Movements, Departures
@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFrame,
                                QPushButton, QLabel, QSlider, QScrollArea)
 
 from ...models.redes import recorrido
+from ...models.moviles import acompanante
 from .road import DARK, NetworkPath, draw_network
 from ...models.graphics import figure_box, card_size, item_extent, item_to_card
 from ..widgets.composer import artwork, render_card
@@ -89,6 +90,31 @@ class Trace:
         self.truncated = False
         self.live = False
         self.states = {}
+        self.units = {}  # (recurso, unidad): tiempos, x, y, pieza + 1 que lleva desde ese instante
+
+    def movil(self, nombre, unidad, t, x, y, pieza):
+        times, xs, ys, load = self.units.setdefault((nombre, unidad), (array("d"), array("d"), array("d"), array("Q")))
+        times.append(t)
+        xs.append(x)
+        ys.append(y)
+        load.append(0 if pieza is None else pieza+1)
+
+    def movil_corte(self, nombre, unidad, t):
+        """El regreso se interrumpió: se borra lo que ya no recorrerá."""
+        columns = self.units[nombre, unidad]
+        while len(columns[0]) > 1 and columns[0][-1] > t:
+            for column in columns:
+                column.pop()
+
+    def ubicacion(self, clave, t):
+        """Posición de una unidad en t y pieza que lleva, o None."""
+        times, xs, ys, load = self.units[clave]
+        i = max(0, bisect_right(times, t)-1)
+        x, y = xs[i], ys[i]
+        if i+1 < len(times) and times[i+1] > times[i]:
+            k = max(0, (t-times[i])/(times[i+1]-times[i]))
+            x, y = x+(xs[i+1]-x)*k, y+(ys[i+1]-y)*k
+        return x, y, load[i]-1 if load[i] else None
 
     def recurso(self, t, nombre, usadas, cola):
         if nombre not in self.states:
@@ -234,14 +260,19 @@ class Stage(QWidget):
             self.bounds = self.bounds.united(bounds(d))
         from .road import extent
         self.networks = p.redes
+        self.vehicles = {n: (artwork(m["figura"] or None, {}), p.recursos[n]) for n, m in p.moviles.items()}
         self.places = {loc["id"]: self.cards[loc["nombre"]][0] for loc in p.locaciones}
         for red in self.networks.values():
             self.bounds = self.bounds.united(extent(red))
         # Recorridos por red, y pares de locaciones que ya no necesitan la línea directa.
-        self.roads, direct = {}, set()
+        self.roads, self.carried, direct = {}, set(), set()
         for row in p.procesos:
-            found = recorrido(p, row)
             pair = row["locacion"], row["destino"]
+            with_ = acompanante(row["movimiento"])
+            if with_ and not with_[1]:
+                self.carried.add(pair)
+                continue
+            found = recorrido(p, row)
             if found is None:
                 direct.add(pair)
                 continue
@@ -250,7 +281,7 @@ class Stage(QWidget):
             nodes = [red["accesos"][uid], *(step[2] for step in steps)]
             self.roads.setdefault((row["salida"] or row["entidad"], *pair),
                                   ([red["nodos"][n] for n in nodes], [step[3] for step in steps]))
-        self.hidden = {key[1:] for key in self.roads}-direct
+        self.hidden = ({key[1:] for key in self.roads} | self.carried)-direct
         self.links = {}
         for a,b in self.paths:
             ra,rb = self.cards[a][0],self.cards[b][0]
@@ -393,6 +424,22 @@ class Stage(QWidget):
             return t if self.trace.truncated else self.horizon
         return t + self.fraction*(self.trace.moves[self.index][0]-t)
 
+    @staticmethod
+    def stamp(q, icon, rect):
+        """Dibuja el icono al tamaño real en pantalla; reducir uno grande lo pixela."""
+        side = max(1, round(rect.width()*q.deviceTransform().m11()))
+        pix = icon.pixmap(QSize(side, side), 1.0)
+        q.setRenderHint(QPainter.SmoothPixmapTransform)
+        q.drawPixmap(rect, pix, QRectF(pix.rect()))
+
+    def vehicle(self, q, pos, icon):
+        if self.display_mode == "Esquemático" or icon is None or icon.isNull():
+            q.setPen(QPen(QColor("#3b2506"), 2))
+            q.setBrush(QColor("#fb923c"))
+            q.drawRoundedRect(QRectF(pos.x()-10, pos.y()-8, 20, 16), 4, 4)
+        else:
+            self.stamp(q, icon, QRectF(pos.x()-24, pos.y()-28, 48, 48))
+
     def token(self, q, pos, entity):
         icon = self.icons[entity]
         if self.display_mode=="Esquemático" or icon.isNull():
@@ -400,9 +447,7 @@ class Stage(QWidget):
             q.setBrush(QColor("#39e2cd"))
             q.drawEllipse(pos, 10, 10)
         else:
-            pix = icon.pixmap(64, 64)
-            q.setRenderHint(QPainter.SmoothPixmapTransform)
-            q.drawPixmap(QRectF(pos.x()-12,pos.y()-12,24,24), pix, QRectF(pix.rect()))
+            self.stamp(q, icon, QRectF(pos.x()-12, pos.y()-12, 24, 24))
 
     def anchor(self, key, uid, arriving=False):
         rect = self.cards[key][0]
@@ -515,7 +560,20 @@ class Stage(QWidget):
             _, src, dst, entity = legs[k]
             self.token(q, self.along(self.route(src,dst,uid,entity=entity),progress-k),entity)
         now = self.clock()
-        for start, end, path, kind in self.travel.values():
+        loads = {}
+        for (name, unit), _ in sorted(self.trace.units.items()):
+            x, y, piece = self.trace.ubicacion((name, unit), now)
+            icon, total = self.vehicles[name]
+            # Las unidades que coinciden en un nodo se separan un poco.
+            pos = QPointF(x+(unit-(total-1)/2)*min(16, 60/total), y)
+            if piece is not None and piece in self.travel:
+                loads[piece] = pos
+            self.vehicle(q, pos, icon)
+        for uid, pos in loads.items():
+            self.token(q, pos+QPointF(0, -25), self.travel[uid][3])
+        for uid, (start, end, path, kind) in self.travel.items():
+            if uid in loads:
+                continue
             ratio = min(1, max(0, (now-start)/(end-start))) if end > start else 1
             self.token(q, self.along(path,ratio), kind)
         if moving and moving[1] not in self.travel and self.index not in self.trace.departures:

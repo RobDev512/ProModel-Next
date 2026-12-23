@@ -80,6 +80,9 @@ def crear(proyecto, nombre, anterior=None):
     if anterior and nombre != anterior:
         for fila in citas(proyecto, anterior):
             fila["movimiento"] = f"MOVE ON {nombre}"
+        for movil in proyecto.moviles.values():
+            if movil["red"] == anterior:
+                movil["red"] = nombre
     proyecto.redes = redes
 
 
@@ -104,6 +107,9 @@ def eliminar(proyecto, nombre):
     if usos:
         raise ValueError(f"«{nombre}» se usa en el movimiento de {usos[0]['entidad']} de {usos[0]['locacion']} a "
                          f"{usos[0]['destino']}. Cámbialo primero en Procesos.")
+    movil = next((n for n, m in proyecto.moviles.items() if m["red"] == nombre), None)
+    if movil:
+        raise ValueError(f"El recurso {movil} se mueve por «{nombre}». Cámbialo primero en Recursos.")
     proyecto.redes = {k: v for k, v in proyecto.redes.items() if k != nombre}
 
 

@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QStyledItemDelegate
 from PySide6.QtWidgets import (QWidget, QLabel, QLineEdit, QPushButton, QVBoxLayout,
     QHBoxLayout, QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox)
 from ..widgets.controls import Stepper
+from ...models import moviles
 
 
 class CellEditor(QStyledItemDelegate):
@@ -23,8 +24,8 @@ def update_resource(project, old, name, units):
     if old:
         pattern = re.compile(r"((?:^|[;\n{]|(?<!\w)(?:then|else|begin)(?!\w))\s*(?:use|get|free)\s+(?:\d+\s+)?)"+re.escape(old)+r"(?=[\s;}]|$)", re.I)
         refs = [r for r in project.procesos if pattern.search(r["operacion"])]
-    if name is None and refs:
-        raise ValueError("El recurso está asignado. Cambia primero la operación en Procesos.")
+    if name is None and (refs or moviles.citas(project, old)):
+        raise ValueError("El recurso está asignado. Cambia primero la operación o el movimiento en Procesos.")
     values = dict(project.recursos)
     if old:
         del values[old]
@@ -33,6 +34,10 @@ def update_resource(project, old, name, units):
             raise ValueError("Ese nombre ya existe.")
         values[name] = units
     replace(project, recursos=values).validar_recursos()
+    if old and name != old:
+        if name is not None:
+            moviles.renombrar(project, old, name)
+        project.moviles = {name if k == old else k: v for k, v in project.moviles.items() if k != old or name is not None}
     for row in refs:
         row["operacion"] = pattern.sub(lambda m: m[1]+name, row["operacion"])
     if old and name is not None:
@@ -51,7 +56,7 @@ class Resources(QWidget):
         title = QLabel("Recursos")
         title.setStyleSheet("font-size:24px;font-weight:700")
         layout.addWidget(title)
-        hint = QLabel("En Operación usa USE Operario FOR 5 min o GET 2 Operario para conservar dos unidades hasta FREE 2 Operario. Separa instrucciones con punto y coma.")
+        hint = QLabel("En Operación usa USE Operario FOR 5 min o GET 2 Operario para conservar dos unidades hasta FREE 2 Operario. Separa instrucciones con punto y coma. Un recurso móvil va por la pieza y la lleva con MOVE WITH Montacargas THEN FREE.")
         hint.setWordWrap(True)
         layout.addWidget(hint)
         row = QHBoxLayout()
@@ -63,15 +68,24 @@ class Resources(QWidget):
         for control in (self.name,QLabel("Unidades"),self.units,add,remove):
             row.addWidget(control)
         layout.addLayout(row)
-        self.table = QTableWidget(0,2)
+        self.table = QTableWidget(0,3)
         self.table.setItemDelegate(CellEditor(self.table))
         self.table.verticalHeader().setDefaultSectionSize(max(38,self.table.fontMetrics().height()+16))
-        self.table.setHorizontalHeaderLabels(["Nombre","Unidades"])
+        self.table.setHorizontalHeaderLabels(["Nombre","Unidades","Movimiento"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.table.verticalHeader().hide()
         self.table.setAlternatingRowColors(True)
-        layout.addWidget(self.table)
-        layout.addWidget(QLabel("Doble clic o F2 para editar. Al renombrar se actualizan las operaciones vinculadas."))
+        self.table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.table.setSelectionMode(QTableWidget.SingleSelection)
+        layout.addWidget(self.table, 1)
+        layout.addWidget(QLabel("Doble clic o F2 para editar. Al renombrar se actualizan las operaciones y rutas vinculadas."))
+        from .mobile import MobilePanel
+        self.panel = MobilePanel()
+        self.panel.changed.connect(self.changed)
+        self.panel.failed.connect(self.panel_failed)
+        layout.addWidget(self.panel)
+        self.project = self.current = None
+        self.table.currentCellChanged.connect(self.show_panel)
         add.clicked.connect(self.add)
         self.name.returnPressed.connect(self.add)
         remove.clicked.connect(self.remove)
@@ -82,7 +96,17 @@ class Resources(QWidget):
         shortcut.activated.connect(self.remove)
         self.table.cellChanged.connect(self.edit)
 
+    def panel_failed(self, text):
+        QMessageBox.warning(self, "Recursos", text)
+        self.set_project(self.project)
+
+    def show_panel(self, row, *_):
+        self.current = self.names[row] if 0 <= row < len(self.names) else None
+        self.panel.load(self.project, self.current)
+
     def set_project(self, project):
+        if project is not self.project:
+            self.current = None
         self.project = project
         self.setEnabled(project is not None)
         self.name.clear()
@@ -93,7 +117,15 @@ class Resources(QWidget):
         for i, name in enumerate(self.names):
             self.table.setItem(i,0,QTableWidgetItem(name))
             self.table.setItem(i,1,QTableWidgetItem(str(project.recursos[name])))
+            m = project.moviles.get(name)
+            item = QTableWidgetItem(f"{m['red']} · base {m['base'] or 'sin elegir'}" if m else "Fijo")
+            item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+            self.table.setItem(i,2,item)
+        row = self.names.index(self.current) if self.current in self.names else 0 if self.names else -1
+        if row >= 0:
+            self.table.selectRow(row)
         self.table.blockSignals(False)
+        self.show_panel(row)
 
     def apply(self, old, name, units):
         try:
@@ -103,9 +135,8 @@ class Resources(QWidget):
             if old:
                 self.set_project(self.project)
             return
+        self.current = name
         self.changed.emit()
-        if name in self.names:
-            self.table.selectRow(self.names.index(name))
 
     def add(self):
         self.units.commit_text()

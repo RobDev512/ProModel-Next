@@ -7,7 +7,9 @@ from .distribuciones import Distribucion
 from .agenda import Motor, LimiteEventos
 from .interbloqueos import Vigilante, describir
 from .instrucciones import compilar
-from ..models.redes import recorrido, red_citada
+from ..models.redes import camino, recorrido, red_citada
+from ..models import moviles as movilidad
+from .flota import Flota
 from .expresiones import Contexto, ErrorEvaluacion, ErrorExpresion, Expresion, Lector, Simbolos, Variable
 
 
@@ -148,6 +150,33 @@ def programa(op, base, nombres, unidades, simbolos=None):
     return pasos
 
 
+def viaje_con(p, fila, base, nombres, simbolos, usados=None):
+    """Duración de un MOVE WITH ya cargado. Anota los nodos donde trabaja un recurso móvil."""
+    datos = movilidad.acompanante(fila["movimiento"])
+    if datos is None:
+        raise ValueError("Escribe MOVE WITH Montacargas THEN FREE, o MOVE WITH Operario FOR 2 min THEN FREE.")
+    nombre = nombres.get(datos[0].casefold())
+    if nombre is None:
+        raise ValueError(f"Recurso inexistente: {datos[0]}. Revisa Recursos.")
+    if nombre not in p.moviles:
+        if not datos[1]:
+            raise ValueError(f"{nombre} es un recurso fijo: agrega FOR y un tiempo, o hazlo móvil en Recursos.")
+        return tiempo(datos[1], base, simbolos)
+    if datos[1]:
+        raise ValueError(f"{nombre} es móvil: su tiempo sale de la red. Quita FOR.")
+    if fila["destino"].upper() == "EXIT":
+        raise ValueError("EXIT no tiene acceso a una red. Lleva la pieza a una locación de salida.")
+    m = p.moviles[nombre]
+    nodos = [movilidad.acceso(p, nombre, fila[c]) for c in ("locacion", "destino")]
+    if usados is not None:
+        usados.setdefault(nombre, set()).update(nodos)
+    pasos = camino(p.redes[m["red"]], *nodos)
+    if pasos is None:
+        raise ValueError(f"la red {m['red']} no tiene un camino de {nodos[0]} a {nodos[1]}. Revisa tramos y sentidos.")
+    tramos = p.redes[m["red"]]["tramos"]
+    return m["recoger"] + math.fsum(tramos[i]["distancia"]/(m["cargado"]*tramos[i]["factor"]) for i, _, _ in pasos) + m["dejar"], False
+
+
 def _compilar(p):
     p.validar_recursos()
     nombres = {n.casefold(): n for n in p.recursos}
@@ -160,6 +189,7 @@ def _compilar(p):
         except (ErrorExpresion, ErrorEvaluacion) as error:
             raise ValueError(f"{lugar}: {error}") from None
 
+    usados = {}  # recurso móvil: nodos donde trabaja
     entidades = {e["nombre"] for e in p.entidades}
     capacidades, rutas, fuentes = {}, {}, []
     for l in p.locaciones:
@@ -195,6 +225,8 @@ def _compilar(p):
             viaje = (float(distancia[1])/float(velocidad),False)
             if not math.isfinite(viaje[0]):
                 raise ValueError("Distancia fuera de rango.")
+        elif re.match(r"MOVE\s+WITH\b", mov, re.I):
+            viaje = leer(f"Movimiento de {clave[0]} en {clave[1]}", viaje_con, p, r, base, nombres, simbolos, usados)
         elif red_citada(mov):
             viaje = (math.fsum(p[3] for p in recorrido(p, r)[1]), False)
         else:
@@ -205,12 +237,16 @@ def _compilar(p):
             raise ValueError(f"Referencia de ruta inválida: {clave}")
         op = r["operacion"].strip()
         pasos = leer(f"Operación de {clave[0]} en {clave[1]}", programa, op, base, nombres, p.recursos, simbolos)
+        for cmd, valor, _ in pasos:
+            if cmd == "GET" and valor in p.moviles:
+                usados.setdefault(valor, set()).add(movilidad.acceso(p, valor, clave[1]))
         if grupo:
             if op and pasos != grupo[0][5]:
                 raise ValueError(f"{clave}: indica la operación común en la primera fila.")
             pasos = grupo[0][5]
         avanza = any(_avanza(v) for cmd,v,n in pasos if cmd=="WAIT")
         grupo.append((salida, destino, (avanza,False), peso, viaje, pasos))
+    movilidad.comprobar(p, usados)
     for clave, grupo in rutas.items():
         if grupo[0][3] is not None:
             if not math.isclose(math.fsum(x[3] for x in grupo), 100, rel_tol=0, abs_tol=1e-9):
@@ -279,7 +315,14 @@ def revisar_textos(proyecto, operacion="", movimiento="", frecuencia=None, logic
     try:
         if operacion.strip():
             programa(operacion, base, {n.casefold(): n for n in proyecto.recursos}, proyecto.recursos, simbolos)
-        if red_citada(movimiento):
+        if re.match(r"\s*MOVE\s+WITH\b", movimiento, re.I):
+            datos = movilidad.acompanante(movimiento)
+            nombres = {n.casefold(): n for n in proyecto.recursos}
+            if datos is None or datos[0].casefold() not in nombres or nombres[datos[0].casefold()] not in proyecto.moviles:
+                viaje_con(proyecto, dict(movimiento=movimiento), base, nombres, simbolos)
+            elif datos[1]:
+                raise ValueError(f"{nombres[datos[0].casefold()]} es móvil: su tiempo sale de la red. Quita FOR.")
+        elif red_citada(movimiento):
             if red_citada(movimiento).casefold() not in {n.casefold() for n in proyecto.redes}:
                 raise ValueError(f"No existe la red «{red_citada(movimiento)}». Créala en Redes de caminos.")
         elif movimiento.strip() and not re.fullmatch(r"\s*MOVE\s+DIST\s+.+", movimiento, re.I):
@@ -390,8 +433,14 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     recorridos = {k: r for r, k in ((recorrido(proyecto, f), k) for f, k in zip(proyecto.procesos, conteos)) if r}
     tramos = {n: [[0, 0.0] for _ in red["tramos"]] for n, red in proyecto.redes.items()}
 
-    def sumar_tramos(nombre):
-        red, pasos = recorridos[nombre]
+    # Rutas con MOVE WITH: recurso y si se libera al llegar.
+    acompanados = {}
+    for fila, clave in zip(proyecto.procesos, conteos):
+        datos = movilidad.acompanante(fila["movimiento"])
+        if datos:
+            acompanados[clave] = next(n for n in proyecto.recursos if n.casefold() == datos[0].casefold()), datos[2]
+
+    def sumar_tramos(red, pasos):
         inicio = motor.reloj
         for i, _, _, duracion in pasos:
             fin = inicio + duracion
@@ -406,6 +455,11 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     from .recursos import Grupo
     recursos = {n: Grupo(u, calentamiento) for n, u in proyecto.recursos.items()}
 
+    flotas = {n: Flota(n, m, proyecto.redes[m["red"]], proyecto.recursos[n], calentamiento, minutos, registrar)
+              for n, m in proyecto.moviles.items() if m["base"]}
+    nodos = {n: {l["nombre"]: proyecto.redes[m["red"]]["accesos"].get(l["id"]) for l in proyecto.locaciones}
+             for n, m in proyecto.moviles.items()}
+
     asignados = {}
     vigilante = Vigilante(capacidad, ocupadas, reservas, colas, recursos, asignados)
 
@@ -413,6 +467,41 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         if hasattr(registrar, "recurso"):
             g = recursos[nombre]
             registrar.recurso(motor.reloj,nombre,g.ocupadas,len(g.cola))
+
+    def conceder(datos, pc, valor, n):
+        """La pieza ya tiene el recurso: programa cuándo puede seguir."""
+        lugar, entidad, inicio, uid = datos
+        propios = asignados.setdefault(uid, {})
+        propios[valor] = propios.get(valor, 0) + n
+        listo = motor.reloj
+        if valor in flotas:
+            listo = flotas[valor].traer(motor.reloj, uid, nodos[valor][lugar], n)
+        if isinstance(pc, tuple):
+            preparar(datos, pc, listo)
+        else:
+            motor.en(listo - motor.reloj, "continuar", (datos, pc), prioridad=-1)
+
+    def preparar(datos, ruta, listo):
+        """El recurso llega en `listo`; después recoge la pieza y salen."""
+        valor = acompanados[nombres[datos[1], datos[0], ruta[1]]][0]
+        carga = flotas[valor].datos["recoger"] if valor in flotas else 0
+        motor.en(listo - motor.reloj + carga, "cargar", (datos, ruta), prioridad=-1)
+
+    def devolver(uid, valor, n):
+        """Libera unidades y las entrega a quien sigue en la cola."""
+        propios = asignados[uid]
+        propios[valor] -= n
+        if not propios[valor]:
+            del propios[valor]
+            if not propios:
+                del asignados[uid]
+        if valor in flotas:
+            flotas[valor].soltar(motor.reloj, uid, n)
+        for (esperando, indice), cantidad in recursos[valor].liberar(motor.reloj, n):
+            vigilante.desbloquear(esperando[3])
+            vigilante.apartados.pop(esperando[3], None)
+            conceder(esperando, indice, valor, cantidad)
+        registrar_grupo(valor)
 
     def ejecutar(datos, pc=0):
         destino, entidad, inicio, uid = datos
@@ -442,22 +531,14 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 if not concedido:
                     vigilante.bloquear(uid, destino, entidad, motor.reloj, recurso=valor, cantidad=n)
                     return
+                if valor in flotas:
+                    conceder(datos, pc, valor, n)
+                    return
                 propios[valor] = prev+n
             else:
                 if prev < n:
                     raise ValueError(f"{destino}: FREE {n} {valor} sin suficientes unidades asignadas.")
-                if prev == n:
-                    del propios[valor]
-                    if not propios:
-                        del asignados[uid]
-                else:
-                    propios[valor] = prev-n
-                for (esperando, indice), cantidad in grupo.liberar(motor.reloj,n):
-                    vigilante.desbloquear(esperando[3])
-                    otra = asignados[esperando[3]]
-                    otra[valor] = otra.get(valor,0)+cantidad
-                    motor.en(0, "continuar", (esperando,indice), prioridad=-1)
-                registrar_grupo(valor)
+                devolver(uid, valor, n)
         motor.en(0, "fin", datos, prioridad=-1)
 
     def recibir(destino, entidad, inicio, uid):
@@ -478,21 +559,54 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     def transferir(origen, entrada, inicio, uid, ruta):
         nonlocal en_transito
         salida, destino, _, _, viaje, _ = ruta
-        if destino == "EXIT" and asignados.get(uid):
-            raise ValueError(f"{origen}: faltan instrucciones FREE antes de EXIT para {asignados[uid]}.")
+        nombre = nombres[entrada, origen, destino]
+        valor, libera = acompanados.get(nombre, (None, False))
+        if destino == "EXIT":
+            quedan = {r: n for r, n in asignados.get(uid, {}).items() if r != valor or n > libera}
+            if quedan or (valor and not libera):
+                raise ValueError(f"{origen}: faltan instrucciones FREE antes de EXIT para {quedan or valor}.")
+        if valor:
+            # Aparta el destino, pide el recurso y espera en su lugar hasta que la recojan.
+            if destino != "EXIT":
+                reservas[destino] += 1
+            datos = origen, entrada, inicio, uid
+            if asignados.get(uid, {}).get(valor):
+                listo = flotas[valor].acercar(motor.reloj, uid, nodos[valor][origen]) if valor in flotas else motor.reloj
+                preparar(datos, ruta, listo)
+                return
+            concedido = recursos[valor].solicitar(motor.reloj, (datos, ruta), 1)
+            registrar_grupo(valor)
+            if concedido:
+                conceder(datos, ruta, valor, 1)
+            else:
+                if destino != "EXIT":
+                    vigilante.apartados[uid] = destino
+                vigilante.bloquear(uid, origen, entrada, motor.reloj, recurso=valor, cantidad=1)
+            return
+        partir(origen, entrada, inicio, uid, ruta)
+
+    def partir(origen, entrada, inicio, uid, ruta, transporte=None):
+        nonlocal en_transito
+        salida, destino, _, _, viaje, _ = ruta
         nombre = nombres[entrada, origen, destino]
         conteos[nombre] += 1
         traslados[origen] += 1
         cambiar(origen, -1)
-        demora = sortear(viaje, "viaje:" + nombre, uid)
+        if transporte in flotas:
+            flota = flotas[transporte]
+            a, b = nodos[transporte][origen], nodos[transporte][destino]
+            demora = flota.llevar(motor.reloj, uid, b) - motor.reloj
+            sumar_tramos(flota.datos["red"], flota.ruta(a, b, flota.datos["cargado"]))
+        else:
+            demora = sortear(viaje, "viaje:" + nombre, uid)
         if nombre in recorridos:
-            sumar_tramos(nombre)
+            sumar_tramos(*recorridos[nombre])
         viajes[origen] += max(0, min(minutos, motor.reloj+demora)-max(calentamiento,motor.reloj))
-        if demora:
-            if destino != "EXIT":
+        if demora or transporte:
+            if destino != "EXIT" and not transporte:
                 reservas[destino] += 1
             en_transito += 1
-            fin = motor.en(demora, "llegada", (origen, destino, salida, inicio, uid), prioridad=-1)
+            fin = motor.en(demora, "llegada", (origen, destino, salida, inicio, uid, transporte if transporte and acompanados[nombre][1] else None), prioridad=-1)
             if hasattr(registrar, "partida"):
                 registrar.partida(motor.reloj, uid, origen, destino, salida, fin.instante)
             return
@@ -536,6 +650,11 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         if evento.tipo == "continuar":
             ejecutar(*evento.datos)
             return
+        if evento.tipo == "cargar":
+            (origen, entidad, inicio, uid), ruta = evento.datos
+            partir(origen, entidad, inicio, uid, ruta, acompanados[nombres[entidad, origen, ruta[1]]][0])
+            yield from admitir(origen)
+            return
         if evento.tipo == "arribo":
             i, restantes = evento.datos
             a = proyecto.arribos[i]
@@ -568,8 +687,10 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             return
         if evento.tipo == "llegada":
             nonlocal en_transito
-            origen, destino, salida, inicio, uid = evento.datos
+            origen, destino, salida, inicio, uid, soltar = evento.datos
             en_transito -= 1
+            if soltar:
+                devolver(uid, soltar, 1)
             if registrar is not None:
                 registrar(motor.reloj, uid, origen, destino, salida)
             if destino == "EXIT":
@@ -624,6 +745,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     medias = {l: area[l] / (minutos - calentamiento) for l in capacidad}
     return dict(recursos={n: g.informe(minutos) for n,g in recursos.items()},
                 interbloqueos=vigilante.informe(),
+                moviles={n: f.informe() for n, f in flotas.items()},
                 redes={n: [dict(tramo=f"{t['desde']} {'↔' if t['doble'] else '→'} {t['hasta']}", distancia=t["distancia"],
                                 recorridos=c, ocupacion=a / (minutos - calentamiento))
                            for t, (c, a) in zip(proyecto.redes[n]["tramos"], filas)] for n, filas in tramos.items()},

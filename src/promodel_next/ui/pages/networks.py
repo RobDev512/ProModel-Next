@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QHBoxLayout, QHe
     QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ...models import redes
+from ...models.moviles import limpiar_bases
 from ..theme import PALETTES
 from ..widgets.gallery import Selector
 from .resources import CellEditor
@@ -530,6 +531,7 @@ class NetworksPage(QWidget):
     # -------------------------------------------------------- cambios
 
     def edited(self):
+        limpiar_bases(self.project)
         self.changed.emit()
 
     def attempt(self, action):

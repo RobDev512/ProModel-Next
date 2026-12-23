@@ -1,3 +1,9 @@
+# Motor 17 sobre Motor 16
+
+Base: eaf56ed, 603 aprobadas y 3 omitidas en Windows. Hacia v1.0.0-alpha.3. Esquema 14: Project.moviles, descrito en models/moviles.py; Project.recursos sigue siendo nombre a unidades. motor/flota.py lleva la posición de cada unidad; los viajes se calculan al empezar, sin eventos extra, y el regreso a la base se interrumpe al final del tramo en curso. En simulador, transferir aparta el destino y pide el recurso; el evento cargar inicia el viaje con partir. Vigilante.apartados guarda el lugar reservado por quien espera transporte. ui/pages/mobile.py es el panel de Recursos; Trace.movil y Stage.vehicle dibujan las unidades; Stage.stamp ajusta cada icono al tamaño en pantalla. 625 aprobadas y 3 omitidas en Linux. Validado en Windows el 23 de diciembre de 2026, salvo el último ajuste del dibujo. Ver docs/PRUEBAS_MOTOR17.md.
+
+Siguiente: Motor 18, turnos, descansos y fallas; después, cierre de v1.0.0-alpha.3.
+
 # Motor 16 sobre v1.0.0-alpha.2
 
 Base: 43eecd9, etiqueta v1.0.0-alpha.2, 590 aprobadas y 3 omitidas en Windows. Hacia v1.0.0-alpha.3; la versión visible no cambia. Esquema 13: Project.redes, descrito en models/redes.py, que también valida, edita y busca el camino más rápido. simulador usa recorrido() para la duración y suma los tramos al salir, sin eventos extra. ui/pages/networks.py es la página; road.py dibuja la red, la capa del lienzo (NetworkLayer) y el recorrido animado (NetworkPath). Deshacer usa el historial del lienzo, que guarda el modelo completo. 603 aprobadas y 3 omitidas. Validado en Windows el 23 de diciembre de 2026. Ver docs/PRUEBAS_MOTOR16.md.
