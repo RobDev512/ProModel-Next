@@ -79,8 +79,11 @@ def vb15_render(q, spec):
             q.setPen(QPen(QColor("#39cfe8"), 1.5, Qt.DashLine))
             q.drawRect(-18, -13, 36, 26)
         elif kind == "Medidor":
-            q.drawRect(-5, -11, 10, 22)
-            q.fillRect(-4, 0, 8, 10, QColor("#2dd4bf"))
+            # Mismas coordenadas VB15 con el perfil redondeado de VB22.
+            q.drawRoundedRect(QRectF(-5,-11,10,22),5,5)
+            q.setPen(Qt.NoPen)
+            q.setBrush(QColor("#2dd4bf"))
+            q.drawRoundedRect(QRectF(-4,0,8,10),4,4)
         elif kind == "Correa / fila":
             q.drawRect(-20, -5, 40, 10)
             for n in range(-16, 20, 4):

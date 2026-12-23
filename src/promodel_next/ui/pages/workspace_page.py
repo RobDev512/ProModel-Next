@@ -1,3 +1,5 @@
+from . import decor
+from ..removal import remove_record
 import math
 from .display_mode import selector, symbol_view
 
@@ -287,9 +289,8 @@ class ModelConnection(QGraphicsPathItem):
 
         self.setZValue(0)
 
-        self.setAcceptedMouseButtons(
-            Qt.MouseButton.NoButton
-        )
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable,True)
+        self.setAcceptedMouseButtons(Qt.LeftButton)
 
         self.set_colors(colors)
         self.update_path()
@@ -487,6 +488,11 @@ class WorkspaceView(QGraphicsView):
             return
         item = self.itemAt(event.position().toPoint())
         page = getattr(self, "editor", None)
+        if isinstance(item,decor.LayerItem) and event.button() == Qt.LeftButton:
+            event.accept()
+            index = next(i for i,d in enumerate(page.project.decoraciones) if d is item.d)
+            decor.edit(page,index)
+            return
         if (page and page.project and not page.graph_active and item is None
                 and event.button() == Qt.LeftButton):
             event.accept()
@@ -824,6 +830,10 @@ class WorkspacePage(QWidget):
         header.addWidget(titulo("Lienzo gráfico"))
         header.addWidget(self.summary, 1, Qt.AlignmentFlag.AlignVCenter)
         self.display = selector()
+        self.decor_button = QPushButton("Decorar")
+        self.decor_button.setToolTip("Añadir texto, formas o imágenes y editar la decoración")
+        self.decor_button.clicked.connect(lambda: decor.manage(self))
+        header.addWidget(self.decor_button)
         header.addWidget(self.display)
         self.display.currentTextChanged.connect(self.set_display)
         layout.addLayout(header)
@@ -986,13 +996,15 @@ class WorkspacePage(QWidget):
                 panel.addWidget(button, i // 2, i % 2)
         rows = (len(tools) + 1) // 2
         self.undo_stack, self.redo_stack = [], []
-        self.history_last, self.history_ids = None, None
+        self.history_last = None
+        self.history_keys = []
         for keys, slot in (((QKeySequence.StandardKey.Undo,), self.undo),
                            ((QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")), self.redo)):
             for key in keys:
                 shortcut = QShortcut(QKeySequence(key), self)
                 shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
                 shortcut.activated.connect(slot)
+                self.history_keys.append(shortcut)
         self.graph_panel.setFixedSize(2 * 36 + 3 + 10, rows * 36 + (rows - 1) * 3 + 10)
         self.tool_strip.setWidget(self.graph_panel)
         self.tool_strip.hide()
@@ -1264,6 +1276,11 @@ class WorkspacePage(QWidget):
         self.gallery.activateWindow()
 
     def keyPressEvent(self, event):
+        if event.key()==Qt.Key_Delete and self.view.hasFocus():
+            if not event.isAutoRepeat():
+                self.delete_selection()
+            event.accept()
+            return
         if event.key() == Qt.Key_Escape and self.graph_active and not event.isAutoRepeat():
             self.graph_exit()
             event.accept()
@@ -1344,6 +1361,9 @@ class WorkspacePage(QWidget):
         self.note.setText(f"{kind} · Haz clic en cualquier parte de la locación para colocar cada elemento. Usa Seleccionar para terminar." if kind else "Selecciona una locación para editar sus componentes, tamaño y giro. Región, correa y medidor muestran un asa cuadrada para cambiar su tamaño. Ctrl+Z deshace y Ctrl+Y rehace.")
 
     def set_display(self, mode):
+        for layer in self.scene.items():
+            if isinstance(layer,decor.LayerItem):
+                layer.setVisible(mode != "Esquemático")
         self.graph_exit()
         for node in self.nodes.values():
             node.display_mode = mode
@@ -1509,6 +1529,12 @@ class WorkspacePage(QWidget):
         node = self.view.itemAt(point)
         scene_point = self.view.mapToScene(point)
         if tool == "Borrar componente":
+            if isinstance(node,decor.LayerItem):
+                self.scene.clearSelection()
+                self.graph_select(None)
+                node.setSelected(True)
+                self.delete_selection()
+                return
             if isinstance(node, ModelNode) and node.kind == "arrival":
                 self.delete_flow("arribos", [node.position_key.split(":")[1]])
                 return
@@ -1660,43 +1686,25 @@ class WorkspacePage(QWidget):
     # ==================================================
     # DESHACER Y REHACER
     # ==================================================
-    # El historial guarda el estado gráfico del modelo: diseños, figuras y
-    # posiciones. Cada operación completa (clic, arrastre, asignación o edición
-    # de formulario) queda como un solo paso. Si cambian los catálogos, el
-    # historial se reinicia porque los pasos anteriores podrían citar registros
-    # que ya no existen.
-
+    # Las tablas y el lienzo comparten el historial del proyecto abierto.
+    # Capturar juntos los catálogos y sus enlaces permite restaurar renombres.
     HISTORY_LIMIT = 100
 
     def history_state(self):
-        p = self.project
-        if p is None:
-            return None
-        return deepcopy((p.graficos, p.figuras, p.posiciones_graficas, p.arribos, p.procesos))
-
-    def history_signature(self):
-        p = self.project
-        if p is None:
-            return None
-        return (tuple(p.recursos),) + tuple(tuple(row["id"] for row in getattr(p, tabla))
-                     for tabla in ("entidades", "locaciones"))
+        return deepcopy(vars(self.project)) if self.project is not None else None
 
     def history_reset(self):
         self.undo_stack.clear()
         self.redo_stack.clear()
         self.history_last = self.history_state()
-        self.history_ids = self.history_signature()
         self.update_history_buttons()
 
     def history_sync(self):
-        """Registra como un paso cualquier cambio gráfico desde el último registro."""
+        """Registra como un paso cualquier cambio del modelo desde el último registro."""
         if self.project is None:
             return
-        if self.history_signature() != self.history_ids:
-            self.history_reset()
-            return
-        state = self.history_state()
-        if state != self.history_last:
+        if vars(self.project) != self.history_last:
+            state = self.history_state()
             self.undo_stack.append(self.history_last)
             del self.undo_stack[:-self.HISTORY_LIMIT]
             self.redo_stack.clear()
@@ -1721,15 +1729,12 @@ class WorkspacePage(QWidget):
 
     def history_apply(self, state):
         project = self.project
-        tables_changed = (state[1], state[3], state[4]) != (project.figuras, project.arribos, project.procesos)
-        (project.graficos, project.figuras, project.posiciones_graficas,
-         project.arribos, project.procesos) = deepcopy(state)
-        self.history_last = deepcopy(state)
+        vars(project).update(deepcopy(state))
+        self.history_last = state
         self.graph_drag = None
         self.set_project(project)
         self.positions_changed.emit()
-        if tables_changed:
-            self.catalog_changed.emit()
+        self.catalog_changed.emit()
         self.update_history_buttons()
 
     # ==================================================
@@ -1778,7 +1783,9 @@ class WorkspacePage(QWidget):
 
     def pick_process(self, connection, point, title):
         """ID del proceso de una flecha. Si agrupa varios, se elige en un menú."""
-        ids = connection.processes
+        return self.choose_route(connection.processes,point,title)
+
+    def choose_route(self,ids,point,title):
         if len(ids) <= 1:
             return ids[0] if ids else None
         menu = QMenu(self)
@@ -1800,13 +1807,51 @@ class WorkspacePage(QWidget):
             self.open_process(self.project.indice("procesos", uid))
 
     def delete_flow(self, tabla, ids):
-        from ...models.builder import eliminar_arribo, eliminar_proceso
         self.history_sync()
-        remove = eliminar_arribo if tabla == "arribos" else eliminar_proceso
         for uid in ids:
-            remove(self.project, self.project.indice(tabla, uid))
-        self.catalog_changed.emit()
-        self.history_sync()
+            if remove_record(self,self.project,tabla,uid):
+                self.catalog_changed.emit()
+                self.history_sync()
+
+    def delete_selection(self):
+        if self.project is None or self.graph_drag:
+            return
+        if self.graph_node is not None and self.graph_index >= 0:
+            node = self.graph_node
+            del node.spec["items"][self.graph_index]
+            self.graph_index = node.component_selected = -1
+            self.graph_save(node)
+            self.history_sync()
+            return
+        selected = [obj for obj in self.scene.selectedItems() if obj.isVisible()]
+        if not selected:
+            return
+        if all(isinstance(obj,decor.LayerItem) for obj in selected):
+            ids = {id(obj.d) for obj in selected}
+            self.project.decoraciones[:] = [d for d in self.project.decoraciones if id(d) not in ids]
+            self.set_project(self.project)
+            self.positions_changed.emit()
+            return
+        if len(selected)!=1:
+            self.note.setText("Selecciona un solo registro del modelo para eliminarlo.")
+            return
+        obj = selected[0]
+        if isinstance(obj,ModelConnection):
+            if obj.arrival_id:
+                self.delete_flow("arribos",[obj.arrival_id])
+            else:
+                uid = self.pick_process(obj,self.view.viewport().rect().center(),"Eliminar ruta")
+                if uid:
+                    self.delete_flow("procesos",[uid])
+        elif isinstance(obj,ModelNode):
+            if obj.kind=="exit":
+                routes = [r["id"] for r in self.project.procesos if r["destino"].upper()=="EXIT"]
+                uid = self.choose_route(routes,self.view.viewport().rect().center(),"Eliminar una ruta a EXIT")
+                if uid:
+                    self.delete_flow("procesos",[uid])
+                return
+            table = "arribos" if obj.kind=="arrival" else "locaciones"
+            self.delete_flow(table,[obj.position_key.split(":")[1]])
 
     def set_project(self, project):
         same = project is not None and self.project is project
@@ -2027,6 +2072,10 @@ class WorkspacePage(QWidget):
         # AJUSTAR ESPACIO DE TRABAJO
         # ==========================================
 
+        for d in project.decoraciones:
+            layer = decor.LayerItem(self,d)
+            layer.setVisible(self.display.currentText() != "Esquemático")
+            self.scene.addItem(layer)
         bounds = self.scene.itemsBoundingRect()
 
         if bounds.isEmpty():

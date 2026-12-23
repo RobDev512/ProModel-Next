@@ -190,6 +190,11 @@ def slots_for(spec, size, has_icon):
 class Stage(QWidget):
     def __init__(self):
         super().__init__()
+        self.transitions = {}
+        self.pulse = QTimer(self)
+        self.pulse.setTimerType(Qt.PreciseTimer)
+        self.pulse.setInterval(16)
+        self.pulse.timeout.connect(self.update_lights)
         self.setMinimumHeight(100)
         self.trace = None
 
@@ -221,6 +226,10 @@ class Stage(QWidget):
         self.bounds = QRectF()
         for rect, *_ in self.cards.values():
             self.bounds = self.bounds.united(rect)
+        from .decor import bounds
+        self.decorations = p.decoraciones
+        for d in self.decorations:
+            self.bounds = self.bounds.united(bounds(d))
         self.links = {}
         for a,b in self.paths:
             ra,rb = self.cards[a][0],self.cards[b][0]
@@ -249,7 +258,37 @@ class Stage(QWidget):
     def along(path,portion):
         return path.pointAtPercent(path.percentAtLength(path.length()*portion))
 
+    def snap_indicators(self):
+        self.transitions.clear()
+        self.pulse.stop()
+        self.update()
+
+    def update_lights(self):
+        now = perf_counter()
+        for k, (start, _, _) in list(self.transitions.items()):
+            if now-start >= .16:
+                del self.transitions[k]
+        if not self.transitions:
+            self.pulse.stop()
+        self.update()
+
+    @staticmethod
+    def signal_values(n,cap):
+        c = QColor("#fbbf24" if n >= cap else "#2dd4bf" if n else "#6585a8")
+        return (min(1,n/cap),float(n>0),c.redF(),c.greenF(),c.blueF())
+
+    def indicator(self,key,now):
+        if key not in self.transitions:
+            return self.signal_values(len(self.contents[key]),self.cards[key][2])
+        start,old,new = self.transitions[key]
+        t = min(1,max(0,(now-start)/.16))
+        f = t*t*(3-2*t)
+        return tuple(a+(b-a)*f for a,b in zip(old,new))
+
     def rewind(self):
+        self.snap_indicators()
+        self.instrumented = [key for key,(_,spec,_,_) in self.cards.items()
+            if any(x[0] in ("Estado","Medidor") for x in spec.get("items",[]))]
         self.timed_arrivals = set()
         self.display_time = None
         self.travel = {}
@@ -293,6 +332,7 @@ class Stage(QWidget):
         self.display_time = None
         if index < self.index:
             self.rewind()
+        before = {k:len(self.contents[k]) for k in self.instrumented} if index!=self.index else {}
         for i in range(self.index, index):
             t, uid, src, dst, entity = self.trace.moves[i]
             if i in self.trace.departures:
@@ -308,6 +348,15 @@ class Stage(QWidget):
             else:
                 self.contents[dst][uid] = entity
         self.index = index
+        now = perf_counter()
+        for key,n in before.items():
+            count = len(self.contents[key])
+            if n != count:
+                cap = self.cards[key][2]
+                old = self.indicator(key,now) if key in self.transitions else self.signal_values(n,cap)
+                self.transitions[key] = (now,old,self.signal_values(count,cap))
+                if not self.pulse.isActive():
+                    self.pulse.start()
         self.update()
 
     def clock(self):
@@ -350,6 +399,13 @@ class Stage(QWidget):
         q.translate(self.width()/2, self.height()/2)
         q.scale(max(0.01, factor), max(0.01, factor))
         q.translate(-self.bounds.center())
+        if self.display_mode != "Esquemático":
+            from .decor import draw
+            for d in self.decorations:
+                q.save()
+                q.translate(d["x"],d["y"])
+                draw(q,d)
+                q.restore()
         q.setPen(QPen(QColor("#5481b7"), 2, Qt.DashLine))
         for src, dst in self.paths:
             q.drawPath(self.route(src,dst,None,False))
@@ -386,22 +442,40 @@ class Stage(QWidget):
                 q.setPen(color)
                 q.drawText(QRectF(10, h-26, w-20, 22), Qt.AlignVCenter, detail)
             points = self.slots[key]
+            level,brightness,r,g,blue = self.indicator(key,perf_counter())
+            tint = QColor.fromRgbF(r,g,blue)
             for item in spec.get("items", []):
                 x, y = item_to_card(item, size)
                 if item[0] == "Estado":
-                    q.setBrush(color)
-                    q.drawEllipse(QPointF(x,y), 6, 6)
+                    q.save()
+                    q.setPen(Qt.NoPen)
+                    glow = QColor(tint)
+                    for radius,opacity in ((11,.10),(8,.23)):
+                        glow.setAlphaF(brightness*opacity)
+                        q.setBrush(glow)
+                        q.drawEllipse(QPointF(x,y),radius,radius)
+                    q.setBrush(tint)
+                    q.drawEllipse(QPointF(x,y),5+brightness,5+brightness)
+                    q.restore()
                 elif item[0] == "Contador":
                     q.fillRect(QRectF(x-20,y-9,40,18), QColor("#0c1627"))
                     q.drawText(QRectF(x-20,y-9,40,18), Qt.AlignCenter, str(n))
                 elif item[0] == "Medidor":
                     a,b = item_extent(item, surface=size)
-                    q.fillRect(QRectF(x-a,y-b,2*a,2*b), QColor("#0c1627"))
+                    q.save()
+                    q.setPen(Qt.NoPen)
+                    q.setBrush(QColor("#0c1627"))
+                    track = QRectF(x-a,y-b,2*a,2*b)
+                    q.drawRoundedRect(track,min(a,b),min(a,b))
                     if cap == inf:
-                        q.drawText(QRectF(x-a,y-b,2*a,2*b), Qt.AlignCenter, "∞")
-                    else:
-                        fill = 2*b*n/cap
-                        q.fillRect(QRectF(x-a,y+b-fill,2*a,fill), color)
+                        q.setPen(QColor("#edf6ff"))
+                        q.drawText(track,Qt.AlignCenter,"∞")
+                    elif level > 0:
+                        fill = 2*b*level
+                        radius = min(a,fill/2)
+                        q.setBrush(tint)
+                        q.drawRoundedRect(QRectF(x-a,y+b-fill,2*a,fill),radius,radius)
+                    q.restore()
             for pos, (uid, entity) in zip(points, islice(self.contents[key].items(), len(points))):
                 if uid not in flashes and (not moving or moving[1] != uid or self.index in self.trace.departures):
                     self.token(q, pos, entity)
@@ -549,6 +623,7 @@ class Replay(QWidget):
         moves = self.stage.trace.moves
         self.stage.fraction = 0
         self.stage.seek(index)
+        self.stage.snap_indicators()
         self.instant_done = bool(index)
         self.stage.display_time = moves[index-1][0] if index else self.window_time.start
         self.refresh()
@@ -561,6 +636,7 @@ class Replay(QWidget):
             self.jump(0)
             return
         self.stage.at_time(target)
+        self.stage.snap_indicators()
         self.refresh()
 
     def tick(self):

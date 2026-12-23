@@ -1,3 +1,17 @@
+# Motor 12 sobre VB22
+
+Robert confirmó VB22 en Windows con 334 aprobadas y 3 omitidas. Mantener 0.1.0-prealpha.3 y el cierre de Pre-Alpha 4 pendiente. Motor 12 añade N positiva, GAMMA, WEIBULL y LOGN con asistente ƒx. Ver PRUEBAS_MOTOR12.md. Pendiente validación Windows de Motor 12. El contenido inferior es histórico.
+
+# ProModel Next · VB22 sobre VB21
+
+Robert verificó VB21 en Windows con 322 pruebas aprobadas y 3 omitidas. VB22 agrega galería, formas, historial del modelo, eliminación con Supr y transiciones de indicadores. Ver docs/PRUEBAS_VB22.md. Sigue el esquema 11 con nuevos tipos de decoración que requieren VB22. Último commit confirmado por Robert 2bdb365, previo a VB21. Confirmar Windows antes de cerrar Pre-Alpha 4.
+
+# ProModel Next · VB21 sobre VB20.1 y Motor 11
+
+Última base confirmada por Robert en feature/visual-builder, 2bdb365. VB20.1 pasó 311 pruebas en Windows con 3 omitidas. VB21 es una entrega local sin publicar. Ver docs/PRUEBAS_VB21.md. Se guarda esquema 11 con decoraciones portátiles y se leen versiones 1 a 10. Falta validar en Windows y acordar el cierre de Pre-Alpha 4. No se cambió la versión pública.
+
+## Historial anterior
+
 # ProModel Next · VB20 sobre Motor 11
 
 Motor 11 validado en Windows con 305 aprobadas y 3 omitidas. Confirmar VB20 con docs/PRUEBAS_VB20.md. Próximo bloque propuesto VB21 para gráficos personalizados, textos y decoración. Revisar los indicadores dinámicos antes del cierre de Pre-Alpha 4.

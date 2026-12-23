@@ -57,7 +57,11 @@ def test_movimiento_instantaneo_en_vivo(window,monkeypatch):
     window.simulation.duration.setValue(480)
     def run(d):
         monkeypatch.setattr(d.frames,"seconds",lambda:0.016)
-        d.advance()
+        # La preparación puede consumir varios bloques de 8 ms.
+        for _ in range(100):
+            d.advance()
+            if d.window_time is not None or d.done_running:
+                break
         assert d.stage.index>0 and d.stage.flashes()
         assert d.stage.trace.moves[0][2]==0
         assert not d.stage.grab().isNull()

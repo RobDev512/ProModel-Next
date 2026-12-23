@@ -73,7 +73,7 @@ def test_migracion_esquema_1():
 
     assert project.to_dict()[
         "version_esquema"
-    ] == 10
+    ] == 11
     assert project.recursos == {}
 
 

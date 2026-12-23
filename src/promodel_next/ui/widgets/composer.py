@@ -77,8 +77,10 @@ def draw_glyph(q, kind, text, half=None):
         q.drawRect(QRectF(-w,-h,2*w,2*h))
     elif kind == "Medidor":
         w, h = half or (5, 11)
-        q.drawRect(QRectF(-w,-h,2*w,2*h))
-        q.fillRect(QRectF(-w+1,0,2*w-2,h-1),QColor("#2dd4bf"))
+        q.drawRoundedRect(QRectF(-w,-h,2*w,2*h),min(w,h),min(w,h))
+        q.setPen(Qt.NoPen)
+        q.setBrush(QColor("#2dd4bf"))
+        q.drawRoundedRect(QRectF(-w+1,0,2*w-2,h-1),w-1,w-1)
     elif kind == "Correa / fila":
         w, h = half or (20, 5)
         q.drawRect(QRectF(-w,-h,2*w,2*h))

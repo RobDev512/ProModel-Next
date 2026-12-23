@@ -228,14 +228,18 @@ def test_figure_assignment_and_external_change_are_steps(canvas):
     assert uid not in w.project.figuras
 
 
-def test_history_resets_on_catalog_and_project_change(canvas):
+def test_history_preserves_catalog_and_resets_on_project_change(canvas):
     w = canvas
     w.graph_buttons["Estado"].click()
     click(w, 60, 47)
     assert w.undo_stack
     editar(w.project, "locaciones", None, "Nueva")
     w.set_project(w.project)
-    assert not w.undo_stack and not w.undo_button.isEnabled()
+    assert w.undo_stack and w.undo_button.isEnabled()
+    w.undo()
+    assert all(row["nombre"]!="Nueva" for row in w.project.locaciones)
+    w.redo()
+    assert w.project.locaciones[-1]["nombre"]=="Nueva"
     w.graph_buttons["Estado"].click()
     click(w, 60, 47)
     assert w.undo_stack

@@ -1,0 +1,8 @@
+# VB21 · Decoración y gráficos personalizados
+Trabaja sobre una copia. Guardar migra el archivo al esquema 11 y VB20.1 no lo abre. Se leen esquemas 1 a 10. El motor no interpreta la decoración.
+
+1. Abre examples/ZonaProduccion.pmnext. En Lienzo gráfico comprueba la zona, sus rótulos y el contorno de entrada. Alterna Esquemático (sin fondo decorativo), Gráfico e Híbrido.
+2. En Decorar elige Añadir elemento y crea un texto, una elipse y un rectángulo. Cambia tamaño, color o posición. Arrastra en modo Seleccionar. Doble clic para editar o eliminar. También puedes seleccionar por índice desde Decorar si otro objeto lo tapa. Prueba Ctrl+Z y Ctrl+Y. Cancelar debe conservar los datos.
+3. Añade una imagen PNG o JPEG. Se incrusta en PNG, con proporción conservada y lado máximo de 1024 px. Máximo de entrada 16 megapíxeles, 200 elementos y 4 millones de caracteres de imágenes codificadas por modelo. Guarda como copia, cambia el nombre de la imagen externa y vuelve a abrir la copia. La imagen debe seguir visible. Las imágenes son elementos libres de fondo, no sustituyen las figuras de entidad.
+4. Ejecuta el ejemplo con 480 minutos, sin calentamiento, una réplica y semilla 42. Se esperan 98 generadas, 94 salidas y 13.03 min de media. En Híbrido comprueba en Prensa el contador, la luz de estado y el medidor al pasar de vacía a ocupada y viceversa. Repite en Resultados > Ver animación, retrocede y adelanta.
+5. Ejecuta dos réplicas y cambia de réplica en la reproducción. Comprueba que la ocupación se reinicie, la decoración permanezca y cambiar de vista en pausa conserve el reloj. Revisar en Windows a 100 % y 125 %. Documentar cualquier diferencia antes de cerrar la etapa.

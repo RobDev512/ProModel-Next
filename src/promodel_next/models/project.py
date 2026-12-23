@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, asdict, fields
 
 
 FORMAT_NAME = "promodel-next"
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 
 
 CAMPOS_TABLAS = {
@@ -55,6 +55,8 @@ class Project:
     )
 
     recursos: dict[str, int] = field(default_factory=dict)
+
+    decoraciones: list[dict] = field(default_factory=list)
 
     def validar_recursos(self):
         if not isinstance(self.recursos, dict):
@@ -179,6 +181,8 @@ class Project:
         for clave in self.figuras.values():
             if not isinstance(clave, str) or not re.fullmatch("[a-z][a-z0-9_]{0,63}", clave):
                 raise ValueError("Clave de figura inválida")
+        from .decoration import validate as validate_decor
+        validate_decor(self.decoraciones)
         self.validar_posiciones()
 
     def validar_posiciones(self):
@@ -238,10 +242,11 @@ class Project:
 
         self.validar_estructura()
 
+        data = asdict(self)
         return {
             "formato": FORMAT_NAME,
             "version_esquema": SCHEMA_VERSION,
-            "proyecto": asdict(self),
+            "proyecto": data,
         }
 
     @classmethod
@@ -255,7 +260,7 @@ class Project:
 
         version = data.get("version_esquema")
 
-        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, SCHEMA_VERSION):
+        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, SCHEMA_VERSION):
             raise ValueError(
                 f"Version de esquema no compatible: {version}"
             )
@@ -267,6 +272,10 @@ class Project:
 
         esperados = {campo.name for campo in fields(cls)}
 
+        if version < 11:
+            if contenido.get("decoraciones", []) != []:
+                raise ValueError("Decoraciones en versión anterior")
+            contenido = dict(contenido, decoraciones=[])
         if version < 10:
             if contenido.get("recursos", {}) != {}:
                 raise ValueError("Recursos en versión anterior")

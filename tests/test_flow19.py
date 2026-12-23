@@ -240,6 +240,7 @@ def midpoint(w, conn):
 
 
 def test_eraser_removes_arrivals_and_routes_with_undo(canvas, monkeypatch):
+    monkeypatch.setattr("src.promodel_next.ui.removal.confirm",lambda *a:True)
     w = canvas
     w.graph_buttons["Borrar componente"].click()
     first = w.project.procesos[0]["id"]

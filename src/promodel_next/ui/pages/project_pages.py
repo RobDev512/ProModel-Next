@@ -701,6 +701,16 @@ class TablePage(QWidget):
                 )
 
     def eventFilter(self, watched, event):
+        if (watched is self.table and event.type()==QEvent.KeyPress and event.key()==Qt.Key_Delete
+                and self.project and self.key in ("locaciones","entidades","arribos","procesos")):
+            from ..removal import remove_record
+            index = self.table.currentIndex()
+            if index.isValid() and not event.isAutoRepeat() and self.table.hasFocus():
+                uid = index.data(Qt.UserRole)
+                if uid and remove_record(self,self.project,self.key,uid):
+                    self.unlock()
+                    self.record_changed.emit()
+            return True
         if self.locked is not None:
             if watched is self.table.viewport() and event.type() in (
                 QEvent.MouseButtonPress, QEvent.MouseButtonDblClick, QEvent.MouseButtonRelease

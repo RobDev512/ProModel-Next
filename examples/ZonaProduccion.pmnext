@@ -1,0 +1,173 @@
+{
+    "formato": "promodel-next",
+    "version_esquema": 11,
+    "proyecto": {
+        "nombre": "Prensa · Zona de producción",
+        "descripcion": "",
+        "unidades_tiempo": "Minutos",
+        "unidades_distancia": "Pies",
+        "duracion": null,
+        "unidad_duracion": "",
+        "entidades": [
+            {
+                "nombre": "Pieza",
+                "velocidad": "150",
+                "estadisticas": "",
+                "costos": "",
+                "id": "0ab16830a26f42579893589d36063f5d"
+            }
+        ],
+        "locaciones": [
+            {
+                "nombre": "Fila",
+                "capacidad": "INF",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "70678f429699479587d5b84fcf6edd07"
+            },
+            {
+                "nombre": "Prensa",
+                "capacidad": "1",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "877311279104420d898ebe75e4f8a876"
+            }
+        ],
+        "arribos": [
+            {
+                "entidad": "Pieza",
+                "locacion": "Fila",
+                "cantidad": "1",
+                "primera_vez": "0",
+                "ocurrencias": "INF",
+                "frecuencia": "e(5)min",
+                "logica": "",
+                "id": "6463e6838f694909ba3c3cb27a2b3528"
+            }
+        ],
+        "procesos": [
+            {
+                "entidad": "Pieza",
+                "locacion": "Fila",
+                "operacion": "",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "Prensa",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "7f5111912dfe4a5ea84194702165f9c3"
+            },
+            {
+                "entidad": "Pieza",
+                "locacion": "Prensa",
+                "operacion": "wait e(4)min",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "EXIT",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "61e57322d413453fb1de284e1f7853d9"
+            }
+        ],
+        "origen": "nativo",
+        "archivo_origen": "",
+        "importacion_parcial": false,
+        "graficos": {
+            "877311279104420d898ebe75e4f8a876": {
+                "items": [
+                    [
+                        "Contador",
+                        4700,
+                        5000,
+                        ""
+                    ],
+                    [
+                        "Estado",
+                        6600,
+                        5000,
+                        ""
+                    ],
+                    [
+                        "Medidor",
+                        8400,
+                        5000,
+                        ""
+                    ]
+                ]
+            }
+        },
+        "figuras": {},
+        "posiciones_graficas": {
+            "exit:0": [
+                860,
+                100
+            ],
+            "location:877311279104420d898ebe75e4f8a876": [
+                535,
+                100
+            ]
+        },
+        "recursos": {},
+        "decoraciones": [
+            {
+                "kind": "Rectángulo",
+                "text": "",
+                "x": 220,
+                "y": 10,
+                "w": 590,
+                "h": 226,
+                "color": "#26858b",
+                "size": 16,
+                "png": ""
+            },
+            {
+                "kind": "Texto",
+                "text": "01   /   ZONA DE PRODUCCIÓN",
+                "x": 240,
+                "y": 23,
+                "w": 550,
+                "h": 50,
+                "color": "#91f5db",
+                "size": 22,
+                "png": ""
+            },
+            {
+                "kind": "Elipse",
+                "text": "",
+                "x": 8,
+                "y": 208,
+                "w": 28,
+                "h": 28,
+                "color": "#9eabff",
+                "size": 16,
+                "png": ""
+            },
+            {
+                "kind": "Texto",
+                "text": "Alimentación",
+                "x": 39,
+                "y": 204,
+                "w": 144,
+                "h": 36,
+                "color": "#c8d3ff",
+                "size": 16,
+                "png": ""
+            },
+            {
+                "kind": "Texto",
+                "text": "Prensa   ·   Piezas en estación   /   Estado   /   Ocupación",
+                "x": 232,
+                "y": 247,
+                "w": 560,
+                "h": 52,
+                "color": "#88c4ff",
+                "size": 15,
+                "png": ""
+            }
+        ]
+    }
+}

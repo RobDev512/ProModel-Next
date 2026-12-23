@@ -1,7 +1,7 @@
 """Catálogo de recursos estáticos."""
 import re
 from dataclasses import replace
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Signal, Qt
 from PySide6.QtWidgets import QStyledItemDelegate
 from PySide6.QtWidgets import (QWidget, QLabel, QLineEdit, QPushButton, QVBoxLayout,
     QHBoxLayout, QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox)
@@ -75,6 +75,11 @@ class Resources(QWidget):
         add.clicked.connect(self.add)
         self.name.returnPressed.connect(self.add)
         remove.clicked.connect(self.remove)
+        from PySide6.QtGui import QShortcut
+        shortcut = QShortcut("Delete",self.table)
+        shortcut.setContext(Qt.WidgetShortcut)
+        shortcut.setAutoRepeat(False)
+        shortcut.activated.connect(self.remove)
         self.table.cellChanged.connect(self.edit)
 
     def set_project(self, project):
@@ -113,5 +118,6 @@ class Resources(QWidget):
 
     def remove(self):
         i = self.table.currentRow()
-        if i >= 0:
+        from ..removal import confirm
+        if i >= 0 and confirm(self,f"el recurso «{self.names[i]}»"):
             self.apply(self.names[i],None,0)

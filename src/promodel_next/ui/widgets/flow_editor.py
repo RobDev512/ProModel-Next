@@ -52,7 +52,8 @@ class FlowDialog(QDialog):
         buttons.setSpacing(6)
         root.addLayout(buttons)
         self.borrar = square_button(f"Eliminar {self.TITLE}", "graph_delete")
-        self.borrar.clicked.connect(lambda: self.aplicar(True))
+        from ..removal import confirm
+        self.borrar.clicked.connect(lambda: confirm(self,"este registro") and self.aplicar(True))
         self.borrar.setVisible(not nuevo)
         buttons.addWidget(self.borrar)
         buttons.addStretch()
@@ -79,7 +80,21 @@ class FlowDialog(QDialog):
     def line(self, label, value="", placeholder=""):
         field = QLineEdit(value)
         field.setPlaceholderText(placeholder)
-        self.form.addRow(label, field)
+        role = {"Frecuencia":"frecuencia","Operación":"operacion","Movimiento":"movimiento"}.get(label)
+        if role:
+            from PySide6.QtWidgets import QPushButton
+            from .time_editor import assist
+            row = QHBoxLayout()
+            button = QPushButton("ƒx")
+            button.setToolTip("Configurar distribución de tiempo")
+            button.setAccessibleName("Distribución de "+label)
+            button.setAutoDefault(False)
+            button.clicked.connect(lambda: assist(self,field,role))
+            row.addWidget(field,1)
+            row.addWidget(button)
+            self.form.addRow(label,row)
+        else:
+            self.form.addRow(label, field)
         return field
 
     def show_error(self, message):

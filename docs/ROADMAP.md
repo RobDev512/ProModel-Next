@@ -138,7 +138,7 @@ Estado: Planeada.
 
 ### v0.3.0 - Logic & Distributions Update
 
-Estado: Planeada.
+En desarrollo. Motor 12 completa las distribuciones enumeradas. Quedan expresiones generales y ampliaciones de lógica.
 
 - Distribución uniforme.
 - Distribución normal.
@@ -405,7 +405,7 @@ La compatibilidad sigue siendo experimental y parcial.
 
 - [x] Biblioteca de elementos graficos originales.
 - [x] Iconos industriales modernos.
-- [ ] Figuras, textos y elementos decorativos.
+- [x] Figuras, textos y elementos decorativos (VB21).
 - [ ] Validar en Windows los contadores, medidores e indicadores de estado en vivo y en reproducción. Ya leen la ocupación de la simulación.
 - [x] Paleta de herramientas graficas.
 - [x] Modo esquematico.
@@ -417,11 +417,11 @@ La compatibilidad sigue siendo experimental y parcial.
 - [x] Edicion de propiedades.
 - [x] Identificadores permanentes.
 - [x] Conexiones manuales de una salida (VB19).
-- [ ] Graficos personalizados.
+- [x] Gráficos personalizados de fondo PNG/JPEG (VB21).
 
 ### Revisión de cierre de Pre-Alpha 4
 
-La aplicación aún muestra 0.1.0-prealpha.3. La lista de Pre-Alpha 3 está completa. VB20 implementa los tres modos. Quedan tres puntos abiertos en Visual Builder. Revisar su alcance con Robert antes de cerrar o trasladar pendientes. No se ha etiquetado ninguna alpha ni beta de v1.0.0. Motor 11 es un hito interno.
+La aplicación aún muestra 0.1.0-prealpha.3. La lista de Pre-Alpha 3 está completa. VB20 implementa los tres modos. VB21 añade decoración e imágenes. VB22 añade formas, edición visual, historial y transiciones. Robert confirmó VB22 en Windows con 334 aprobadas y 3 omitidas. Mantener la versión visible y el cierre pendiente por decisión de Robert. Ver [pruebas](PRUEBAS_VB21.md). Revisar su alcance con Robert antes de cerrar o trasladar pendientes. No se ha etiquetado ninguna alpha ni beta de v1.0.0. Motor 11 es un hito interno.
 
 ### Compatibilidad pendiente
 
@@ -449,6 +449,7 @@ La aplicación aún muestra 0.1.0-prealpha.3. La lista de Pre-Alpha 3 está comp
 - [x] Motor 09.4. Ajuste por réplica. Ver [pruebas](PRUEBAS_MOTOR09_4.md).
 - [x] Motor 10. Recursos estáticos compartidos y estadísticas por réplica.
 - [x] Motor 11. GET, FREE, solicitudes múltiples e indicadores. Ver [pruebas](PRUEBAS_MOTOR11.md).
+- [x] Motor 12. Distribuciones positivas y asistente de tiempos. [Pruebas](PRUEBAS_MOTOR12.md).
 - [x] VB20. Vistas del lienzo y animación. Ver [pruebas](PRUEBAS_VB20.md).
 - [ ] Configuración avanzada de referencia. Formatos adicionales al CSV, reportes periódicos y por lotes, calendario semanal, precisión numérica del motor, series temporales, rastreo y comparación de escenarios con números aleatorios comunes.
 - [ ] Trayectorias por redes y estado operativo detallado. Incorporar costos, turnos y redes cuando existan sus modelos. Revisar integraciones externas por separado.

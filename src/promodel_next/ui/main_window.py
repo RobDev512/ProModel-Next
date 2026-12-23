@@ -491,6 +491,9 @@ class MainWindow(FramelessMainWindow):
         for key in ("arribos", "procesos"):
             self.table_pages[key].cell_changed.connect(self.flow_cell_changed)
             self.table_pages[key].record_changed.connect(self.on_catalog_changed)
+        for shortcut in self.workspace_page.history_keys:
+            shortcut.setParent(self)
+            shortcut.setContext(Qt.WindowShortcut)
         self.workspace_page.catalog_changed.connect(self.on_catalog_changed)
         self.workspace_page.positions_changed.connect(
             self.mark_layout_dirty
@@ -829,6 +832,7 @@ class MainWindow(FramelessMainWindow):
     # ==================================================
 
     def on_cell_changed(self):
+        self.results.check(self.project)
         # Mantener intacta la tabla activa para conservar foco y navegación.
         self.mark_layout_dirty()
         self.workspace_page.set_project(self.project)
@@ -856,6 +860,7 @@ class MainWindow(FramelessMainWindow):
         return True
 
     def on_catalog_changed(self):
+        self.results.check(self.project)
         self.dirty = True
         self.refresh_project()
 
@@ -881,6 +886,7 @@ class MainWindow(FramelessMainWindow):
 
         self.project.nombre = name
         self.project.descripcion = description
+        self.workspace_page.history_sync()
 
         self.dirty = True
 

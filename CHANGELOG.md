@@ -8,6 +8,21 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Motor 12
+
+- Normal positiva, gamma, Weibull y lognormal para frecuencias, esperas y traslados.
+- Asistente de tiempos con histograma independiente y ejemplo TallerDistribuciones.
+
+### VB22
+- Galería visual, controles de tamaño y posición agrupados, color visible y cuatro formas nuevas.
+- Supr con confirmación para registros. Historial compartido de modelo y lienzo.
+- Transiciones de 160 ms para estado y medidor en ejecución y reproducción. El motor y los conteos siguen siendo discretos.
+
+### VB21
+- Decoración editable con textos, rectángulos, elipses e imágenes incrustadas. Historial y animación.
+- Esquema 11 y ejemplo ZonaProduccion. Usar Guardar como para preservar los originales.
+- La prueba de movimiento en vivo admite varios bloques de preparación antes de medir el primer cuadro.
+
 ### VB20
 
 Vistas Híbrido, Esquemático y Gráfico en lienzo y reproducción. Respaldo local verificado y limpieza opcional de instaladores.

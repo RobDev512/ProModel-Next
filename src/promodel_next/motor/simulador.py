@@ -3,6 +3,7 @@ from collections import deque, OrderedDict
 import math
 import re
 
+from .distribuciones import Distribucion
 from .agenda import Motor, LimiteEventos
 
 
@@ -16,6 +17,12 @@ def _unidad(nombre):
 
 def _tiempo(texto, base, *, positivo=False, constante=False):
     numero = r"(?:\d+(?:\.\d+)?|\.\d+)"
+    extra = re.fullmatch(r"(N|GAMMA|WEIBULL|LOGN)\s*\(([^()]*)\)\s*([a-zí]*)",texto.strip(),re.I)
+    if extra:
+        if constante:
+            raise ValueError("La primera llegada requiere un tiempo fijo.")
+        dist = Distribucion.crear(extra[1].upper(),extra[2],_unidad(extra[3]) if extra[3] else base)
+        return 0.0, dist
     dist = re.fullmatch(r"(U|TRI)\(([^()]*)\)\s*([a-zí]*)", texto.strip(), re.I)
     if dist:
         args = [a.strip() for a in dist[2].split(",")]
@@ -35,6 +42,22 @@ def _tiempo(texto, base, *, positivo=False, constante=False):
     if not math.isfinite(valor) or (valor == 0 and (positivo or expo)) or (constante and expo):
         raise ValueError(f"Tiempo inválido: {texto}")
     return valor, bool(expo)
+
+
+def _avanza(t):
+    return t[0] > 0 or isinstance(t[1], Distribucion)
+
+
+def muestra_tiempo(parametros, rng):
+    valor, ley = parametros
+    if isinstance(ley, Distribucion):
+        return ley.sortear(rng)
+    if isinstance(ley,tuple):
+        if len(ley)==2:
+            return rng.uniform(*ley)
+        lo,moda,hi = ley
+        return rng.triangular(lo,hi,moda)
+    return rng.expovariate(1 / valor) if ley else valor
 
 
 def _entero(texto, infinito=False):
@@ -123,8 +146,8 @@ def _compilar(p):
             if op and pasos != grupo[0][5]:
                 raise ValueError(f"{clave}: indica la operación común en la primera fila.")
             pasos = grupo[0][5]
-        minimo = sum(v[0] for cmd,v,n in pasos if cmd=="WAIT")
-        grupo.append((salida, destino, (minimo,False), peso, viaje, pasos))
+        avanza = any(_avanza(v) for cmd,v,n in pasos if cmd=="WAIT")
+        grupo.append((salida, destino, (avanza,False), peso, viaje, pasos))
     for clave, grupo in rutas.items():
         if grupo[0][3] is not None:
             if not math.isclose(math.fsum(x[3] for x in grupo), 100, rel_tol=0, abs_tol=1e-9):
@@ -165,7 +188,7 @@ def _compilar(p):
                 continue
             destino = r[:2]
             anteriores[destino].add(k)
-            if not r[2][0] and not r[4][0]:
+            if not r[2][0] and not _avanza(r[4]):
                 instantaneas[k].append(destino)
                 grado[destino] += 1
     pila = list(finales)
@@ -231,14 +254,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     tiempo_total = 0.0
 
     def sortear(parametros, nombre):
-        media, aleatoria = parametros
-        if isinstance(aleatoria, tuple):
-            rng = motor.flujo(nombre)
-            if len(aleatoria)==2:
-                return rng.uniform(*aleatoria)
-            lo, moda, hi = aleatoria
-            return rng.triangular(lo, hi, moda)
-        return motor.flujo(nombre).expovariate(1 / media) if aleatoria else media
+        return muestra_tiempo(parametros,motor.flujo(nombre)) if parametros[1] else parametros[0]
 
     def cambiar(l, delta):
         area[l] += ocupadas[l] * max(0, motor.reloj - max(ultimo[l], calentamiento))
