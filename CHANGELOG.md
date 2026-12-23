@@ -8,6 +8,15 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Ejecutable e instalador · Hacia v1.0.0-beta.1
+
+- ProModelNext.exe abre sin Python ni PowerShell. La carpeta Empaquetado sigue la estructura de TecNet Finder. Ver [pruebas](docs/PRUEBAS_EJECUTABLE.md).
+- Instalador por usuario, sin permisos de administrador, con acceso directo y apertura de archivos .pmnext con doble clic.
+- Autorrevisión que compara el ejecutable con el código fuente y rechaza cualquier diferencia de resultados.
+- Icono propio, visible sobre fondos claros y oscuros.
+- Nueva ventana y Abrir en otra ventana funcionan también desde el ejecutable.
+- PyInstaller se usa solo para empaquetar y está en requirements-build.txt.
+
 ## [1.0.0-alpha.4] - 2026-12-23
 
 Análisis y seguridad del trabajo. Última alpha antes de las betas. Ver [notas de la versión](docs/versions/v1.0.0-alpha.4.md).

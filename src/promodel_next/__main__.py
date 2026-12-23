@@ -20,6 +20,7 @@ def arguments(argv):
     parser = argparse.ArgumentParser(prog="promodel_next", description="Constructor y simulador de modelos.")
     parser.add_argument("modelo", nargs="?", help="archivo .pmnext que se abre al iniciar")
     parser.add_argument("--otra-ventana", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--comprobar", nargs="+", metavar=("INFORME", "MODELO"), help=argparse.SUPPRESS)
     return parser.parse_known_args(argv)[0]
 
 
@@ -41,6 +42,10 @@ def main():
     app.setApplicationVersion(APP_VERSION)
     app.setStyle("Fusion")
     use_spanish(app)
+
+    if options.comprobar:
+        from .comprobacion import escribir
+        return escribir(options.comprobar[0], options.comprobar[1:])
 
     # ==================== VENTANA PRINCIPAL ====================
 

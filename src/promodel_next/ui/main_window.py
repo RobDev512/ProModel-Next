@@ -1,4 +1,5 @@
 import hashlib
+import os
 import subprocess
 import sys
 from math import ceil, hypot, isfinite
@@ -700,12 +701,19 @@ class MainWindow(FramelessMainWindow):
 
     def open_window(self, path=None):
         """Abre otra ventana en un proceso propio: una corrida o un fallo no afecta a las demás."""
-        package = __package__.rpartition(".")[0]
-        command = [sys.executable, "-m", package, "--otra-ventana"]
+        environment = None
+        if getattr(sys, "frozen", False):
+            command, folder = [sys.executable, "--otra-ventana"], Path(sys.executable).parent
+            # Pide al ejecutable que arranque como una instancia nueva, no como parte de esta.
+            environment = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
+        else:
+            package = __package__.rpartition(".")[0]
+            command = [sys.executable, "-m", package, "--otra-ventana"]
+            folder = Path(__file__).resolve().parents[package.count(".") + 2]
         if path:
             command.append(str(path))
         try:
-            subprocess.Popen(command, cwd=Path(__file__).resolve().parents[package.count(".") + 2],
+            subprocess.Popen(command, cwd=folder, env=environment,
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except OSError as exc:

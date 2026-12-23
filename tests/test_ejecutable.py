@@ -1,0 +1,103 @@
+"""Ejecutable: arranque sin Python, autorrevisión, icono y comparación con el código fuente."""
+import importlib.util
+import json
+import re
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from PySide6.QtGui import QImage
+
+from src.promodel_next import APP_VERSION
+from src.promodel_next.__main__ import arguments
+from src.promodel_next.comprobacion import escribir
+from src.promodel_next.io.versiones import REPOSITORIO, instalador
+from test_motor03 import window
+
+ROOT = Path(__file__).resolve().parents[1]
+MODELO = ROOT/"examples/Montacargas.pmnext"
+
+
+def script(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT/"Empaquetado"/f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_new_window_from_the_program(window, monkeypatch, tmp_path):
+    calls, program = [], tmp_path/"ProModel Next.exe"
+    monkeypatch.setattr("subprocess.Popen", lambda command, **options: calls.append((command, options)))
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(program))
+    window.open_window("a b.pmnext")
+    command, options = calls[0]
+    assert command == [str(program), "--otra-ventana", "a b.pmnext"]
+    assert options["cwd"] == tmp_path and options["env"]["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
+    assert arguments(command[1:]).modelo == "a b.pmnext"
+
+
+def test_opening_a_model_keeps_working():
+    options = arguments(["C:/Mis modelos/Taller.pmnext"])
+    assert options.modelo == "C:/Mis modelos/Taller.pmnext" and options.comprobar is None
+
+
+def test_self_check(tmp_path):
+    report = tmp_path/"informe.json"
+    result = subprocess.run([sys.executable, "-m", "src.promodel_next", "--comprobar", str(report), str(MODELO), str(tmp_path/"no.pmnext")],
+                            cwd=ROOT, timeout=120)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    assert result.returncode == 0 and data["empaquetado"] is False
+    assert data["figuras"] == data["figuras_esperadas"] == 96 and data["secciones"] == 14
+    assert data["espanol"] and data["jpeg"] and data["conexion_segura"]
+    assert data["simulaciones"][MODELO.name][:2] == [80, 68]
+    assert "Error" in data["simulaciones"]["no.pmnext"]
+
+
+def test_self_check_writes_the_error(tmp_path, monkeypatch):
+    def broken(_):
+        raise RuntimeError("falta algo")
+    monkeypatch.setattr("src.promodel_next.comprobacion.revisar", broken)
+    assert escribir(tmp_path/"i.json", []) == 1
+    assert json.loads((tmp_path/"i.json").read_text(encoding="utf-8")) == {"error": "RuntimeError: falta algo"}
+
+
+GOOD = dict(version="1", empaquetado=True, figuras=96, figuras_esperadas=96, secciones=14, espanol=True, jpeg=True,
+            conexion_segura=True, simulaciones={"A": [1, 1, 2, "0.5"]})
+
+
+@pytest.mark.parametrize("change", [dict(figuras=95), dict(empaquetado=False), dict(espanol=False), dict(conexion_segura=False),
+                                    dict(simulaciones={"A": [1, 1, 2, "0.50000000000000011"]}), dict(simulaciones={}), dict(version="2")])
+def test_build_rejects_differences(change):
+    compare = script("comprobar").diferencias
+    source = {**GOOD, "empaquetado": False}
+    assert compare(source, GOOD) == []
+    assert compare(source, {**GOOD, **change})
+
+
+def test_icon():
+    data = (ROOT/"assets/icons/ProModelNext.ico").read_bytes()
+    kind, count = struct.unpack("<HH", data[2:6])
+    sides = []
+    for i in range(count):
+        size, start = struct.unpack("<II", data[14+16*i:22+16*i])
+        image = QImage.fromData(data[start:start+size], "PNG")
+        assert image.width() == image.height()
+        sides.append(image.width())
+    assert kind == 1 and {16, 32, 48, 256} <= set(sides)
+
+
+def test_packaging_has_the_same_version():
+    """Al cambiar la versión hay que cambiarla también en los archivos de empaquetado."""
+    version = APP_VERSION
+    numbers = ", ".join(re.match(r"(\d+)\.(\d+)\.(\d+)", version).groups())+", 0"
+    info = (ROOT/"Empaquetado/version_info.txt").read_text(encoding="utf-8")
+    assert info.count(f"u'{version}'") == 2 and info.count(f"vers=({numbers})") == 2
+    setup = (ROOT/"Empaquetado/ProModelNext.iss").read_text(encoding="utf-8-sig")
+    assert f'#define MyAppVersion "{version}"' in setup
+    # Ayuda › Buscar actualizaciones debe reconocer el nombre del instalador.
+    name = f"ProModel.Next.{version}.Setup.exe"
+    asset = dict(name=name, digest="sha256:"+"a"*64, size=1, browser_download_url=f"https://github.com/{REPOSITORIO}/releases/download/v{version}/{name}")
+    assert instalador({"assets": [asset]})["nombre"] == name

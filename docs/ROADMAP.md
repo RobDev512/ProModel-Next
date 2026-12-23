@@ -480,6 +480,7 @@ Validación del 22 de diciembre de 2026 en Windows (c8096cc, ZonaProduccion, 480
 - [x] Motor 18. Turnos, descansos y fallas. Validado en Windows el 23 de diciembre de 2026. [Pruebas](PRUEBAS_MOTOR18.md).
 - [x] Motor 19. Escenarios e intervalos de confianza. Validado en Windows el 23 de diciembre de 2026. [Pruebas](PRUEBAS_MOTOR19.md).
 - [x] Ciclos de arribo, series, Excel, guardado automático y actualizaciones. Validado en Windows el 23 de diciembre de 2026. [Pruebas](PRUEBAS_ALPHA4.md).
+- [x] Ejecutable e instalador para Windows. Validado en Windows el 23 de diciembre de 2026. [Pruebas](PRUEBAS_EJECUTABLE.md).
 - [x] VB20. Vistas del lienzo y animación. Ver [pruebas](PRUEBAS_VB20.md).
 - [ ] Configuración avanzada de referencia. Formatos adicionales al CSV, reportes periódicos y por lotes, calendario semanal, precisión numérica del motor, series temporales, rastreo y comparación de escenarios con números aleatorios comunes.
 - [ ] Estado operativo detallado. Incorporar costos, turnos y redes cuando existan sus modelos. Revisar integraciones externas por separado.
