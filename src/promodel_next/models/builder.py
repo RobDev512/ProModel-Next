@@ -2,6 +2,7 @@
 import re
 from uuid import uuid4
 from .project import CAMPOS_TABLAS
+from .simbolos import renombrar_locacion
 
 REFERENCIAS = {
     "locaciones": ("locacion", "destino"),
@@ -62,6 +63,8 @@ def editar(project, tabla, indice, nombre, capacidad="1", **campos):
         if anterior != nombre:
             for registro, campo in referencias(project, tabla, anterior):
                 registro[campo] = nombre
+            if tabla == "locaciones":
+                renombrar_locacion(project, anterior, nombre)
         rows[indice] = row
     return True
 

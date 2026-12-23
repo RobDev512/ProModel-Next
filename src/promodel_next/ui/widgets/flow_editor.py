@@ -51,6 +51,14 @@ class FlowDialog(QDialog):
         self.error.setStyleSheet("color: #f87171;")
         self.error.hide()
         root.addWidget(self.error)
+        # Aviso de sintaxis: no impide guardar un texto en construcción o importado.
+        self.syntax = QLabel()
+        self.syntax.setObjectName("syntaxHint")
+        self.syntax.setTextFormat(Qt.TextFormat.PlainText)
+        self.syntax.setWordWrap(True)
+        self.syntax.setStyleSheet("QLabel#syntaxHint {color:#d97706;}")
+        self.syntax.hide()
+        root.addWidget(self.syntax)
         buttons = QHBoxLayout()
         buttons.setSpacing(6)
         root.addLayout(buttons)
@@ -103,6 +111,19 @@ class FlowDialog(QDialog):
             self.form.addRow(label, field)
         return field
 
+    def watch(self, **fields):
+        """Revisa la sintaxis mientras se escribe."""
+        from ...motor.simulador import revisar_textos
+
+        def check():
+            problem = revisar_textos(self.project, **{k: f.text() for k, f in fields.items()})
+            self.syntax.setText(f"Así no se podrá simular. {problem}" if problem else "")
+            if self.syntax.isHidden() == bool(problem):
+                self.syntax.setVisible(bool(problem))
+        for field in fields.values():
+            field.textChanged.connect(check)
+        check()
+
     def show_error(self, message):
         self.error.setText(message)
         self.error.show()
@@ -140,7 +161,9 @@ class ArrivalDialog(FlowDialog):
         self.primera_vez = self.line("Primera vez", row.get("primera_vez", "0"), "0")
         self.ocurrencias = self.line("Ocurrencias", row.get("ocurrencias", "INF"), "INF o entero positivo")
         self.frecuencia = self.line("Frecuencia", row.get("frecuencia", ""), "Por ejemplo e(5)min")
-        self.logica = self.line("Lógica", row.get("logica", ""))
+        self.logica = self.line("Lógica", row.get("logica", ""), "Peso = U(2, 5); INC Total")
+        self.logica.setToolTip("Asignaciones que se ejecutan al llegar cada pieza. Declara los nombres en Variables y atributos.")
+        self.watch(frecuencia=self.frecuencia, logica=self.logica)
         self.frecuencia.setFocus()
 
     def guardar_registro(self):
@@ -187,7 +210,8 @@ class ProcessDialog(FlowDialog):
         self.movimiento.setToolTip("Reserva el destino mientras viaja. Ejemplos: 30 seg, MOVE FOR e(2)min, MOVE DIST 150 (velocidad por minuto).")
         self.bloque = row.get("bloque", "1")
         self.entidad.currentTextChanged.connect(self.follow_entity)
-        self.operacion.setToolTip("Ejemplo: GET 2 Operario; WAIT 5 min; FREE 2 Operario")
+        self.operacion.setToolTip("Ejemplos: GET 2 Operario; WAIT 5 min; FREE 2 Operario\nTotal = Total + 1; WAIT Peso * 0.5 min")
+        self.watch(operacion=self.operacion, movimiento=self.movimiento)
         self.operacion.setFocus()
 
     def sync_resource(self, text):

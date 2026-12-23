@@ -494,14 +494,11 @@ class MainWindow(FramelessMainWindow):
         self.resources = Resources()
         self.resources.changed.connect(self.on_catalog_changed)
         self.stack.addWidget(self.resources)
-        for text in (
-            "Redes de caminos",
-            "Variables y atributos",
-        ):
-
-            self.stack.addWidget(
-                self.create_placeholder(text)
-            )
+        self.stack.addWidget(self.create_placeholder("Redes de caminos"))
+        from .pages.symbols import SymbolsPage
+        self.symbols = SymbolsPage(titulo("Variables y atributos"))
+        self.symbols.changed.connect(self.on_catalog_changed)
+        self.stack.addWidget(self.symbols)
 
         from .pages.simulation import SimulationPage, ResultsPage
         self.simulation = SimulationPage()
@@ -554,6 +551,8 @@ class MainWindow(FramelessMainWindow):
         self.home = HomePage(titulo(""), self.new_action, self.open_action, self.import_action,
                              self.run_action, self.close_action)
         self.home.open_recent.connect(self.open_native_path)
+        self.home.forget_recent.connect(self.forget_recent_project)
+        self.home.clear_recents.connect(self.clear_recent_projects)
         self.home.go_to.connect(lambda row: self.navigation.setCurrentRow(row))
         return self.home
 
@@ -857,8 +856,9 @@ class MainWindow(FramelessMainWindow):
 
     def finish_cell_edit(self):
         editor = QApplication.focusWidget()
-        if editor and self.resources.table.viewport().isAncestorOf(editor):
-            self.resources.table.setFocus()
+        for table in (self.resources.table, self.symbols.variables.table, self.symbols.attributes.table):
+            if editor and table.viewport().isAncestorOf(editor):
+                table.setFocus()
         for key in ("locaciones", "entidades", "arribos", "procesos"):
             table = self.table_pages[key].table
             if editor is not None and table.viewport().isAncestorOf(editor):
@@ -1016,6 +1016,15 @@ class MainWindow(FramelessMainWindow):
 
         clear.triggered.connect(self.clear_recent_projects)
 
+    def forget_recent_project(self, path):
+        """Quita un modelo de la lista. El archivo no se modifica."""
+        self.settings.sync()
+        self.recent_projects = [item for item in self.settings.value("recent_projects", [], type=list)
+                                if item != path]
+        self.settings.setValue("recent_projects", self.recent_projects)
+        self.update_recent_menu()
+        self.refresh_home()
+
     def clear_recent_projects(self):
 
         self.recent_projects = []
@@ -1036,6 +1045,7 @@ class MainWindow(FramelessMainWindow):
 
         self.overview.set_project(self.project)
         self.resources.set_project(self.project)
+        self.symbols.set_project(self.project)
 
         self.workspace_page.set_project(
             self.project

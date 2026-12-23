@@ -156,6 +156,11 @@ class Report(QWidget):
                 for name,g in r["recursos"].items():
                     yield (i,name,g["unidades"],g["capturas"],g["liberaciones"],g["disponibles"],
                            g["en_cola"],fmt(g["espera_media"]),fmt(100*g["utilizacion"])+" %")
+        if self.rows[0].get("variables"):
+            yield ("Réplica","Variable","Media","Mínimo","Máximo","Final","Cambios")
+            for i,r in enumerate(self.rows,1):
+                for name,v in r["variables"].items():
+                    yield (i,name,*(f"{v[k]:.6g}" for k in ("media","minimo","maximo","final")),v["cambios"])
         if any(r["interbloqueos"]["casos"] for r in self.rows):
             yield ("Réplica","Interbloqueo","Minuto","Pieza","Locación","Retiene","Espera","Espera desde (min)")
             for i,r in enumerate(self.rows,1):

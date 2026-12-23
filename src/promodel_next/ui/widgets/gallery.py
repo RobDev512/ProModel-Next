@@ -88,19 +88,24 @@ class Selector(QComboBox):
         pop.clear()
         pop.addItems([self.itemText(i) for i in range(self.count())])
         pop.setCurrentRow(self.currentIndex())
+        # En una celda angosta la lista se ensancha; sin barra horizontal que tape opciones.
+        pop.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        pop.ensurePolished()
+        width = max(self.width(), pop.sizeHintForColumn(0)+28)
         point = self.mapToGlobal(QPoint(0, self.height()+3))
         area = self.screen().availableGeometry()
         space = area.bottom()-point.y()
-        wanted = 34*min(self.count(),10)+12
+        visible = min(self.count(),10)
+        wanted = max(34*visible, sum(pop.sizeHintForRow(i) for i in range(visible)))+12
         above = point.y()-self.height()-area.top()-6
         if space < wanted and above > space:
             height = min(wanted,above)
             point.setY(point.y()-self.height()-6-height)
         else:
             height = min(wanted,max(46,space))
-        pop.setGeometry(point.x(), point.y(), self.width(), height)
+        pop.setGeometry(min(point.x(), area.right()-width), point.y(), width, height)
         path = QPainterPath()
-        path.addRoundedRect(0, 0, self.width(), height, 9, 9)
+        path.addRoundedRect(0, 0, width, height, 9, 9)
         pop.setMask(QRegion(path.toFillPolygon().toPolygon()))
         QApplication.instance().installEventFilter(self)
         pop.show()

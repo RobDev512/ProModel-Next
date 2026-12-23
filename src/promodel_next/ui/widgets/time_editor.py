@@ -110,7 +110,7 @@ class TimeEditor(QDialog):
         m = re.fullmatch(r"(?:(\w+)\s*\(([^()]*)\)|([\d.]+))\s*([a-zí]*)",expression.strip(),re.I)
         key = (m[1] or "").upper() if m else ""
         if key not in FAMILIES or (expression.strip() and not m):
-            raise ValueError("Distribución desconocida. Revisa el texto original.")
+            raise ValueError("Este tiempo es una expresión o no se reconoce. Edítalo directamente en el campo.")
         self.family.setCurrentIndex(list(FAMILIES).index(key))
         factor = _unidad(m[4] if m and m[4] else base)
         self.unit.setCurrentIndex(list(UNITS.values()).index(factor))

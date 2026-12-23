@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from ..icons import make_icon
+from ..widgets.controls import square_button
 
 RECENTS = 5
 
@@ -19,6 +20,8 @@ def clear_layout(layout):
 
 class HomePage(QScrollArea):
     open_recent = Signal(str)
+    forget_recent = Signal(str)
+    clear_recents = Signal()
     go_to = Signal(int)
 
     def __init__(self, title, new, open_, import_, run, close):
@@ -86,7 +89,15 @@ class HomePage(QScrollArea):
         grid.setColumnStretch(1, 1)
         layout.addLayout(grid)
 
-        self.recent_title = self.heading("Recientes")
+        self.recent_title = QWidget()
+        header = QHBoxLayout(self.recent_title)
+        header.setContentsMargins(0, 0, 0, 0)
+        header.addWidget(self.heading("Recientes"))
+        header.addStretch()
+        self.clear_button = QPushButton("Limpiar lista")
+        self.clear_button.setToolTip("Quita todos los modelos de la lista. Los archivos no se borran.")
+        self.clear_button.clicked.connect(self.clear_recents)
+        header.addWidget(self.clear_button)
         layout.addWidget(self.recent_title)
         self.recents = QVBoxLayout()
         self.recents.setSpacing(6)
@@ -142,4 +153,13 @@ class HomePage(QScrollArea):
             button.setStyleSheet("QPushButton#recentModel {text-align:left;padding:8px 12px;}")
             button.setToolTip(file)
             button.clicked.connect(lambda _=False, p=file: self.open_recent.emit(p))
-            self.recents.addWidget(button)
+            forget = square_button("Quitar de recientes", "close")
+            forget.setObjectName("forgetRecent")
+            forget.clicked.connect(lambda _=False, p=file: self.forget_recent.emit(p))
+            line = QWidget()
+            row = QHBoxLayout(line)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(6)
+            row.addWidget(button, 1)
+            row.addWidget(forget)
+            self.recents.addWidget(line)

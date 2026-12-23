@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, asdict, fields
 
 
 FORMAT_NAME = "promodel-next"
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 
 CAMPOS_TABLAS = {
@@ -56,6 +56,9 @@ class Project:
 
     recursos: dict[str, int] = field(default_factory=dict)
 
+    variables: dict[str, dict] = field(default_factory=dict)
+    atributos: dict[str, dict] = field(default_factory=dict)
+
     decoraciones: list[dict] = field(default_factory=list)
 
     def validar_recursos(self):
@@ -70,6 +73,8 @@ class Project:
             vistos.add(nombre.casefold())
             if type(unidades) is not int or not 1 <= unidades <= 9999:
                 raise ValueError("Cada recurso requiere entre 1 y 9999 unidades.")
+        from .simbolos import validar
+        validar(self.variables, self.atributos, self.recursos)
 
     def asignar_ids(self):
         """Completar registros nuevos o importados, conservando identidades existentes."""
@@ -260,7 +265,7 @@ class Project:
 
         version = data.get("version_esquema")
 
-        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, SCHEMA_VERSION):
+        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, SCHEMA_VERSION):
             raise ValueError(
                 f"Version de esquema no compatible: {version}"
             )
@@ -272,6 +277,10 @@ class Project:
 
         esperados = {campo.name for campo in fields(cls)}
 
+        if version < 12:
+            if contenido.get("variables", {}) != {} or contenido.get("atributos", {}) != {}:
+                raise ValueError("Variables o atributos en versión anterior")
+            contenido = dict(contenido, variables={}, atributos={})
         if version < 11:
             if contenido.get("decoraciones", []) != []:
                 raise ValueError("Decoraciones en versión anterior")

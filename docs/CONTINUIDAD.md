@@ -1,3 +1,9 @@
+# Motor 14 sobre v1.0.0-alpha.1
+
+Base: cbc00e4, etiqueta v1.0.0-alpha.1, 374 aprobadas y 3 omitidas en Windows. Trabajo hacia v1.0.0-alpha.2; la versión visible no cambia hasta el cierre. Esquema 12: Project.variables y Project.atributos, diccionarios de nombre a {tipo, inicial}. models/simbolos.py valida, renombra y busca usos. motor/expresiones.py compila expresiones sin eval. simulador.tiempo intenta primero _tiempo, así que los tiempos anteriores conservan valores y secuencias aleatorias; solo lo que no reconoce pasa a Lector. Las asignaciones son pasos SET. Contexto da acceso a variables, atributos de la pieza, reloj y ocupación. ui/pages/symbols.py contiene la sección. Ver docs/PRUEBAS_MOTOR14.md. Validado en Windows el 22 de diciembre de 2026, salvo la lista de tipos, ensanchada después de esa prueba. El campo Operación queda corto para varias instrucciones: Motor 15 debe incluir un editor de varias líneas.
+
+Siguiente: Motor 15, condiciones IF ... THEN ... ELSE; después, segunda colección de figuras. Pendiente menor: mostrar variables en el lienzo durante la animación.
+
 # v1.0.0-alpha.1 sobre Motor 13
 
 Base: c03d789, 364 aprobadas y 3 omitidas en Windows. Versión visible 1.0.0-alpha.1. ui/pages/home.py contiene HomePage; MainWindow.refresh_home() la actualiza desde update_window_state y desactiva las secciones 1 a 11 sin modelo. MainWindow.model_actions agrupa las entradas de menú que requieren modelo; agregar ahí las nuevas. open_window lanza otro proceso con el mismo intérprete (revisar al empaquetar). changed_outside compara la huella del archivo antes de guardar. __main__.use_spanish carga qtbase_es para los textos estándar de Qt. Ver docs/PRUEBAS_ALPHA1.md y docs/versions/v1.0.0-alpha.1.md. Validado en la interfaz de Windows el 22 de diciembre de 2026; la etiqueta la crea Robert.

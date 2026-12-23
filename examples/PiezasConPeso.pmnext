@@ -1,0 +1,105 @@
+{
+    "formato": "promodel-next",
+    "version_esquema": 12,
+    "proyecto": {
+        "nombre": "Piezas con peso · Variables y atributos",
+        "descripcion": "Demuestra Motor 14. Cada pieza llega con un Peso propio y la prensa tarda 0.8 minutos por kilo. Las variables cuentan las piezas y los kilos procesados.",
+        "unidades_tiempo": "Minutos",
+        "unidades_distancia": "Pies",
+        "duracion": null,
+        "unidad_duracion": "",
+        "entidades": [
+            {
+                "nombre": "Pieza",
+                "velocidad": "150",
+                "estadisticas": "",
+                "costos": "",
+                "id": "c15521b1b3dca50a9daa37e51b591d75"
+            }
+        ],
+        "locaciones": [
+            {
+                "nombre": "Fila",
+                "capacidad": "INF",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "3f372617f0baef3a86f0ce2ea6ec39c1"
+            },
+            {
+                "nombre": "Prensa",
+                "capacidad": "1",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "4a800646417a8105bc3199944567ceb1"
+            }
+        ],
+        "arribos": [
+            {
+                "entidad": "Pieza",
+                "locacion": "Fila",
+                "cantidad": "1",
+                "primera_vez": "0",
+                "ocurrencias": "INF",
+                "frecuencia": "e(5)min",
+                "logica": "Peso = U(2, 5); INC En_sistema",
+                "id": "732242fda8902e3212979bfcbbeb508f"
+            }
+        ],
+        "procesos": [
+            {
+                "entidad": "Pieza",
+                "locacion": "Fila",
+                "operacion": "",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "Prensa",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "df7142dcaf29e6f877744cca4d909eb2"
+            },
+            {
+                "entidad": "Pieza",
+                "locacion": "Prensa",
+                "operacion": "WAIT Peso * 0.8 min; INC Terminadas; DEC En_sistema; Kilos = Kilos + Peso",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "EXIT",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "e8af30f7c70b53bf64d0b50f658c6762"
+            }
+        ],
+        "origen": "nativo",
+        "archivo_origen": "",
+        "importacion_parcial": false,
+        "graficos": {},
+        "figuras": {},
+        "posiciones_graficas": {},
+        "recursos": {},
+        "variables": {
+            "En_sistema": {
+                "tipo": "Entera",
+                "inicial": 0
+            },
+            "Terminadas": {
+                "tipo": "Entera",
+                "inicial": 0
+            },
+            "Kilos": {
+                "tipo": "Real",
+                "inicial": 0
+            }
+        },
+        "atributos": {
+            "Peso": {
+                "tipo": "Real",
+                "inicial": 0
+            }
+        },
+        "decoraciones": []
+    }
+}

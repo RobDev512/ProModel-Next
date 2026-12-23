@@ -469,6 +469,8 @@ Validación del 22 de diciembre de 2026 en Windows (c8096cc, ZonaProduccion, 480
 - [x] Motor 12. Distribuciones positivas y asistente de tiempos. [Pruebas](PRUEBAS_MOTOR12.md).
 - [x] Motor 12.1. Galería visual de distribuciones y separación del botón ƒx. Validado en Windows. [Pruebas](PRUEBAS_MOTOR12_1.md).
 - [x] Motor 13. Detección y diagnóstico de interbloqueos. Validado en Windows el 22 de diciembre de 2026. [Pruebas](PRUEBAS_MOTOR13.md).
+- [x] Motor 14. Variables, atributos, expresiones y lógica de arribo. Validado en Windows. [Pruebas](PRUEBAS_MOTOR14.md).
+- [ ] Motor 15. Condiciones IF, THEN y ELSE en operaciones y lógica de arribo, y editor de operaciones de varias líneas.
 - [x] VB20. Vistas del lienzo y animación. Ver [pruebas](PRUEBAS_VB20.md).
 - [ ] Configuración avanzada de referencia. Formatos adicionales al CSV, reportes periódicos y por lotes, calendario semanal, precisión numérica del motor, series temporales, rastreo y comparación de escenarios con números aleatorios comunes.
 - [ ] Trayectorias por redes y estado operativo detallado. Incorporar costos, turnos y redes cuando existan sus modelos. Revisar integraciones externas por separado.

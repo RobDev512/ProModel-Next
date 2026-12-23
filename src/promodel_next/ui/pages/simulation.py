@@ -555,7 +555,7 @@ class ResultsPage(QWidget):
     def check(self, project):
         if self.source is not None and (project is None or any(
                 getattr(project, k) != getattr(self.source, k)
-                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "unidades_tiempo", "nombre"))):
+                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "variables", "atributos", "unidades_tiempo", "nombre"))):
             self.clear()
             self.caption.setText("El modelo cambió. Vuelve a ejecutar con F5.")
 
@@ -659,6 +659,11 @@ class ResultsPage(QWidget):
                        [(i,n,g["unidades"],g["capturas"],g["liberaciones"],g["disponibles"],
                          g["en_cola"],number(g["espera_media"]),f'{100*g["utilizacion"]:.2f} %')
                         for i,r in enumerate(rows,1) for n,g in r["recursos"].items()])
+        if job.project.variables:
+            self.table("Variables por réplica · media ponderada por tiempo, sin el calentamiento",
+                       ["Réplica", "Variable", "Media", "Mínimo", "Máximo", "Final", "Cambios"],
+                       [(i, n, *(f"{v[k]:.6g}" for k in ("media", "minimo", "maximo", "final")), v["cambios"])
+                        for i, r in enumerate(rows, 1) for n, v in r["variables"].items()])
         self.show_jams(rows)
         self.dashboard.arrange()
         self.buttons[2].setEnabled(job.trace is not None)

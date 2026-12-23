@@ -28,7 +28,7 @@ def enabled(window):
 
 
 def recents(window):
-    return [b for b in window.home.findChildren(QPushButton, "recentModel") if not b.isHidden()]
+    return [b for b in window.home.findChildren(QPushButton, "recentModel") if not b.parentWidget().isHidden()]
 
 
 def test_home_without_model(quiet):

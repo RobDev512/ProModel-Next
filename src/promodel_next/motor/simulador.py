@@ -6,6 +6,7 @@ import re
 from .distribuciones import Distribucion
 from .agenda import Motor, LimiteEventos
 from .interbloqueos import Vigilante, describir
+from .expresiones import Contexto, ErrorEvaluacion, ErrorExpresion, Expresion, Lector, Simbolos, Variable
 
 
 def _unidad(nombre):
@@ -45,8 +46,60 @@ def _tiempo(texto, base, *, positivo=False, constante=False):
     return valor, bool(expo)
 
 
+def tiempo(texto, base, simbolos=None, *, positivo=False, atributos=True):
+    """Tiempo fijo o distribución como siempre; si no lo es, una expresión."""
+    try:
+        return _tiempo(texto, base, positivo=positivo)
+    except ValueError as original:
+        if simbolos is None:
+            raise
+        try:
+            expresion = Lector(texto, simbolos, _unidad, base, atributos).leer(tiempo=True)
+        except (ErrorExpresion, ErrorEvaluacion):
+            # Un tiempo simple mal escrito conserva su explicación de siempre.
+            if re.fullmatch(r"\s*(?:(?:E|U|TRI|N|GAMMA|WEIBULL|LOGN)\s*\([^()a-z]*\)|[\d.,]+)\s*[a-zí]*\s*", texto, re.I):
+                raise original from None
+            raise
+        if expresion.simple:
+            raise original from None
+        if expresion.constante:
+            valor = expresion.duracion(None, positivo)
+            return valor, False
+        return 0.0, expresion
+
+
 def _avanza(t):
-    return t[0] > 0 or isinstance(t[1], Distribucion)
+    # Una expresión puede dar cero; en ese caso protege el límite de eventos.
+    return t[0] > 0 or isinstance(t[1], (Distribucion, Expresion))
+
+
+def asignacion(linea, base, simbolos):
+    """Lee `x = expresión`, `INC x`, `INC x, n`, `DEC x`. Devuelve None si no es una asignación."""
+    igual = re.fullmatch(r"([^\W\d]\w*)\s*=\s*(.+)", linea)
+    paso = None if igual else re.fullmatch(r"(INC|DEC)\s+([^\W\d]\w*)(?:\s*,\s*(.+))?", linea, re.I)
+    if not igual and not paso:
+        return None
+    nombre = igual[1] if igual else paso[2]
+    clave = nombre.casefold()
+    if clave in simbolos.variables:
+        destino = ("V", *simbolos.variables[clave][:2])
+    elif clave in simbolos.atributos:
+        destino = ("A", *simbolos.atributos[clave][:2])
+    else:
+        raise ErrorExpresion(f"«{nombre}» no existe. Decláralo en Variables y atributos.")
+    texto = igual[2] if igual else f"{nombre} {'+' if paso[1].upper() == 'INC' else '-'} ({paso[3] or 1})"
+    return "SET", (destino, Lector(texto, simbolos, _unidad, base).leer()), 0
+
+
+def programa_arribo(texto, base, simbolos):
+    pasos = []
+    for linea in re.split(r"[;\n]", texto):
+        if linea.strip():
+            paso = asignacion(linea.strip(), base, simbolos)
+            if paso is None:
+                raise ValueError(f"Lógica de arribo no admitida: {linea.strip()}. Usa asignaciones, por ejemplo Peso = U(2, 5); INC Total.")
+            pasos.append(paso)
+    return tuple(pasos)
 
 
 def muestra_tiempo(parametros, rng):
@@ -69,7 +122,7 @@ def _entero(texto, infinito=False):
     return int(texto)
 
 
-def programa(op, base, nombres, unidades):
+def programa(op, base, nombres, unidades, simbolos=None):
     pasos = []
     for linea in re.split(r"[;\n]", op or "WAIT 0"):
         linea = linea.strip()
@@ -77,7 +130,11 @@ def programa(op, base, nombres, unidades):
             continue
         espera = re.fullmatch(r"wait\s+(.+)", linea, re.I)
         if espera:
-            pasos.append(("WAIT", _tiempo(espera[1], base), 0))
+            pasos.append(("WAIT", tiempo(espera[1], base, simbolos), 0))
+            continue
+        paso = asignacion(linea, base, simbolos) if simbolos else None
+        if paso:
+            pasos.append(paso)
             continue
         cmd = re.fullmatch(r"(GET|FREE|USE)\s+(?:(\d{1,4})\s+)?(\w+)(?:\s+FOR\s+(.+))?", linea, re.I)
         if not cmd or (cmd[1].upper()=="USE") != bool(cmd[4]):
@@ -89,7 +146,7 @@ def programa(op, base, nombres, unidades):
         if not 1 <= n <= unidades[nombre]:
             raise ValueError(f"{linea}: se requieren entre 1 y {unidades[nombre]} unidades.")
         if verbo == "USE":
-            pasos.extend([("GET",nombre,n),("WAIT",_tiempo(cmd[4],base),0),("FREE",nombre,n)])
+            pasos.extend([("GET",nombre,n),("WAIT",tiempo(cmd[4],base,simbolos),0),("FREE",nombre,n)])
         else:
             pasos.append((verbo,nombre,n))
     if not pasos:
@@ -101,6 +158,14 @@ def _compilar(p):
     p.validar_recursos()
     nombres = {n.casefold(): n for n in p.recursos}
     base = _unidad(p.unidades_tiempo)
+    simbolos = Simbolos(p)
+
+    def leer(lugar, funcion, *datos, **opciones):
+        try:
+            return funcion(*datos, **opciones)
+        except (ErrorExpresion, ErrorEvaluacion) as error:
+            raise ValueError(f"{lugar}: {error}") from None
+
     entidades = {e["nombre"] for e in p.entidades}
     capacidades, rutas, fuentes = {}, {}, []
     for l in p.locaciones:
@@ -137,12 +202,13 @@ def _compilar(p):
             if not math.isfinite(viaje[0]):
                 raise ValueError("Distancia fuera de rango.")
         else:
-            viaje = _tiempo(re.sub(r"^MOVE(?:\s+FOR)?\s+", "", mov, flags=re.I) or "0", base)
+            viaje = leer(f"Movimiento de {clave[0]} en {clave[1]}", tiempo,
+                         re.sub(r"^MOVE(?:\s+FOR)?\s+", "", mov, flags=re.I) or "0", base, simbolos)
         if (clave[0] not in entidades or salida not in entidades or clave[1] not in capacidades
                 or destino not in capacidades and destino != "EXIT"):
             raise ValueError(f"Referencia de ruta inválida: {clave}")
         op = r["operacion"].strip()
-        pasos = programa(op, base, nombres, p.recursos)
+        pasos = leer(f"Operación de {clave[0]} en {clave[1]}", programa, op, base, nombres, p.recursos, simbolos)
         if grupo:
             if op and pasos != grupo[0][5]:
                 raise ValueError(f"{clave}: indica la operación común en la primera fila.")
@@ -159,8 +225,8 @@ def _compilar(p):
     completas = set()
     for a in p.arribos:
         clave = a["entidad"], a["locacion"]
-        if a["logica"].strip():
-            raise ValueError("La lógica de arribo aún no se admite.")
+        lugar = f"{a['entidad']} en {a['locacion']}"
+        logica = leer(f"Lógica del arribo de {lugar}", programa_arribo, a["logica"], base, simbolos)
         if clave[1] == "EXIT":
             raise ValueError("Arribo sin locación.")
         pila = [clave]
@@ -174,7 +240,8 @@ def _compilar(p):
             pila.extend(r[:2] for r in rutas[nodo] if r[1] != "EXIT")
         fuentes.append((_tiempo(a["primera_vez"] or "0", base, constante=True)[0],
                          _entero(a["ocurrencias"], True), _entero(a["cantidad"]),
-                         _tiempo(a["frecuencia"], base, positivo=True)))
+                         leer(f"Frecuencia del arribo de {lugar}", tiempo, a["frecuencia"], base, simbolos,
+                              positivo=True, atributos=False), logica))
     if not fuentes:
         raise ValueError("Agrega al menos un arribo.")
     # Alcanzabilidad inversa de EXIT y detección de ciclos sin avance del reloj.
@@ -208,6 +275,22 @@ def _compilar(p):
     if any(grado.values()):
         raise ValueError("Ciclo sin avance de tiempo. Agrega una espera o un traslado positivo.")
     return capacidades, rutas, fuentes
+
+
+def revisar_textos(proyecto, operacion="", movimiento="", frecuencia=None, logica=""):
+    """Primer problema de sintaxis en los textos de un formulario, o None."""
+    base, simbolos = _unidad(proyecto.unidades_tiempo), Simbolos(proyecto)
+    try:
+        if operacion.strip():
+            programa(operacion, base, {n.casefold(): n for n in proyecto.recursos}, proyecto.recursos, simbolos)
+        if movimiento.strip() and not re.fullmatch(r"\s*MOVE\s+DIST\s+.+", movimiento, re.I):
+            tiempo(re.sub(r"^\s*MOVE(?:\s+FOR)?\s+", "", movimiento, flags=re.I), base, simbolos)
+        if frecuencia is not None and frecuencia.strip():
+            tiempo(frecuencia, base, simbolos, positivo=True, atributos=False)
+        programa_arribo(logica, base, simbolos)
+    except ValueError as error:
+        return str(error)
+    return None
 
 
 class Cancelada(Exception):
@@ -254,8 +337,35 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     generadas = salidas = medidas = 0
     tiempo_total = 0.0
 
-    def sortear(parametros, nombre):
+    variables = [Variable(d, calentamiento) for d in proyecto.variables.values()]
+    iniciales = [d["inicial"] for d in proyecto.atributos.values()]
+    atributos = {}
+    contexto = Contexto(variables, motor, ocupadas)
+
+    def calcular(expresion, metodo, nombre, uid, *datos):
+        contexto.rng = motor.flujo(nombre)
+        contexto.atributos = atributos.get(uid)
+        try:
+            return getattr(expresion, metodo)(contexto, *datos)
+        except ErrorEvaluacion as error:
+            clase, _, lugar = nombre.partition(":")
+            lugar = f"frecuencia del arribo {int(lugar)+1}" if clase == "arribo" else lugar.replace(":", " en ")
+            raise ValueError(f"Minuto {motor.reloj:.2f}, {lugar}: {error}") from None
+
+    def sortear(parametros, nombre, uid=None, positivo=False):
+        if isinstance(parametros[1], Expresion):
+            return calcular(parametros[1], "duracion", nombre, uid, positivo)
         return muestra_tiempo(parametros,motor.flujo(nombre)) if parametros[1] else parametros[0]
+
+    def asignar(paso, nombre, uid):
+        (clase, indice, entera), expresion = paso
+        valor = calcular(expresion, "evaluar", nombre, uid)
+        if entera:
+            valor = math.trunc(valor)
+        if clase == "V":
+            variables[indice].poner(motor.reloj, valor)
+        else:
+            atributos[uid][indice] = valor
 
     def cambiar(l, delta):
         area[l] += ocupadas[l] * max(0, motor.reloj - max(ultimo[l], calentamiento))
@@ -292,8 +402,11 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         while pc < len(pasos):
             cmd, valor, n = pasos[pc]
             pc += 1
+            if cmd == "SET":
+                asignar(valor, f"logica:{entidad}:{destino}", uid)
+                continue
             if cmd == "WAIT":
-                demora = sortear(valor, f"servicio:{entidad}:{destino}")
+                demora = sortear(valor, f"servicio:{entidad}:{destino}", uid)
                 motor.en(demora, "fin" if pc==len(pasos) else "continuar",
                          datos if pc==len(pasos) else (datos,pc), prioridad=-1)
                 return
@@ -330,7 +443,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         cambiar(destino, 1)
         ejecutar((destino, entidad, inicio, uid))
 
-    def salir(salida, inicio):
+    def salir(salida, inicio, uid):
+        atributos.pop(uid, None)
         nonlocal salidas, medidas, tiempo_total
         salidas += 1
         por_tipo[salida]["salidas"] += 1
@@ -349,7 +463,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         conteos[nombre] += 1
         traslados[origen] += 1
         cambiar(origen, -1)
-        demora = sortear(viaje, "viaje:" + nombre)
+        demora = sortear(viaje, "viaje:" + nombre, uid)
         viajes[origen] += max(0, min(minutos, motor.reloj+demora)-max(calentamiento,motor.reloj))
         if demora:
             if destino != "EXIT":
@@ -362,7 +476,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         if registrar is not None:
             registrar(motor.reloj, uid, origen, destino, salida)
         if destino == "EXIT":
-            salir(salida, inicio)
+            salir(salida, inicio, uid)
         else:
             recibir(destino, salida, inicio, uid)
 
@@ -402,7 +516,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         if evento.tipo == "arribo":
             i, restantes = evento.datos
             a = proyecto.arribos[i]
-            _, _, cantidad, frecuencia = fuentes[i]
+            _, _, cantidad, frecuencia, logica = fuentes[i]
             if generadas + cantidad > limite:
                 raise LimiteEventos("Se excedió el límite de entidades.")
             generadas += cantidad
@@ -413,11 +527,15 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                     comprobar()
                     if uid > generadas - cantidad:
                         yield
+                if iniciales:
+                    atributos[uid] = list(iniciales)
+                for _, paso, _ in logica:
+                    asignar(paso, f"llegada:{a['entidad']}:{l} ({i+1})", uid)
                 pendientes[uid] = (None, a["entidad"], motor.reloj, i, None)
                 colas[l][uid] = None
             yield from admitir(l)
             if restantes > 1:
-                motor.en(sortear(frecuencia, f"arribo:{i}"), "arribo", (i, restantes-1))
+                motor.en(sortear(frecuencia, f"arribo:{i}", positivo=True), "arribo", (i, restantes-1))
             return
         if evento.tipo == "llegada":
             nonlocal en_transito
@@ -426,7 +544,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             if registrar is not None:
                 registrar(motor.reloj, uid, origen, destino, salida)
             if destino == "EXIT":
-                salir(salida, inicio)
+                salir(salida, inicio, uid)
             else:
                 reservas[destino] -= 1
                 recibir(destino, salida, inicio, uid)
@@ -451,7 +569,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             colas[destino][uid] = None
         vigilante.bloquear(uid, origen, entidad, motor.reloj, destinos=opciones)
 
-    for i, (inicio, cantidad, _, _) in enumerate(fuentes):
+    for i, (inicio, cantidad, *_) in enumerate(fuentes):
         motor.programar(inicio, "arribo", (i, cantidad))
     eventos = 0
     while motor.siguiente and motor.siguiente.instante <= minutos:
@@ -477,6 +595,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     medias = {l: area[l] / (minutos - calentamiento) for l in capacidad}
     return dict(recursos={n: g.informe(minutos) for n,g in recursos.items()},
                 interbloqueos=vigilante.informe(),
+                variables={n: v.informe(minutos) for n, v in zip(proyecto.variables, variables)},
                 entidades=por_tipo, eventos=eventos, generadas=generadas, salidas=salidas,
                 traslados=traslados, minutos_traslado=viajes, en_transito=en_transito, rutas=conteos,
                 externas=generadas-salidas-sum(ocupadas.values())-en_transito, ocupacion_final=ocupadas,

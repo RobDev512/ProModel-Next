@@ -8,6 +8,16 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Motor 14 · Variables, atributos y expresiones
+
+- Sección Variables y atributos: variables globales y atributos propios de cada pieza, enteros o reales, con valor inicial y los lugares donde se usan. Al renombrar se actualizan las operaciones.
+- Asignaciones en Operación y en Lógica del arribo: `x = expresión`, `INC x`, `DEC x, 2`.
+- Expresiones en WAIT, USE ... FOR, MOVE FOR y Frecuencia: aritmética, `MOD`, potencias, `ROUND`, `TRUNC`, `ABS`, `SQRT`, `MIN`, `MAX`, `CLOCK`, `CONTENTS` y distribuciones con parámetros calculados.
+- Los formularios de arribo y ruta avisan de errores de sintaxis mientras se escribe, sin impedir guardar.
+- Resultados y CSV de detalle: media en el tiempo, mínimo, máximo, valor final y cambios de cada variable.
+- Inicio: botón para quitar un modelo de Recientes o limpiar la lista, sin borrar archivos.
+- Esquema 12, con migración automática. Los modelos existentes dan los mismos resultados. Ejemplo `PiezasConPeso.pmnext`.
+
 ## [1.0.0-alpha.1] - 2026-12-22
 
 Primera alpha de v1.0.0. Cierra Pre-Alpha 4 y reúne las entregas VB05 a VB22 y Motor 01 a 13. Ver [notas de la versión](docs/versions/v1.0.0-alpha.1.md).
