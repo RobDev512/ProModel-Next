@@ -78,10 +78,10 @@ mod_parser.py y texto.py entregan las mismas tablas; tablas.py las pasa al proye
 
 Los números siguen las reglas del [ROADMAP](../ROADMAP.md).
 
-1. Cambia la versión en src/promodel_next/__init__.py, Empaquetado/version_info.txt y Empaquetado/ProModelNext.iss.
+1. Cambia la versión en src/promodel_next/__init__.py, con APP_STATUS («Estable», «Alpha 1»…), Empaquetado/version_info.txt y Empaquetado/ProModelNext.iss.
 2. Escribe docs/versions/vX.Y.Z.md, pasa Unreleased a la versión en el CHANGELOG y actualiza README y ROADMAP.
 3. Ejecuta `python Empaquetado/capturas_manual.py` y todas las pruebas.
 4. Crea y comprueba el instalador con [EMPAQUETADO.md](EMPAQUETADO.md).
 5. Haz el commit, une feature/visual-builder a main y crea la etiqueta vX.Y.Z.
 6. Publica el release en GitHub con el instalador, sin cambiarle el nombre. Una alpha o beta se marca como pre-release.
-7. Prueba Ayuda › Buscar actualizaciones desde la versión anterior.
+7. Prueba Ayuda › Buscar actualizaciones desde la versión anterior. Una versión estable no ofrece alphas ni betas: para probarlas se instala la primera a mano.

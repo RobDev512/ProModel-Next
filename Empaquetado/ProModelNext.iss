@@ -1,5 +1,5 @@
 ﻿#define MyAppName "ProModel Next"
-#define MyAppVersion "1.0.0-beta.2"
+#define MyAppVersion "1.0.0"
 #define MyAppPublisher "RobDev512"
 #define MyAppExeName "ProModelNext.exe"
 

@@ -2,19 +2,23 @@
 
 Historial de cambios y versiones de desarrollo de ProModel Next.
 
-La primera versión pública oficial será v1.0.0.
+La primera versión pública oficial es v1.0.0.
 Las versiones anteriores corresponden a hitos internos de desarrollo,
 experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
-Correcciones al revisar beta.2 con miles de acciones al azar. Los resultados de la simulación no cambian.
+## [1.0.0] - 2026-12-24
+
+Primera versión oficial. Los resultados de la simulación son los mismos que en beta.2. Ver [notas de la versión](docs/versions/v1.0.0.md).
+
+Correcciones al revisar beta.2 con miles de acciones al azar y con uso real:
 
 - Un modelo sin nombre no se podía guardar ni tenía copia de recuperación. Ahora conserva el nombre anterior.
 - La escala de una red aceptaba números enormes que después impedían guardar el modelo. El límite es 10,000.
 - El cuadro de indicadores se cortaba en ventanas bajas. El resumen ahora se desplaza.
 - Los conteos concuerdan: «1 registro», «1 réplica».
-- Las descripciones de los ejemplos ya no mencionan nombres internos.
+- Las descripciones de los ejemplos ya no mencionan nombres internos, y OperarioCompartido tiene figuras.
 
 Orden del proyecto. La app no cambia.
 

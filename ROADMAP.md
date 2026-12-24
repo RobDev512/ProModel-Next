@@ -24,7 +24,7 @@ Los límites son máximos y se puede omitir una fase. Después de una beta no se
 | alpha.4 | Escenarios, intervalos, series, ciclos de arribo, Excel, guardado automático y actualizaciones. |
 | beta.1 | Ejecutable, instalador, manual, rendimiento e importación completa de ProModel. |
 | beta.2 | Licencia GPLv3, avisos de terceros y repositorio público. |
-| v1.0.0 | Lanzamiento oficial. |
+| v1.0.0 | Lanzamiento oficial, 24 de diciembre de 2026. |
 
 ## v1.1.0
 
