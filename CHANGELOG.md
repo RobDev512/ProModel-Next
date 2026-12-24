@@ -18,6 +18,10 @@ experimentación, validación y preparación del lanzamiento.
 - Un capítulo por página, con flechas para pasar a la anterior y a la siguiente. La búsqueda recorre todas las páginas.
 - El manual en PDF está en docs/ y se instala con la app, con acceso en el menú Inicio.
 
+### Rendimiento · Hacia v1.0.0-beta.1
+
+- Simular es cerca de 30 % más rápido en modelos con filas llenas. Los resultados son idénticos.
+
 ### Importación y lienzo · Hacia v1.0.0-beta.1
 
 - Un modelo importado de ProModel ya se puede simular después de revisarlo. La revisión muestra lo que se convierte, lo que no se pudo leer y lo que falta. Ver [pruebas](docs/PRUEBAS_IMPORTACION.md).

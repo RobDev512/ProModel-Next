@@ -2,7 +2,7 @@
 
 Pruebas automáticas: tests/test_importacion.py y tests/test_redimensionar.py. Las muestras privadas de ProModel se usan si están en research/promodel; si no, esas pruebas se omiten.
 
-Estado: 898 aprobadas y 3 omitidas en Linux, con 33 archivos reales de ProModel importados, revisados y simulados. Pendiente en Windows real.
+Estado: 907 aprobadas y 3 omitidas en Linux, con 33 archivos reales de ProModel importados, revisados y simulados. Pendiente en Windows real.
 
 ## Pasos manuales en Windows
 

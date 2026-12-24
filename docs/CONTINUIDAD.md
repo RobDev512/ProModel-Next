@@ -1,3 +1,9 @@
+# Rendimiento, cuarto bloque de v1.0.0-beta.1
+
+Vigilante.escapa descarta rápido los bloqueos que se van a resolver; si no puede asegurarlo, decide el análisis completo de siempre. La agenda ordena tuplas y Movements escribe el registro por bloques. Modelo de 2160 horas con tres réplicas y animación registrada: de 7.9 a 5.5 s por réplica en Linux. tests/test_rendimiento.py compara cada atajo con el camino completo. Posible mejora: réplicas en paralelo, con procesos aparte; revisar antes su efecto en el ejecutable y el antivirus.
+
+Las actividades de Robert no usan recursos, variables ni redes. Para importar esas partes siguen faltando ejemplos en el formato actual.
+
 # Importación, lienzo y manual por páginas, tercer bloque de v1.0.0-beta.1
 
 io/importers/revision.py propone una copia convertida de un modelo importado; ui/pages/import_review.py la muestra y approve() la aplica al proyecto abierto. El motor sigue rechazando importacion_parcial; solo la revisión aceptada la quita. Hasta entonces las tablas conservan la escritura de ProModel, y la conversión ocurre una sola vez, al aceptar. U, L y ER tienen parámetros con otro significado en ProModel: no simular nunca sin convertir. ui/pages/resize_frame.py dibuja los ocho puntos cuando graph_active es False; el asa única de Editar gráfico se conserva. El manual muestra un capítulo por página. docs/Manual de ProModel Next.pdf se genera con scripts/capturas_manual.py y una prueba falla si no corresponde al texto o a la versión. Ver docs/PRUEBAS_IMPORTACION.md.

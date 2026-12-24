@@ -83,6 +83,28 @@ class Vigilante:
             causas.add(antes)
         return causas
 
+    def escapa(self, uid):
+        """Descarte rápido: hay una cadena de lugares que termina en uno que se va a desocupar.
+
+        Si alguna pieza de un lugar lleno puede salir, deja sitio a quien espera entrar. Un falso
+        no asegura nada: entonces decide el análisis completo.
+        """
+        vistos, pila = set(), list(self.bloqueadas[uid][5])
+        while pila:
+            destino = pila.pop()
+            if destino in vistos:
+                continue
+            vistos.add(destino)
+            dentro = self.en_locacion[destino]
+            detenidas = len(dentro)
+            if self.apartados:
+                detenidas += sum(l == destino and u in self.bloqueadas for u, l in self.apartados.items())
+            if detenidas < self.capacidad[destino]:
+                return True
+            for otra in dentro:
+                pila.extend(self.bloqueadas[otra][5])
+        return False
+
     def detenidas_desde(self, inicio, previa):
         """Cierre de causas de `inicio`, reducido a las piezas que nunca avanzarán."""
         alcance, causas = set(inicio), {}
@@ -113,6 +135,9 @@ class Vigilante:
         nuevas, self.nuevas = self.nuevas, []
         nuevas = [u for u in nuevas if u in self.bloqueadas and self.retiene_algo_pedido(u)]
         if not nuevas or len(self.registros) >= MAX_REGISTROS:
+            return
+        nuevas = [u for u in nuevas if not self.escapa(u)]
+        if not nuevas:
             return
         previa = self.anteriores()
         for uid in nuevas:

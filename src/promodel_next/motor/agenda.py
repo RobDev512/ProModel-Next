@@ -22,6 +22,8 @@ class LimiteEventos(RuntimeError):
 
 
 def _tiempo(valor: float) -> float:
+    if type(valor) is float and 0. <= valor < math.inf:
+        return valor  # El caso de casi todos los eventos.
     if isinstance(valor, bool) or not isinstance(valor, (float, int)):
         raise TypeError("El tiempo debe ser numérico.")
     try:
@@ -40,7 +42,7 @@ class Motor:
         self._semilla = semilla
         self.precision = _tiempo(precision)
         self._flujos: dict[str, Random] = {}
-        self._agenda: list[Evento] = []
+        self._agenda: list[tuple[float, int, int, Evento]] = []  # Las tuplas se ordenan más rápido.
         self._reloj = 0.0
         self._orden = 0
         self._activo = False
@@ -55,7 +57,7 @@ class Motor:
 
     @property
     def siguiente(self) -> Evento | None:
-        return self._agenda[0] if self._agenda else None
+        return self._agenda[0][3] if self._agenda else None
 
     def flujo(self, nombre: str) -> Random:
         """Cada fuente conserva su secuencia aunque se usen otras entre sorteos."""
@@ -75,7 +77,7 @@ class Motor:
         if type(prioridad) is not int:
             raise TypeError("La prioridad debe ser entera.")
         evento = Evento(instante, prioridad, self._orden, tipo, datos)
-        heapq.heappush(self._agenda, evento)
+        heapq.heappush(self._agenda, (instante, prioridad, self._orden, evento))
         self._orden += 1
         return evento
 
@@ -101,7 +103,7 @@ class Motor:
             raise RuntimeError("No se puede avanzar el reloj desde un manejador.")
         if not self._agenda:
             return None
-        evento = heapq.heappop(self._agenda)
+        evento = heapq.heappop(self._agenda)[3]
         self._reloj = evento.instante
         return evento
 
@@ -118,7 +120,7 @@ class Motor:
         if not callable(atender):
             raise TypeError("Se requiere una función para atender eventos.")
         total = 0
-        while self._agenda and self._agenda[0].instante <= hasta:
+        while self._agenda and self._agenda[0][0] <= hasta:
             if total == limite:
                 raise LimiteEventos(f"Límite de {limite} eventos en t={self.reloj}.")
             evento = self.paso()

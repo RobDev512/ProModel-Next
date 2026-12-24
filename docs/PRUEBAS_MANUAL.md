@@ -2,7 +2,7 @@
 
 Pruebas automáticas: tests/test_manual.py. Comprueban que el tutorial y la tabla de ejemplos den los números escritos, que las instrucciones y tiempos del texto sean válidos, que los atajos existan y que cada sección tenga su capítulo.
 
-Estado: 898 aprobadas y 3 omitidas en Linux. El ejecutable de Windows, creado con Wine, incluye el manual, sus imágenes y los 16 ejemplos que cita. Pendiente en Windows real.
+Estado: 907 aprobadas y 3 omitidas en Linux. El ejecutable de Windows, creado con Wine, incluye el manual, sus imágenes y los 16 ejemplos que cita. Pendiente en Windows real.
 
 ## Archivos
 
