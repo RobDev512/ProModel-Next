@@ -247,15 +247,15 @@ class ProcessDialog(FlowDialog):
         self.regla = self.line("Regla", row.get("regla", REGLA_PREDETERMINADA), REGLA_PREDETERMINADA)
         shortcuts = QHBoxLayout()
         from PySide6.QtWidgets import QPushButton, QInputDialog
-        for text in ("FIRST 1","ALT","PROB"):
+        for text in ("FIRST 1","ALT","PROB","TURN","IF","ELSE"):
             btn = QPushButton(text)
             btn.setAutoDefault(False)
             btn.clicked.connect(lambda _, t=text: self.set_rule(t))
             shortcuts.addWidget(btn)
         self.form.addRow("",shortcuts)
         self.movimiento = self.line("Movimiento", row.get("movimiento", ""), "MOVE FOR 2 min")
-        self.regla.setToolTip("FIRST 1 y luego ALT por disponibilidad, o PROB 70% y PROB 30%.")
-        self.movimiento.setToolTip("Reserva el destino mientras viaja. Ejemplos: 30 seg, MOVE FOR e(2)min, MOVE DIST 150 (velocidad por minuto), MOVE ON Pasillo (red de caminos), MOVE WITH Montacargas THEN FREE (recurso móvil).")
+        self.regla.setToolTip("FIRST 1 y luego ALT por disponibilidad, o PROB 70% y PROB 30%.\nTURN reparte por turnos; RANDOM, al azar; MOST, al que tenga más lugar; LU, al que lleva más tiempo vacío.\nIF Peso > 4 elige con una condición y ELSE cierra el grupo.")
+        self.movimiento.setToolTip("Reserva el destino mientras viaja. Ejemplos: 30 seg, MOVE FOR e(2)min, MOVE DIST 150 (velocidad por minuto), MOVE ON Pasillo (red de caminos), MOVE WITH Montacargas THEN FREE (recurso móvil).\nAdmite asignaciones antes o después: INC Total; MOVE FOR 2 min.")
         self.bloque = row.get("bloque", "1")
         self.entidad.currentTextChanged.connect(self.follow_entity)
         self.operacion.setToolTip("Ejemplos: GET 2 Operario; WAIT 5 min; FREE 2 Operario\nTotal = Total + 1; WAIT Peso * 0.5 min\nIF Peso > 4 THEN WAIT 5 min ELSE WAIT 2 min")
@@ -294,6 +294,11 @@ class ProcessDialog(FlowDialog):
             if not ok:
                 return
             name = f"PROB {value:g}%"
+        if name == "IF":  # Falta la condición: se deja el cursor donde va.
+            current = self.regla.text().strip()
+            self.regla.setText(current if current.upper().startswith("IF ") else "IF ")
+            self.regla.setFocus()
+            return
         self.regla.setText(name)
 
     def follow_entity(self, name):

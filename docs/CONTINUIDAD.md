@@ -1,8 +1,14 @@
+# Importación completa, quinto bloque de v1.0.0-beta.1
+
+Base: a9162c2. io/importers/texto.py separa las celdas del .txt; mod_parser.py entrega las mismas tablas desde el .mod; tablas.py (Traslado) las pasa al proyecto y logica.py limpia y traduce la lógica. Los avisos del importador son líneas de la descripción que empiezan con «• » y revision.py los muestra. Las reglas y distribuciones se traducen en la revisión; lo demás, al leer. txt_parser.py ya no se usa.
+
+En el motor, el séptimo dato de una ruta es (tipo de regla, condición, asignaciones al salir, asignaciones al llegar). encaminar() ordena los destinos según la regla; sin_ruta guarda a quien no cumple ninguna condición y se revisa después de cada evento. models/movimientos.py separa el traslado de sus asignaciones: usar traslado() antes de interpretar un movimiento y cambiar() para modificarlo.
+
+El .mod se dedujo comparando 20 modelos con su texto; las dos lecturas dan el mismo proyecto. Códigos vistos en los ejemplos de ProModel, sin comprobar con su texto: reglas MOST 2, ALT 8, RANDOM 11 y LU 12, tipo Real 4 y regreso a la base. Todo valor desconocido detiene la lectura. Falta comprobar en ProModel si la frecuencia de una falla por reloj se cuenta desde el inicio o desde el final de la falla anterior; aquí es desde el final.
+
 # Rendimiento, cuarto bloque de v1.0.0-beta.1
 
 Vigilante.escapa descarta rápido los bloqueos que se van a resolver; si no puede asegurarlo, decide el análisis completo de siempre. La agenda ordena tuplas y Movements escribe el registro por bloques. Modelo de 2160 horas con tres réplicas y animación registrada: de 7.9 a 5.5 s por réplica en Linux. tests/test_rendimiento.py compara cada atajo con el camino completo. Posible mejora: réplicas en paralelo, con procesos aparte; revisar antes su efecto en el ejecutable y el antivirus.
-
-Las actividades de Robert no usan recursos, variables ni redes. Para importar esas partes siguen faltando ejemplos en el formato actual.
 
 # Importación, lienzo y manual por páginas, tercer bloque de v1.0.0-beta.1
 

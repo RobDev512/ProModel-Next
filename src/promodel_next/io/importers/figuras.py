@@ -60,8 +60,18 @@ def aplicar(project, data):
             elif numero:
                 perdidas += 1
     puntos = [l["posicion"] for l in data["locaciones"]]
-    lugares = _escalar(puntos) if all(puntos) else None
+    conocidos = [p for p in puntos if p]
+    lugares = _escalar(conocidos) if conocidos and 2*len(conocidos) >= len(puntos) else None
     if lugares:
+        # Una locación sin dibujo reconocido queda junto a la anterior.
+        propios = iter(lugares)
+        completos = [next(propios) if p else None for p in puntos]
+        ocupados = list(lugares)
+        for i, lugar in enumerate(completos):
+            if lugar is None:
+                completos[i] = _lugar(completos[i-1] if i else lugares[0], ocupados)
+                ocupados.append(completos[i])
+        lugares = completos
         por_nombre = dict(zip((l["nombre"] for l in project.locaciones), lugares))
         ocupados = list(lugares)
         posiciones = project.posiciones_graficas

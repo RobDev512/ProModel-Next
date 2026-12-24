@@ -434,7 +434,7 @@ class SimulationPage(QWidget):
         elif project.importacion_parcial:
             self.hint.setText("Este modelo viene de ProModel. Revisa la importación para poder simularlo.")
         else:
-            self.hint.setText("Rutas por orden de fila (FIRST 1 y ALT) o por porcentaje (PROB 70% y PROB 30%). "
+            self.hint.setText("Rutas por orden de fila (FIRST 1 y ALT) por porcentaje (PROB 70% y PROB 30%), por turnos (TURN) o con una condición (IF). "
                               "Operación común en la primera fila. Movimiento opcional, por ejemplo MOVE FOR 2 min o MOVE ON Pasillo.")
             if project.duracion:
                 unit = (project.unidad_duracion or project.unidades_tiempo).strip().lower()

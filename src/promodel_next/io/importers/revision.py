@@ -10,11 +10,13 @@ from dataclasses import dataclass, field
 
 from ...models.reloj import minutos as minutos_reloj, nombre as nombre_reloj
 from ...motor.simulador import validar
+from .logica import azar, regla as traducir_regla
 
 UNIDADES = ("Segundos", "Minutos", "Horas", "Días")
 SIN_LEER = "Secciones del archivo que no se leyeron: "
 SIN_FIGURA = "Figuras sin equivalente de la biblioteca "
 REPLICAS = "Réplicas en ProModel: "
+NOTA = "• "  # Cada línea de la descripción que empieza así es un aviso del importador.
 
 
 def replicas(descripcion):
@@ -73,6 +75,10 @@ def _parametros(texto, inicio):
 
 def traducir(texto):
     """Distribuciones de ProModel escritas como las lee ProModel Next."""
+    return azar(_distribuciones(texto))  # RAND va al final: su resultado ya está en la forma de esta app.
+
+
+def _distribuciones(texto):
     salida, i = [], 0
     for m in iter(lambda: re.compile(r"(?<![\w.])([A-Za-z]{1,3}\d?)\s*\(").search(texto, i), None):
         nombre = m[1].upper()
@@ -87,7 +93,7 @@ def traducir(texto):
         nuevo, propios = DISTRIBUCIONES[nombre]
         if not propios <= len(partes) <= propios+1:
             raise ValueError(f"Revisa los parámetros de «{texto[m.start():fin]}».")
-        partes = [traducir(p).strip() for p in partes[:propios]]  # Sin el número de flujo de ProModel.
+        partes = [_distribuciones(p).strip() for p in partes[:propios]]  # Sin el número de flujo de ProModel.
         if nombre in ("U", "L", "ER"):
             try:
                 a, b = map(_numero, partes)
@@ -122,8 +128,13 @@ def requiere_unidad(p):
             return True
         if not re.fullmatch(r"\s*0*\.?0*\s*", a["primera_vez"]) and not completo(a["primera_vez"]):
             return True
+    for clase in ("locaciones", "recursos"):
+        for ficha in p.disponibilidad[clase].values():
+            if any(not completo(falla[c]) for falla in ficha["fallas"] for c in ("cada", "dura")):
+                return True
     for fila in p.procesos:
         for linea in (fila["operacion"]+"\n"+fila["movimiento"]).splitlines():
+            linea = re.sub(r"(?i)\s+THEN\s+FREE\s*$", "", linea)
             tiempos = re.findall(r"(?i)\b(?:WAIT|FOR)\b", linea)
             if "CLOCK" in linea.upper() or len(tiempos) > 1 or tiempos and not completo(linea):
                 return True
@@ -137,9 +148,7 @@ def revisar(original, unidad="", duracion=""):
     leidas = re.search(re.escape(SIN_LEER)+r"(.+?)\.(?:\s|$)", p.descripcion)
     if leidas:
         r.avisos.append(f"El archivo también tiene {leidas[1]}. Eso no se importó: agrégalo si tu modelo lo necesita.")
-    elif p.origen == "promodel-mod":
-        r.avisos.append("De un .mod no se leen recursos, variables, turnos, redes ni costos. "
-                        "Si tu modelo los usa, agrégalos aquí.")
+    r.avisos.extend(l[len(NOTA):] for l in p.descripcion.splitlines() if l.startswith(NOTA))
     if not p.unidades_tiempo and not requiere_unidad(p):
         unidad = unidad or "Minutos"
     if unidad and unidad != p.unidades_tiempo:
@@ -161,10 +170,11 @@ def revisar(original, unidad="", duracion=""):
     if replicas(p.descripcion) > 1:
         r.cambios.append(f"Réplicas: {replicas(p.descripcion)}, como en ProModel.")
     if p.figuras:
-        r.cambios.append(f"{len(p.figuras)} figuras de ProModel se cambiaron por las más parecidas de esta app. Puedes cambiarlas en el lienzo.")
+        r.cambios.append(f"Figuras: {len(p.figuras)} de ProModel se cambiaron por las más parecidas de esta app. Puedes cambiarlas en el lienzo.")
     otra = re.search(re.escape(SIN_FIGURA)+r"(.+?) \((\d+)\)\.", p.descripcion)
     if otra:
-        r.avisos.append(f"{otra[2]} figuras son de la biblioteca {otra[1]} y no tienen equivalente. Elígelas en el lienzo.")
+        cuantas = "1 figura es" if otra[2] == "1" else f"{otra[2]} figuras son"
+        r.avisos.append(f"{cuantas} de la biblioteca {otra[1]}, sin equivalente aquí. Elige otra en el lienzo.")
 
     reglas = False
     for l in p.locaciones:
@@ -177,7 +187,8 @@ def revisar(original, unidad="", duracion=""):
             varias = l["capacidad"].strip() != "1"
             if entrada not in FIFO:
                 r.avisos.append(f"{nombre}: la regla de entrada «{partes[0]}» se cambia por orden de llegada. El resultado puede variar.")
-            if salida and not (salida == "fifo" and not varias):
+            espera = any(f["locacion"] == nombre and re.search(r"(?i)\b(WAIT|USE|GET|ACCUM)\b", f["operacion"]) for f in p.procesos)
+            if salida and not (salida == "fifo" and (not varias or not espera)):  # Sin espera, salen como llegaron.
                 r.avisos.append(f"{nombre}: la regla de salida «{partes[1]}» no existe aquí. Cada entidad sale en cuanto termina.")
             if seleccion not in UNICA and l["unidades"].strip() not in ("", "1"):
                 r.avisos.append(f"{nombre}: la selección de unidad «{partes[2]}» no se usa.")
@@ -194,6 +205,23 @@ def revisar(original, unidad="", duracion=""):
     if reglas:
         r.cambios.append("La regla «Más tiempo» de las locaciones pasa a orden de llegada, que atiende igual cuando no hay prioridades.")
 
+    rutas = {}
+    for fila in p.procesos:
+        rutas.setdefault((fila["entidad"], fila["locacion"]), []).append(fila)
+    convertidas = {}
+    for (entidad, locacion), grupo in rutas.items():
+        for i, fila in enumerate(grupo):
+            try:
+                nueva = traducir_regla(fila["regla"], not i, len(grupo) == 1)
+            except ValueError as error:
+                r.problema = r.problema or f"{entidad} en {locacion}: {error}"
+                continue
+            if nueva != " ".join(fila["regla"].split()).upper() and nueva != " ".join(fila["regla"].split()):
+                convertidas[fila["regla"]] = nueva
+            fila["regla"] = nueva
+    if convertidas:
+        r.cambios.append("Reglas de ruta: " + "; ".join(f"«{a}» se escribe «{b}»" for a, b in convertidas.items()) + ".")
+
     for tabla, campos in (("arribos", ("primera_vez", "frecuencia", "logica")), ("procesos", ("operacion", "movimiento"))):
         for fila in getattr(p, tabla):
             for campo in campos:
@@ -203,10 +231,22 @@ def revisar(original, unidad="", duracion=""):
                     r.problema = r.problema or f"{fila['entidad']} en {fila['locacion']}: {error}"
                     continue
                 if re.sub(r"\s", "", nuevo).upper() != re.sub(r"\s", "", fila[campo]).upper():
-                    linea = f"«{fila[campo].strip()}» se escribe «{nuevo.strip()}»."
-                    if linea not in r.cambios:
-                        r.cambios.append(linea)
+                    for antes, despues in zip(fila[campo].splitlines(), nuevo.splitlines()):
+                        linea = f"«{antes.strip()}» se escribe «{despues.strip()}»."
+                        if antes != despues and re.sub(r"\s", "", antes).upper() != re.sub(r"\s", "", despues).upper() and linea not in r.cambios:
+                            r.cambios.append(linea)
                 fila[campo] = nuevo
+        if tabla == "procesos":
+            for fila in p.procesos:  # La tabla usa un renglón por movimiento.
+                fila["movimiento"] = "; ".join(l.strip() for l in fila["movimiento"].splitlines() if l.strip())
+    for clase in ("locaciones", "recursos"):
+        for ficha in p.disponibilidad[clase].values():
+            for falla in ficha["fallas"]:
+                for campo in ("cada", "dura"):
+                    try:
+                        falla[campo] = traducir(falla[campo])
+                    except ValueError as error:
+                        r.problema = r.problema or f"{falla['nombre']}: {error}"
     for a in p.arribos:
         if a["ocurrencias"].strip() == "1" and not a["frecuencia"].strip():
             a["frecuencia"] = "1 min"

@@ -7,6 +7,7 @@ recoger y dejar son minutos. Un recurso que no aparece aquí es fijo.
 import math
 import re
 
+from .movimientos import traslado
 from .redes import camino
 
 CAMPOS = {"red", "base", "cargado", "vacio", "recoger", "dejar", "regresa", "figura"}
@@ -44,7 +45,7 @@ def limpiar_bases(proyecto):
 
 def acompanante(movimiento):
     """MOVE WITH recurso [FOR tiempo] [THEN FREE] como (recurso, tiempo o None, libera), o None."""
-    m = re.fullmatch(rf"\s*MOVE\s+WITH\s+({NOMBRE})(?:\s+FOR\s+(.+?))?(\s+THEN\s+FREE)?\s*", movimiento, re.I)
+    m = re.fullmatch(rf"\s*MOVE\s+WITH\s+({NOMBRE})(?:\s+FOR\s+(.+?))?(\s+THEN\s+FREE)?\s*", traslado(movimiento), re.I)
     return (m[1], m[2], bool(m[3])) if m else None
 
 

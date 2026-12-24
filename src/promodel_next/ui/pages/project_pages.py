@@ -322,7 +322,7 @@ class CatalogDelegate(QStyledItemDelegate):
                 if field=="destino":
                     options.append("EXIT")
             elif field=="regla":
-                options = ["FIRST 1","ALT","PROB 50%","PROB 70%","PROB 30%"]
+                options = ["FIRST 1","ALT","PROB 50%","PROB 70%","PROB 30%","TURN","RANDOM","MOST","LU","ELSE"]
             if options:
                 choices = QCompleter(options,editor)
                 choices.setCaseSensitivity(Qt.CaseInsensitive)

@@ -11,6 +11,8 @@ import heapq
 import math
 import re
 
+from .movimientos import cambiar, traslado
+
 CUADRO = 24
 CAMPOS_RED = {"escala", "nodos", "tramos", "accesos"}
 CAMPOS_TRAMO = {"desde", "hasta", "distancia", "auto", "doble", "factor"}
@@ -79,7 +81,7 @@ def crear(proyecto, nombre, anterior=None):
     comprobar(proyecto, redes)
     if anterior and nombre != anterior:
         for fila in citas(proyecto, anterior):
-            fila["movimiento"] = f"MOVE ON {nombre}"
+            fila["movimiento"] = cambiar(fila["movimiento"], f"MOVE ON {nombre}")
         for movil in proyecto.moviles.values():
             if movil["red"] == anterior:
                 movil["red"] = nombre
@@ -94,7 +96,7 @@ def comprobar(proyecto, redes):
 
 def red_citada(movimiento):
     """Nombre escrito en MOVE ON, o None si el movimiento es de otro tipo."""
-    cita = re.fullmatch(rf"\s*MOVE\s+ON\s+({NOMBRE})\s*", movimiento, re.I)
+    cita = re.fullmatch(rf"\s*MOVE\s+ON\s+({NOMBRE})\s*", traslado(movimiento), re.I)
     return cita[1] if cita else None
 
 

@@ -118,13 +118,13 @@ def test_unread_sections_are_told():
 @pytest.mark.skipif(not MUESTRAS, reason="Las muestras de ProModel son privadas.")
 @pytest.mark.parametrize("ruta", MUESTRAS, ids=lambda r: r.name)
 def test_real_files_can_run(ruta):
-    # Sin contestar nada, salvo en la variante con una primera llegada de 15, sin unidad.
+    # Sin contestar nada, salvo donde el .mod tiene tiempos escritos sin unidad, como wait .5 o E(5).
     p = importar_promodel(ruta)
-    pregunta = ruta.name == "R11_PrimerArribo.mod"
+    pregunta = ruta.name in ("R11_PrimerArribo.mod", "E03_Red.mod", "E05_Fallas.mod", "E07_Turnos.mod")
     assert (not p.unidades_tiempo and requiere_unidad(p)) is pregunta
     r = revisar(p, "Minutos" if pregunta else "")
     assert r.lista, r.problema
-    x = simular(r.proyecto, 480, 42)
+    x = simular(r.proyecto, 1440 if p.turnos else 480, 42)  # Un turno puede empezar horas después.
     assert 0 < x["salidas"] <= x["generadas"]
 
 

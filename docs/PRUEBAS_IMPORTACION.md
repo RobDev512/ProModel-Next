@@ -2,7 +2,7 @@
 
 Pruebas automáticas: tests/test_importacion.py y tests/test_redimensionar.py. Las muestras privadas de ProModel se usan si están en research/promodel; si no, esas pruebas se omiten.
 
-Estado: 907 aprobadas y 3 omitidas en Linux, con 33 archivos reales de ProModel importados, revisados y simulados. Pendiente en Windows real.
+Estado: 984 aprobadas y 3 omitidas en Linux. Incluye tests/test_importacion_completa.py. Pendiente en Windows real.
 
 ## Pasos manuales en Windows
 
@@ -14,6 +14,16 @@ Estado: 907 aprobadas y 3 omitidas en Linux, con 33 archivos reales de ProModel 
 6. Haz lo mismo con un texto y una figura de Decorar. Prueba Shift en una esquina.
 7. Ctrl+Z deshace cada cambio en un solo paso.
 8. Con Editar gráfico los ocho puntos se ocultan y la figura se edita como antes.
+
+## Recursos, redes, variables, fallas y turnos
+
+Siete ejemplos de ProModel, guardados con la versión 2016 y exportados también a texto: E01 recurso fijo y TURN, E02 variables, E03 red y ACCUM, E04 atributos y condiciones, E05 fallas, ALL e IF, E06 recurso móvil, E07 turno. El `.mod` y el `.txt` de cada uno, y los de las actividades y variantes anteriores, dan el mismo modelo: 20 pares.
+
+1. Importa E06_RecursoRed.mod: el lienzo muestra la red, y Recursos, tres unidades de Operator con base en N1.
+2. Simúlalo en vivo: los operarios acuden, cargan y se mueven por la red.
+3. Importa E07_Turnos.mod con el `.sft` en la misma carpeta: Turnos y fallas muestra el horario y sus tres descansos.
+4. Quita el `.sft` e importa otra vez: la revisión dice qué turno falta y de quién es.
+5. En Procesos, cambia una regla a IF sin condición: la app pide completarla.
 
 ## Comparación con ProModel 2016
 
@@ -54,11 +64,17 @@ Lo que resta es del tamaño esperado entre corridas con números al azar distint
 | `G(a, b)` y `W(a, b)` | `GAMMA(a, b)` y `WEIBULL(a, b)` |
 | Número de flujo al final | Se omite |
 | Regla «Más tiempo» | Orden de llegada |
+| `TURN 1`, `0.3 1`, `IF x < 5, 1` | `TURN`, `PROB 30%`, `IF x < 5` |
+| `RAND(x)` | `U(0, x)` |
+| Entidad ALL | Una fila por cada entidad que pasa |
+| Variable local | Atributo |
 | Varias unidades | Una locación con la capacidad total |
 
 ## Límites
 
-- Solo se leen entidades, locaciones, arribos y procesos. De un `.mod` no se sabe qué otras partes tiene el archivo.
+- No se leen arreglos, macros, subrutinas, costos, fallas por uso ni redes con tiempos. Un `.mod` que los tenga se rechaza; su `.txt` se importa y la revisión nombra lo que falta.
+- Una falla solo se importa si su lógica es un tiempo. En un turno, todos sus días tienen el mismo horario.
+- Las prioridades y las redes donde no se puede rebasar se tratan como normales, con aviso en el segundo caso.
 - La comparación con ProModel se hizo con un solo modelo.
 - Solo se reconoce la precisión del reloj de 0.001, en cualquiera de sus unidades. Con otra, la revisión avisa y no se redondea.
 - Las figuras se reconocen solo si el modelo usa la biblioteca estándar, PROMOD.GLB, de ProModel 2016.

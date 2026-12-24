@@ -10,7 +10,7 @@ from .distribution_picker import is_dark
 from .gallery import Selector
 
 STRUCTURE = "IF THEN ELSE BEGIN END AND OR NOT MOD"
-COMMANDS = "WAIT USE GET FREE FOR INC DEC"
+COMMANDS = "WAIT USE GET FREE FOR INC DEC ACCUM"
 INDENT = "    "
 
 
@@ -84,7 +84,8 @@ class LogicEditor(QDialog):
                      ("Contar", "INC variable", "variable")]
         if not arrival:
             templates[:0] = [("Esperar", "WAIT 5 min", "5 min"), ("Usar recurso", "USE recurso FOR 5 min", "recurso"),
-                             ("Tomar y liberar", "GET recurso\nWAIT 5 min\nFREE recurso", "recurso")]
+                             ("Tomar y liberar", "GET recurso\nWAIT 5 min\nFREE recurso", "recurso"),
+                             ("Juntar", "ACCUM 4", "4")]
         self.templates = {}
         for title, code, focus in templates:
             button = QPushButton(title)

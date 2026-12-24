@@ -444,7 +444,8 @@ Validación del 22 de diciembre de 2026 en Windows (c8096cc, ZonaProduccion, 480
 
 ### Compatibilidad pendiente
 
-- [ ] Ampliar la lectura del formato MOD.
+- [x] Ampliar la lectura del formato MOD: recursos, redes, variables, atributos, fallas por reloj, turnos y rutas múltiples.
+- [ ] Leer del MOD arreglos, macros, subrutinas, costos y fallas por uso.
 - [ ] Recuperar propiedades graficas originales.
 - [ ] Desarrollar el exportador MOD.
 - [ ] Validar archivos generados en ProModel 2016.

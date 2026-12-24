@@ -116,6 +116,7 @@ Cada fila de **Procesos** dice qué hace una entidad en una locación y a dónde
 | `FREE 2 Operario` | Los libera |
 | `INC Total` | Suma 1 a una variable |
 | `IF Peso > 4 THEN WAIT 5 min` | Hace algo solo si se cumple la condición |
+| `ACCUM 4` | Espera hasta juntar cuatro entidades iguales y siguen todas |
 
 Separa varias instrucciones con punto y coma, o escribe una por línea en el editor amplio.
 
@@ -126,8 +127,15 @@ Separa varias instrucciones con punto y coma, o escribe una por línea en el edi
 | `FIRST 1` | Va a ese destino |
 | `ALT` | Alternativa: va al primer destino de la lista que tenga lugar |
 | `PROB 70%` | Se sortea. Las probabilidades de una locación deben sumar 100 % |
+| `TURN` | Una a cada destino, por turnos. Si el que toca está lleno, pasa al siguiente |
+| `RANDOM` | Al azar entre los que tengan lugar |
+| `MOST` | Al que tenga más lugares libres |
+| `LU` | Al que lleva más tiempo vacío |
+| `IF Peso > 4` | Al primero cuya condición se cumpla. `ELSE`, en la última fila, recibe a los demás |
 
-Para usar alternativas, la primera fila lleva `FIRST 1` y las siguientes `ALT`. No se mezclan con `PROB`. La operación se escribe solo en la primera fila del grupo.
+Para usar alternativas, la primera fila lleva `FIRST 1` y las siguientes `ALT`. Las demás reglas se escriben en todas las filas del grupo y no se mezclan. La operación se escribe solo en la primera.
+
+Con `IF` y sin `ELSE`, una entidad que no cumple ninguna condición espera hasta que alguna se cumpla.
 
 **Sale como** cambia el tipo de entidad, por ejemplo de `Lamina` a `Puerta`.
 
@@ -144,6 +152,8 @@ Ejemplos: [PrensasALT](ejemplo:PrensasALT), [PrensasPROB](ejemplo:PrensasPROB) y
 | `MOVE WITH Montacargas THEN FREE` | La lleva un recurso y luego queda libre |
 
 La entidad aparta su lugar en el destino antes de salir.
+
+También puedes cambiar variables en el camino: `INC Salen; MOVE FOR 2 min; INC Llegan`. Lo que va antes de `MOVE` ocurre al salir, y lo que va después, al llegar.
 
 <!-- id: tiempos -->
 ## Tiempos y distribuciones
@@ -384,14 +394,17 @@ También puedes colocar contadores, medidores, etiquetas y puntos de entidad den
 
 ### Importar de ProModel
 
-**Archivo › Importar ProModel** lee modelos `.mod` y exportaciones `.txt`. Es experimental y solo recupera las tablas principales: entidades, locaciones, arribos y procesos. De un `.mod` también toma la duración, las réplicas, la precisión del reloj, la posición de cada locación y su figura, que cambia por la más parecida de esta app. El archivo original no se modifica.
+**Archivo › Importar ProModel** lee modelos `.mod` y exportaciones `.txt` de ProModel 2016. Recupera entidades, locaciones, arribos, procesos con todas sus rutas, recursos, redes, variables, atributos, fallas por reloj y turnos. De un `.mod` también toma la duración, las réplicas, la precisión del reloj, la posición de cada locación y su figura, que cambia por la más parecida de esta app. El archivo original no se modifica.
+
+- Si tu modelo usa turnos, deja su archivo `.sft` en la misma carpeta.
+- Si un `.mod` no se puede leer, expórtalo desde ProModel con **Archivo › Imprimir Texto › A un archivo de Texto** y abre ese `.txt`. Si tiene el mismo nombre y está en la misma carpeta, la app lo usa sola.
 
 Antes de simular, la app muestra una revisión:
 
 1. Si algún tiempo está escrito sin `min`, `hr` u otra unidad, elige la del modelo. La duración sin unidad se toma en horas, como en ProModel.
 2. Lee **Se convertirá**. ProModel escribe algunas distribuciones de otra forma: su `U(5, 2)` es media y semirrango, y aquí queda como `U(3, 7)`.
 3. Fíjate en **Reloj**. ProModel redondea cada tiempo a la precisión de su reloj, y aquí se usa la misma. Con `0.001 día` todo avanza de 1.44 en 1.44 minutos, así que `E(2) min` dura en promedio 1.96. Para no redondear, elige **Exacto** en **Simulación**.
-4. Lee **Revisa por tu cuenta**. Es lo que no se pudo leer o no funciona igual, como los recursos y las variables.
+4. Lee **Revisa por tu cuenta**. Es lo que no se pudo leer o no funciona igual, como una lógica de inicio o una regla que aquí no existe.
 5. Elige **Ya lo revisé, permitir simular**. Si falta algo, la revisión dice qué corregir.
 
 Con **Después** el modelo queda abierto para consultarlo y editarlo. Vuelve cuando quieras con **Archivo › Revisar importación**.
@@ -474,8 +487,8 @@ Todos los resultados son con 480 minutos, sin calentamiento, semilla 42 y una r�
 
 - Transportadores, subrutinas, y agrupar o separar entidades.
 - Costos.
-- Importar de ProModel recursos, variables, turnos o redes, o exportar a su formato.
+- Guardar en el formato de ProModel.
+- Importar de ProModel arreglos, macros, subrutinas, costos y fallas por uso.
 - Reglas distintas de FIFO, prioridades y varias unidades por locación.
-- Elegir el destino con una condición. Las rutas usan `FIRST`, `ALT` o `PROB`.
 - Repetir instrucciones con `WHILE` o esperar con `WAIT UNTIL`.
 - Días festivos o turnos que cambian cada semana.

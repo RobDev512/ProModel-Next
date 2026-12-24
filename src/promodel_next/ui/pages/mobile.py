@@ -6,6 +6,7 @@ from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout
 
 from ...models import moviles, redes
+from ...models.movimientos import cambiar
 from ..widgets.gallery import FIGURES, Selector, choose, symbol
 from .simulation import Switch
 
@@ -197,5 +198,5 @@ class MobilePanel(QFrame):
 
     def apply_routes(self):
         for fila in self.candidates():
-            fila["movimiento"] = f"MOVE WITH {self.name} THEN FREE"
+            fila["movimiento"] = cambiar(fila["movimiento"], f"MOVE WITH {self.name} THEN FREE")
         self.changed.emit()

@@ -8,6 +8,15 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Importación completa de ProModel · Hacia v1.0.0-beta.1
+
+- Un `.mod` o un `.txt` de ProModel 2016 trae ahora recursos fijos y móviles, redes con sus accesos, variables, atributos, fallas por reloj, turnos `.sft` y procesos con varias rutas. Ver [pruebas](docs/PRUEBAS_IMPORTACION.md).
+- Convierte la entidad ALL, las variables locales, `RAND` y las reglas de ruta. Quita las instrucciones que solo muestran algo, como GRAPHIC y DISPLAY, y lo avisa.
+- Si un `.mod` no se puede leer, usa el `.txt` del mismo nombre o explica cómo exportarlo.
+- Reglas de ruta nuevas: TURN, RANDOM, MOST, LU, e IF con ELSE.
+- ACCUM junta entidades antes de seguir.
+- El movimiento admite asignaciones al salir y al llegar: `INC Salen; MOVE FOR 2 min; INC Llegan`.
+
 ### Manual · Hacia v1.0.0-beta.1
 
 - Ayuda › Manual, sin internet. F1 lo abre en el capítulo de la sección actual. Ver [pruebas](docs/PRUEBAS_MANUAL.md).
