@@ -1,20 +1,23 @@
-"""Ayuda › Buscar actualizaciones. Solo se conecta cuando la persona lo pide."""
+"""Actualizaciones: el cuadro de Ayuda, la consulta al abrir la app y su aviso."""
 import hashlib
 import json
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
-from PySide6.QtCore import QProcess, Qt, QUrl
+from PySide6.QtCore import QObject, QProcess, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton, QTextBrowser, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QTextBrowser, QVBoxLayout
 
 from .. import APP_VERSION
 from ..io import versiones
+from .widgets.controls import square_button
 
 LIMITE = 1024**3
+ESPERA = 3600  # Segundos entre consultas al abrir la app.
 
 
 def explain(reply):
@@ -26,6 +29,102 @@ def explain(reply):
     if code:
         return f"GitHub respondió con el error {code}. Intenta más tarde."
     return "No se pudo conectar con GitHub. Revisa tu conexión a internet."
+
+
+def request(url, api=False):
+    r = QNetworkRequest(QUrl(url))
+    r.setRawHeader(b"User-Agent", b"ProModelNext")
+    r.setRawHeader(b"Accept", b"application/vnd.github+json" if api else b"application/octet-stream")
+    r.setAttribute(QNetworkRequest.RedirectPolicyAttribute, QNetworkRequest.NoLessSafeRedirectPolicy)
+    r.setTransferTimeout(30000)
+    return r
+
+
+class Lookup(QObject):
+    """Consulta silenciosa. Emite found solo si hay una versión más nueva que la persona no omitió.
+
+    Un fallo de red no molesta a nadie: se intenta la próxima vez.
+    """
+    found = Signal(str)
+    finished = Signal()
+
+    def __init__(self, parent, settings, api=versiones.API, current=APP_VERSION, wait=ESPERA):
+        super().__init__(parent)
+        self.settings, self.api, self.current, self.wait = settings, api, current, wait
+        self.reply = None
+        self.manager = QNetworkAccessManager(self)
+
+    def start(self):
+        # Abrir la app varias veces seguidas no repite la consulta: GitHub las limita por hora.
+        elapsed = time.time()-self.settings.value("update_checked", 0.0, type=float)
+        if 0 <= elapsed < self.wait:
+            self.tell(self.settings.value("update_known", "", type=str))
+            return
+        self.reply = self.manager.get(request(self.api, True))
+        self.reply.finished.connect(self.answered)
+
+    def answered(self):
+        reply, self.reply = self.reply, None
+        reply.deleteLater()
+        version = ""
+        try:
+            if reply.error() == QNetworkReply.NetworkError.NoError:
+                release = versiones.elegir(json.loads(bytes(reply.readAll())), self.current)
+                version = release["version"] if release else ""
+                self.settings.setValue("update_checked", time.time())
+                self.settings.setValue("update_known", version)
+        except ValueError:
+            pass
+        self.tell(version)
+
+    def tell(self, version):
+        # Lo recordado puede ser la versión que ya se instaló.
+        newer = versiones.clave(version)
+        if newer and newer > versiones.clave(self.current) and version != self.settings.value("update_skip", "", type=str):
+            self.found.emit(version)
+        self.finished.emit()
+
+
+class UpdateNotice(QFrame):
+    """Franja sobre la sección actual. No interrumpe: se puede ignorar, cerrar u omitir esa versión."""
+    opened = Signal()
+    skipped = Signal(str)
+
+    def __init__(self):
+        super().__init__()
+        self.version = ""
+        self.setObjectName("updateNotice")
+        self.setStyleSheet("QFrame#updateNotice {background:#17355f;border:0;border-bottom:1px solid #2f5c97;}"
+                           "QFrame#updateNotice QLabel {color:#e6f0ff;}")
+        row = QHBoxLayout(self)
+        row.setContentsMargins(24, 7, 12, 7)
+        self.label = QLabel()
+        self.label.setTextFormat(Qt.PlainText)
+        self.label.setWordWrap(True)
+        self.open_button = QPushButton("Ver y actualizar")
+        self.open_button.clicked.connect(self.open)
+        self.skip_button = QPushButton("Omitir esta versión")
+        self.skip_button.clicked.connect(self.skip)
+        self.close_button = square_button("Cerrar el aviso", "close")
+        self.close_button.clicked.connect(self.hide)
+        row.addWidget(self.label, 1)
+        row.addWidget(self.open_button)
+        row.addWidget(self.skip_button)
+        row.addWidget(self.close_button)
+        self.hide()
+
+    def offer(self, version):
+        self.version = version
+        self.label.setText(f"Hay una versión nueva: {version}")
+        self.show()
+
+    def open(self):
+        self.hide()
+        self.opened.emit()
+
+    def skip(self):
+        self.hide()
+        self.skipped.emit(self.version)
 
 
 class UpdateDialog(QDialog):
@@ -67,17 +166,9 @@ class UpdateDialog(QDialog):
         row.addWidget(self.close_button)
         layout.addLayout(row)
 
-    def request(self, url):
-        request = QNetworkRequest(QUrl(url))
-        request.setRawHeader(b"User-Agent", b"ProModelNext")
-        request.setRawHeader(b"Accept", b"application/vnd.github+json" if url == self.api else b"application/octet-stream")
-        request.setAttribute(QNetworkRequest.RedirectPolicyAttribute, QNetworkRequest.NoLessSafeRedirectPolicy)
-        request.setTransferTimeout(30000)
-        return request
-
     def check(self):
         self.status.setText(f"Tienes la versión {self.current}. Buscando una más nueva…")
-        self.reply = self.manager.get(self.request(self.api))
+        self.reply = self.manager.get(request(self.api, True))
         self.reply.finished.connect(self.checked)
 
     def checked(self):
@@ -123,7 +214,7 @@ class UpdateDialog(QDialog):
         self.bar.setRange(0, 0)
         self.bar.show()
         self.status.setText(f"Descargando {self.found['version']}…")
-        self.reply = self.manager.get(self.request(self.found["instalador"]["url"]))
+        self.reply = self.manager.get(request(self.found["instalador"]["url"]))
         self.reply.readyRead.connect(self.receive)
         self.reply.downloadProgress.connect(lambda done, total: (self.bar.setRange(0, 1000), self.bar.setValue(int(1000*done/total))) if total > 0 else None)
         self.reply.finished.connect(self.downloaded)

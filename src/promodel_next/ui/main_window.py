@@ -35,12 +35,15 @@ from ..io.manual import ejemplo
 
 from .theme import get_theme
 from .icons import make_icon
-from .widgets.window_effects import SmoothNavigationList
+from .updates import Lookup, UpdateNotice
+from .widgets.sidebar import Sidebar
 
 from .widgets.window_chrome import (
     FramelessMainWindow,
     WindowHeader,
 )
+from .. import avisos
+from ..io import versiones
 from ..io.versiones import REPOSITORIO
 from ..io.recuperacion import Copia, abrir, descartar, pendientes
 from .pages.project_pages import OverviewPage, TablePage, titulo
@@ -322,6 +325,10 @@ class MainWindow(FramelessMainWindow):
         self.theme_action.triggered.connect(self.toggle_theme)
 
         ver.addAction(self.theme_action)
+        self.sidebar_action = QAction("Contraer o expandir la barra lateral", self)
+        self.sidebar_action.setShortcut(QKeySequence("Ctrl+B"))
+        self.sidebar_action.triggered.connect(lambda: self.sidebar.set_collapsed(not self.sidebar.collapsed))
+        ver.addAction(self.sidebar_action)
         self.monitor_action = QAction("Mover a la siguiente pantalla", self)
         self.monitor_action.setShortcut(QKeySequence("Ctrl+Shift+M"))
         self.monitor_action.triggered.connect(self.next_screen)
@@ -342,6 +349,20 @@ class MainWindow(FramelessMainWindow):
         updates = QAction("Buscar actualizaciones…", self)
         updates.triggered.connect(self.check_updates)
         ayuda.addAction(updates)
+        self.notice_action = QAction("Avisar de versiones nuevas al abrir", self)
+        self.notice_action.setCheckable(True)
+        self.notice_action.setChecked(self.settings.value("update_notice", True, type=bool))
+        self.notice_action.setToolTip("Al abrir, pregunta a GitHub si hay una versión nueva. No envía datos de tus modelos.")
+        self.notice_action.toggled.connect(lambda on: self.settings.setValue("update_notice", on))
+        self.task_action = QAction("Avisar también con la app cerrada", self)
+        self.task_action.setCheckable(True)
+        self.task_action.setChecked(self.settings.value("update_task", False, type=bool))
+        self.task_action.setToolTip("Una vez al día, Windows revisa si hay una versión nueva y te muestra una notificación.")
+        self.task_action.setVisible(avisos.disponible())
+        self.task_action.triggered.connect(self.set_update_task)
+        ayuda.addActions([self.notice_action, self.task_action])
+        ayuda.setToolTipsVisible(True)
+        ayuda.addSeparator()
         about = QAction("Acerca de ProModel Next", self)
         about.triggered.connect(self.show_about)
 
@@ -453,31 +474,9 @@ class MainWindow(FramelessMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
-        sidebar = QWidget()
-        sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(235)
-
-        sidebar_layout = QVBoxLayout(sidebar)
-        sidebar_layout.setContentsMargins(12, 18, 12, 12)
-
-        brand = QLabel(APP_NAME)
-        brand.setObjectName("brand")
-
-        font = brand.font()
-        font.setPointSize(17)
-        font.setBold(True)
-        brand.setFont(font)
-
-        sidebar_layout.addWidget(brand)
-
-        version = QLabel(APP_VERSION)
-        version.setObjectName("versionLabel")
-        version.setWordWrap(True)
-        sidebar_layout.addWidget(version)
-
-        sidebar_layout.addSpacing(12)
-
-        self.navigation = SmoothNavigationList()
+        self.sidebar = Sidebar()
+        self.sidebar.toggled.connect(self.remember_sidebar)
+        self.navigation = self.sidebar.navigation
 
         self.navigation.addItems([
             "Inicio",
@@ -494,10 +493,6 @@ class MainWindow(FramelessMainWindow):
             "Resultados",
             "Escenarios",
         ])
-
-        self.navigation.setObjectName("navigation")
-        self.navigation.setIconSize(QSize(20, 20))
-        self.navigation.setSpacing(2)
 
         navigation_icons = [
             "home",
@@ -519,8 +514,6 @@ class MainWindow(FramelessMainWindow):
             self.navigation.item(index).setIcon(
                 make_icon(name)
             )
-
-        sidebar_layout.addWidget(self.navigation, 1)
 
         self.stack = QStackedWidget()
 
@@ -611,8 +604,16 @@ class MainWindow(FramelessMainWindow):
 
         self.navigation.setCurrentRow(0)
 
-        layout.addWidget(sidebar)
-        layout.addWidget(self.stack, 1)
+        self.sidebar.set_collapsed(self.settings.value("sidebar_collapsed", False, type=bool))
+        self.notice = UpdateNotice()
+        self.notice.opened.connect(self.check_updates)
+        self.notice.skipped.connect(lambda version: self.settings.setValue("update_skip", version))
+        content = QVBoxLayout()
+        content.setSpacing(0)
+        content.addWidget(self.notice)
+        content.addWidget(self.stack, 1)
+        layout.addWidget(self.sidebar)
+        layout.addLayout(content, 1)
 
         self.setCentralWidget(container)
 
@@ -637,7 +638,7 @@ class MainWindow(FramelessMainWindow):
             flags = item.flags() | enabled if self.project is not None else item.flags() & ~enabled
             if flags != item.flags():
                 item.setFlags(flags)
-                item.setToolTip("" if self.project is not None else "Abre o crea un modelo para usar esta sección.")
+        self.sidebar.refresh_tips()
 
     def location_spots(self):
         """Rectángulo de cada locación en el lienzo gráfico."""
@@ -1022,6 +1023,22 @@ class MainWindow(FramelessMainWindow):
         self.raise_()
         self.activateWindow()
         self.statusBar().showMessage(f"Ejemplo {name} abierto como copia. Ejecuta con F5.", 6000)
+
+    def remember_sidebar(self, collapsed):
+        self.settings.setValue("sidebar_collapsed", collapsed)
+
+    def look_for_updates(self, api=versiones.API):
+        """Al abrir la app: pregunta en silencio y solo avisa si hay algo nuevo."""
+        if self.notice_action.isChecked():
+            self.lookup = Lookup(self, self.settings, api)
+            self.lookup.found.connect(self.notice.offer)
+            self.lookup.start()
+
+    def set_update_task(self, on):
+        """Activa o quita la revisión diaria de Windows."""
+        if not avisos.cambiar(on, self.settings):
+            self.task_action.setChecked(not on)
+            QMessageBox.warning(self, "Avisos", "Windows no permitió cambiar los avisos con la app cerrada. Puedes seguir usando los avisos al abrirla.")
 
     def check_updates(self):
         from .updates import UpdateDialog

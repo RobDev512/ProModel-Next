@@ -36,7 +36,7 @@ python -m pytest tests -q -n auto
 - Los modelos existentes se abren y dan los mismos resultados. Un cambio en el motor que altere un resultado debe ser una opción nueva o una corrección explicada en el CHANGELOG.
 - No se quitan pruebas ni se rebajan validaciones para que una ejecución pase. Cada error corregido deja su prueba.
 - No se añaden dependencias sin necesidad. La app solo usa PySide6.
-- Todo funciona sin internet, salvo Ayuda › Buscar actualizaciones.
+- Todo funciona sin internet, salvo buscar versiones nuevas: al abrir la app, desde Ayuda o con la tarea diaria de Windows (avisos.py). Las tres preguntan a GitHub, no envían datos y se pueden desactivar.
 - La interfaz y los mensajes están en español.
 - Nunca se publican archivos de ProModel, tareas, rutas personales ni claves.
 - Robert hace los commits, el push y las etiquetas.

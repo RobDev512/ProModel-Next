@@ -1,7 +1,7 @@
 import argparse
 import sys
 
-from PySide6.QtCore import QLibraryInfo, QTimer, QTranslator
+from PySide6.QtCore import QLibraryInfo, QSettings, QTimer, QTranslator
 from PySide6.QtWidgets import QApplication
 
 from . import APP_NAME, APP_VERSION
@@ -21,6 +21,9 @@ def arguments(argv):
     parser.add_argument("modelo", nargs="?", help="archivo .pmnext que se abre al iniciar")
     parser.add_argument("--otra-ventana", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--comprobar", nargs="+", metavar=("INFORME", "MODELO"), help=argparse.SUPPRESS)
+    parser.add_argument("--actualizar", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--avisar", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--avisos", choices=("activar", "quitar"), help=argparse.SUPPRESS)
     return parser.parse_known_args(argv)[0]
 
 
@@ -47,6 +50,14 @@ def main():
         from .comprobacion import escribir
         return escribir(options.comprobar[0], options.comprobar[1:])
 
+    # Lo usan el instalador y la revisión diaria. No abren ventanas.
+    if options.avisos or options.avisar:
+        from . import avisos
+        settings = QSettings("ProModelNext", "ProModelNext")
+        if options.avisos:
+            return 0 if avisos.cambiar(options.avisos == "activar", settings) else 1
+        return avisos.avisar(app, settings)
+
     # ==================== VENTANA PRINCIPAL ====================
 
     window = MainWindow()
@@ -61,6 +72,11 @@ def main():
         window.open_native_path(options.modelo)
     elif not options.otra_ventana:
         QTimer.singleShot(0, window, window.offer_recovery)
+    if options.actualizar:
+        QTimer.singleShot(0, window, window.check_updates)
+    elif not options.otra_ventana:
+        # Después de mostrar la ventana, para no retrasar el arranque.
+        QTimer.singleShot(1500, window, window.look_for_updates)
 
     return app.exec()
 

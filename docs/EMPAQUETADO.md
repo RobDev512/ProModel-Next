@@ -45,7 +45,8 @@ Comprueba el resultado de cada comando antes de seguir. El ejecutable necesita t
 6. Archivo › Nueva ventana abre otra ventana.
 7. Exporta a Excel y abre el libro.
 8. Ayuda › Buscar actualizaciones se conecta con GitHub.
-9. Instalar otra vez encima conserva las preferencias. Desinstalar retira el programa y la asociación, pero no los modelos.
+9. Con la opción de avisos marcada, el Programador de tareas muestra «ProModel Next - Buscar actualizaciones». Al ejecutarla con una versión nueva publicada aparece la notificación. Ayuda la quita y la vuelve a poner.
+10. Instalar otra vez encima conserva las preferencias. Desinstalar retira el programa, la asociación y la tarea, pero no los modelos.
 
 ## Actualizar y desinstalar
 

@@ -4,6 +4,7 @@ from PySide6.QtSvg import QSvgRenderer
 
 
 ICONS = {
+    "sidebar": '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9.5 4v16"/>',
     "speed": """
         <path d="M4.6 18a9 9 0 1 1 14.8 0"/>
         <path d="M12 14l4-5"/>

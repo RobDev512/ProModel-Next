@@ -1,6 +1,6 @@
 # Manual de ProModel Next
 
-ProModel Next sirve para construir y simular modelos de eventos discretos: filas, máquinas, operarios, montacargas y todo lo que cambia cuando algo llega, espera, se procesa o sale. Funciona sin internet.
+ProModel Next sirve para construir y simular modelos de eventos discretos: filas, máquinas, operarios, montacargas y todo lo que cambia cuando algo llega, espera, se procesa o sale. No necesita internet para trabajar.
 
 ProModel Next es un proyecto independiente. No está afiliado a ProModel Corporation. Usa ideas y nombres conocidos en simulación, pero su sintaxis tiene diferencias que este manual explica.
 
@@ -391,7 +391,14 @@ También puedes colocar contadores, medidores, etiquetas y puntos de entidad den
 - Los modelos se guardan con extensión `.pmnext`. Todos los datos quedan en ese archivo.
 - **Archivo › Guardado automático** guarda una copia aparte cada minuto. Si la app se cierra de golpe, al abrirla te ofrece recuperarla. No reemplaza a guardar: tu archivo no cambia hasta que tú guardas.
 - Un modelo guardado en una versión nueva puede no abrirse en una anterior.
-- **Ayuda › Buscar actualizaciones** es la única función que usa internet, y solo cuando la eliges.
+
+### Versiones nuevas
+
+Buscar versiones nuevas es lo único que usa internet. La app pregunta a GitHub cuál es la última publicada y no envía datos de tus modelos.
+
+- **Al abrir la app**, una franja avisa si hay una versión nueva. Con **Omitir esta versión** no vuelve a aparecer hasta la siguiente. Para que la app no pregunte, quita la marca de **Ayuda › Avisar de versiones nuevas al abrir**.
+- **Con la app cerrada**, Windows revisa una vez al día y muestra una notificación. Se elige al instalar y se cambia en **Ayuda › Avisar también con la app cerrada**.
+- **Cuando quieras**, con **Ayuda › Buscar actualizaciones**. Nada se descarga ni se instala hasta que tú lo eliges.
 
 ### Importar de ProModel
 
@@ -451,6 +458,7 @@ Ejemplo: [Interbloqueo](ejemplo:Interbloqueo).
 | Ctrl+W | Cerrar modelo |
 | Ctrl+Shift+N | Nueva ventana |
 | Ctrl+Shift+O | Abrir en otra ventana |
+| Ctrl+B | Contraer o expandir la barra lateral |
 | Ctrl+Shift+M | Mover la ventana a la siguiente pantalla |
 | Ctrl+Z | Deshacer |
 | Ctrl+Y o Ctrl+Shift+Z | Rehacer |

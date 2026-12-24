@@ -8,6 +8,12 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+Avisos y ventana:
+
+- Al abrir la app, una franja avisa si hay una versión nueva. Se puede omitir esa versión o desactivar el aviso en Ayuda. La app pregunta como máximo una vez por hora y, si no hay conexión, no muestra nada.
+- Con la app cerrada, Windows revisa una vez al día y muestra una notificación por versión. Es una tarea programada de la persona, sin permisos de administrador: se elige al instalar, se cambia en Ayuda y la desinstalación la retira.
+- Un botón cuadrado junto al título, o Ctrl+B, contrae la barra lateral y deja solo los iconos. La app recuerda cómo la dejaste.
+
 ## [1.0.0] - 2026-12-24
 
 Primera versión oficial. Los resultados de la simulación son los mismos que en beta.2. Ver [notas de la versión](docs/versions/v1.0.0.md).
