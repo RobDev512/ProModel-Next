@@ -3,6 +3,8 @@ from pathlib import Path
 from ...models.project import Project, CAMPOS_TABLAS
 
 from .mod_parser import parse as parse_mod
+from .figuras import aplicar as aplicar_figuras
+from .revision import REPLICAS, SIN_FIGURA, SIN_LEER
 from .txt_parser import import_model as parse_txt
 
 
@@ -125,6 +127,12 @@ def importar_mod(path):
         )
 
         project.asignar_ids()
+        project.precision_reloj = data["reloj"]
+        perdidas = aplicar_figuras(project, data)
+        if perdidas:
+            project.descripcion += f" {SIN_FIGURA}{data['biblioteca']} ({perdidas})."
+        if data["replicas"].isdecimal() and int(data["replicas"]) > 1:
+            project.descripcion += f" {REPLICAS}{int(data['replicas'])}."
         project.validar_estructura()
 
         return project
@@ -163,6 +171,7 @@ def importar_txt(path):
                 "de texto de ProModel. La configuracion "
                 "completa y el diseno grafico no estan "
                 "incluidos en la exportacion."
+                + (f" {SIN_LEER}{', '.join(data['secciones_sin_leer'])}." if data["secciones_sin_leer"] else "")
             ),
 
             unidades_tiempo=data["unidades_tiempo"],

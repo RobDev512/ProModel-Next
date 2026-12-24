@@ -1,0 +1,481 @@
+# Manual de ProModel Next
+
+ProModel Next sirve para construir y simular modelos de eventos discretos: filas, máquinas, operarios, montacargas y todo lo que cambia cuando algo llega, espera, se procesa o sale. Funciona sin internet.
+
+ProModel Next es un proyecto independiente. No está afiliado a ProModel Corporation. Usa ideas y nombres conocidos en simulación, pero su sintaxis tiene diferencias que este manual explica.
+
+<!-- id: inicio -->
+## Empieza aquí
+
+Si es tu primera vez, abre un ejemplo antes de construir algo propio.
+
+1. En este manual, abre [HoraPico](ejemplo:HoraPico). Es una cafetería con más clientes a la hora de la comida.
+2. Presiona **F5**. La app simula 480 minutos y muestra los resultados.
+3. Pulsa **Ver animación** y después el botón de reproducir.
+
+Los ejemplos se abren como copia: puedes cambiarlos sin miedo. Si quieres conservar tus cambios, usa **Guardar como**.
+
+Presiona **F1** en cualquier sección para abrir este manual en el capítulo que le corresponde. Con las flechas de abajo pasas a la página anterior o a la siguiente.
+
+### Las ideas básicas
+
+| Término | Qué es | En una cafetería |
+|---|---|---|
+| Entidad | Lo que se mueve por el sistema | Cliente |
+| Locación | Un lugar donde la entidad espera o recibe un servicio | Fila, caja, mesas |
+| Arribo | Cuándo y dónde llegan las entidades | Un cliente cada 5 minutos en promedio |
+| Proceso | Qué le pasa en cada locación y a dónde va después | En la caja espera 2 minutos y pasa a las mesas |
+| Recurso | Algo que se comparte para trabajar | Un cajero |
+| EXIT | La salida del sistema | La puerta |
+
+<!-- id: primer-modelo -->
+## Tu primer modelo
+
+Vas a construir un taller con una fila y una prensa. Llega una pieza cada 5 minutos en promedio y la prensa tarda 4 minutos en promedio.
+
+1. Pulsa **Nuevo modelo** (Ctrl+N) y ponle nombre en la sección **Modelo**.
+2. En **Entidades**, pulsa **+** y crea `Pieza`.
+3. En **Locaciones**, crea `Fila` con capacidad `INF`, que significa sin límite. Crea después `Prensa` con capacidad `1`.
+4. En **Arribos**, pulsa **+**: entidad `Pieza`, locación `Fila`, cantidad `1`, primera vez `0`, ocurrencias `INF` y frecuencia `E(5) min`.
+5. En **Procesos**, crea la primera ruta: `Pieza` desde `Fila` hacia `Prensa`, con la operación vacía.
+6. Crea la segunda ruta: `Pieza` desde `Prensa` hacia `EXIT`, con la operación `WAIT E(4) min`.
+7. En **Simulación**, revisa que la duración sea 480 minutos, el calentamiento 0, la semilla 42 y una réplica.
+8. Presiona **F5**.
+
+Debes ver **98 generadas**, **94 salidas** y un tiempo medio de **13.03 min**. Si no coincide, compara tu modelo con [PrensaFIFO](ejemplo:PrensaFIFO), que es el mismo.
+
+### Qué te dicen esos números
+
+La prensa tarda 4 minutos en promedio, pero cada pieza pasa unos 13 en el sistema. La diferencia es la espera en la fila. Llegadas y servicios varían: a veces llegan varias piezas juntas y se acumulan.
+
+Prueba a cambiar la capacidad de `Prensa` a `2` y ejecuta otra vez. La espera casi desaparece.
+
+<!-- id: ventana -->
+## La ventana
+
+- **Arriba** están los menús y seis botones: nuevo, abrir, importar, guardar, guardar como y ejecutar. Deja el puntero sobre uno para ver su nombre y su atajo.
+- **A la izquierda** están las secciones del modelo, en el orden en que suelen usarse.
+- **Abajo a la derecha** se indica si hay cambios sin guardar.
+
+En las tablas, haz clic, doble clic o **F2** en una celda para editarla. **Enter** confirma, **Esc** cancela, **+** agrega una fila y **F4** abre la ficha, donde también puedes eliminarla.
+
+En **Ver** puedes cambiar entre tema claro y oscuro, o mover la ventana a otra pantalla. Con **Archivo › Nueva ventana** abres dos modelos a la vez.
+
+<!-- id: locaciones -->
+## Entidades y locaciones
+
+### Entidades
+
+Una entidad tiene nombre y velocidad. La velocidad se mide en unidades de distancia por minuto y solo importa cuando el movimiento usa una distancia o una red de caminos.
+
+### Locaciones
+
+La **capacidad** es cuántas entidades caben a la vez. Escribe un entero, o `INF` si no hay límite. Una locación con capacidad 3 atiende hasta tres entidades al mismo tiempo, cada una con su propio tiempo.
+
+Las entidades se atienden por orden de llegada (FIFO).
+
+> Una entidad que ya terminó sigue ocupando su lugar hasta que haya espacio en el siguiente destino. Por eso una máquina lenta puede detener a la anterior.
+
+<!-- id: arribos -->
+## Arribos
+
+| Columna | Significado | Ejemplo |
+|---|---|---|
+| Cantidad | Entidades que llegan juntas | `1` |
+| Primera vez | Momento de la primera llegada. Es un tiempo fijo | `0` |
+| Ocurrencias | Cuántas veces se repite | `INF` |
+| Frecuencia | Tiempo entre una llegada y la siguiente | `E(5) min` |
+| Lógica | Asignaciones al llegar, sin consumir tiempo | `Peso = U(2, 5)` |
+
+### Ciclos de arribo
+
+Úsalos cuando las llegadas cambian durante el día. En **Arribos**, pulsa el botón de ciclos, junto a **+**.
+
+![Ciclos de arribo con tres tramos](img/ciclos.png)
+
+Un ciclo se divide en tramos, cada uno con su duración y su número de arribos. Al terminar, se repite. Con **Cantidad al azar** el número escrito es el promedio y varía en cada ciclo; sin esa opción llegan exactamente los que escribiste.
+
+Pulsa **Usar en este arribo** para aplicarlo. En la tabla, la frecuencia dirá `CICLO "Nombre"`. En ese caso, las ocurrencias cuentan ciclos completos.
+
+Ejemplo: [HoraPico](ejemplo:HoraPico).
+
+<!-- id: procesos -->
+## Procesos y rutas
+
+Cada fila de **Procesos** dice qué hace una entidad en una locación y a dónde va después. Una entidad necesita una ruta en cada locación a la que puede llegar, y algún camino hasta `EXIT`.
+
+![Tabla de procesos](img/procesos.png)
+
+### Operación
+
+| Instrucción | Qué hace |
+|---|---|
+| `WAIT 5 min` | La entidad permanece 5 minutos |
+| `USE Operario FOR 5 min` | Toma un operario, espera 5 minutos y lo libera |
+| `GET 2 Operario` | Toma dos operarios y los conserva |
+| `FREE 2 Operario` | Los libera |
+| `INC Total` | Suma 1 a una variable |
+| `IF Peso > 4 THEN WAIT 5 min` | Hace algo solo si se cumple la condición |
+
+Separa varias instrucciones con punto y coma, o escribe una por línea en el editor amplio.
+
+### Elegir el destino
+
+| Regla | Cuándo se usa |
+|---|---|
+| `FIRST 1` | Va a ese destino |
+| `ALT` | Alternativa: va al primer destino de la lista que tenga lugar |
+| `PROB 70%` | Se sortea. Las probabilidades de una locación deben sumar 100 % |
+
+Para usar alternativas, la primera fila lleva `FIRST 1` y las siguientes `ALT`. No se mezclan con `PROB`. La operación se escribe solo en la primera fila del grupo.
+
+**Sale como** cambia el tipo de entidad, por ejemplo de `Lamina` a `Puerta`.
+
+Ejemplos: [PrensasALT](ejemplo:PrensasALT), [PrensasPROB](ejemplo:PrensasPROB) y [Reproceso](ejemplo:Reproceso).
+
+### Movimiento
+
+| Instrucción | Qué hace |
+|---|---|
+| vacío | El traslado es instantáneo |
+| `MOVE FOR 2 min` | Tarda ese tiempo |
+| `MOVE DIST 150` | Divide la distancia entre la velocidad de la entidad |
+| `MOVE ON Pasillo` | Sigue una red de caminos |
+| `MOVE WITH Montacargas THEN FREE` | La lleva un recurso y luego queda libre |
+
+La entidad aparta su lugar en el destino antes de salir.
+
+<!-- id: tiempos -->
+## Tiempos y distribuciones
+
+Escribe un número con su unidad: `30 seg`, `5 min`, `2 h` o `1 d`. Si no pones unidad, se usa la del modelo. El separador decimal es el **punto**, y la coma separa argumentos.
+
+| Escribe | Distribución | Cuándo conviene |
+|---|---|---|
+| `5 min` | Fijo | Una máquina automática |
+| `E(5) min` | Exponencial: media | Tiempo entre llegadas independientes |
+| `U(2, 6) min` | Uniforme: mínimo, máximo | Solo conoces los límites |
+| `TRI(2, 4, 8) min` | Triangular: mínimo, moda, máximo | Tienes una estimación de un experto |
+| `N(5, 1) min` | Normal: media, desviación | Variación simétrica alrededor de un valor |
+| `GAMMA(2, 2) min` | Gamma: forma, escala | Servicios con cola hacia tiempos largos |
+| `WEIBULL(2, 5) min` | Weibull: forma, escala | Vida útil y fallas |
+| `LOGN(4, 0.35) min` | Lognormal: mediana, desviación de ln(t) | Reparaciones y tareas manuales |
+
+El botón **ƒx** junto a un campo de tiempo abre un asistente con las ocho opciones y una gráfica de cómo se reparten los valores.
+
+> Los tiempos no pueden ser negativos. Con `N`, si sale un valor de cero o menos se sortea otra vez. Si la desviación es grande respecto a la media, el promedio real será un poco mayor.
+
+> Si vienes de ProModel, revisa los argumentos de `LOGN`, `GAMMA` y `WEIBULL`: aquí significan lo que indica esta tabla.
+
+<!-- id: recursos -->
+## Recursos
+
+Un recurso es algo que varias entidades comparten, como un operario. En **Recursos** escribes su nombre, sin espacios, y cuántas unidades hay.
+
+- `USE Operario FOR 5 min` lo toma, trabaja y lo libera. Es lo más común.
+- `GET Operario` y `FREE Operario` lo conservan entre varias instrucciones, o incluso durante un traslado a otra locación.
+
+Si no hay unidades libres, la entidad espera. Las solicitudes se atienden en orden. Quien pide dos unidades las recibe juntas.
+
+> Una entidad debe liberar todo lo que tomó antes de llegar a `EXIT`. Si falta un `FREE`, la app te avisa.
+
+Ejemplos: [OperarioCompartido](ejemplo:OperarioCompartido) y [Cuadrilla](ejemplo:Cuadrilla).
+
+<!-- id: variables -->
+## Variables, atributos y condiciones
+
+- Una **variable** tiene un solo valor para todo el modelo. Sirve para contar o acumular.
+- Un **atributo** pertenece a cada entidad y viaja con ella. Sirve para su peso, su tipo o su hora de llegada.
+
+Créalos en **Variables y atributos**. Los de tipo entero descartan los decimales.
+
+| Uso | Ejemplo |
+|---|---|
+| Asignar | `Total = Total + 1` |
+| Sumar o restar | `INC Total` y `DEC Total, 2` |
+| Tiempo calculado | `WAIT Peso * 0.8 min` |
+| Operaciones | `+ - * / ^ MOD` y paréntesis |
+| Funciones | `ROUND(x) TRUNC(x) ABS(x) SQRT(x) MIN(a, b) MAX(a, b)` |
+| Reloj de la simulación | `CLOCK()` o `CLOCK(h)` |
+| Entidades en una locación | `CONTENTS(Fila)` o `CONTENTS("Fila 1")` |
+
+### Condiciones
+
+```
+IF Peso > 4 THEN BEGIN
+    WAIT 5 min
+    INC Pesadas
+END ELSE BEGIN
+    WAIT 2 min
+    INC Ligeras
+END
+```
+
+Compara con `=`, `<>`, `<`, `>`, `<=` y `>=`. Combina con `AND`, `OR` y `NOT`. Las mayúsculas no importan.
+
+El botón del editor amplio, junto a **ƒx**, muestra el texto con colores, revisa la sintaxis mientras escribes y ofrece plantillas.
+
+Ejemplos: [PiezasConPeso](ejemplo:PiezasConPeso) y [ClasificacionPorPeso](ejemplo:ClasificacionPorPeso).
+
+<!-- id: redes -->
+## Redes de caminos y recursos móviles
+
+### Redes
+
+Una red es un plano de pasillos: **nodos** unidos por **tramos**. Cada locación se conecta a un nodo, su **acceso**.
+
+![Una red de caminos con sus tramos](img/redes.png)
+
+1. En **Redes de caminos**, pulsa **Nueva red**.
+2. Haz clic en la primera locación, en los puntos intermedios y en la última. Se crean los nodos, los tramos y los accesos.
+3. Pulsa **Usar en rutas** para escribir `MOVE ON` en las rutas que ya tienen las dos locaciones conectadas.
+
+En la tabla de tramos puedes escribir la distancia real, reducir la velocidad o limitar el sentido con un clic. La app elige siempre el camino más rápido.
+
+El tiempo de un tramo es su distancia entre la velocidad de la entidad. Por eso la entidad necesita una velocidad.
+
+Ejemplo: [RedDeCaminos](ejemplo:RedDeCaminos).
+
+### Recursos móviles
+
+Un montacargas o un operario que camina es un recurso que se mueve por una red. En **Recursos**, selecciónalo y activa **Se mueve por una red**. Indica su base, sus velocidades vacío y con carga, y cuánto tarda en recoger y dejar.
+
+En la ruta escribe `MOVE WITH Montacargas THEN FREE`. Acude la unidad libre que pueda llegar antes, lleva la entidad y queda disponible. Cada unidad lleva una entidad a la vez.
+
+Ejemplo: [Montacargas](ejemplo:Montacargas).
+
+<!-- id: turnos -->
+## Turnos y fallas
+
+### Turnos
+
+Crea el horario, sus días y sus descansos, por ejemplo `10:00-10:15, 13:00-13:30`. Después asígnalo a una locación o a un recurso. Indica también qué día y a qué hora empieza la simulación.
+
+- Una **locación** fuera de turno no recibe entidades y pausa su trabajo. Al volver, continúa con el tiempo que faltaba.
+- Un **recurso** termina el servicio en curso y deja de asignarse.
+
+### Fallas
+
+Cada falla tiene cuánto pasa entre una y otra, y cuánto dura la reparación. Puede contar por **reloj** o por **horas de uso**, que solo avanzan mientras la máquina trabaja.
+
+El tiempo hasta la siguiente falla se cuenta desde que termina la reparación.
+
+Ejemplo: [TurnosYFallas](ejemplo:TurnosYFallas).
+
+<!-- id: simulacion -->
+## Simular
+
+En **Simulación** configuras la corrida. **F5** la ejecuta desde cualquier sección.
+
+| Dato | Para qué sirve |
+|---|---|
+| Duración total | Cuánto tiempo se simula, incluido el calentamiento |
+| Calentamiento | Tiempo inicial que no cuenta en los promedios |
+| Semilla | Con la misma semilla se obtienen los mismos resultados |
+| Réplicas | Cuántas veces se repite con otra semilla, hasta 100 |
+| Nivel de confianza | Para los intervalos entre réplicas |
+
+### ¿Cuánto calentamiento?
+
+Un modelo suele empezar vacío, y eso baja los promedios. Si estudias una fábrica que nunca para, mira **Resultados › Series**: el calentamiento termina donde la línea deja de subir y se estabiliza. Si estudias un día completo que empieza vacío, como una tienda, déjalo en 0.
+
+### ¿Cuántas réplicas?
+
+Una sola réplica es una sola historia posible. Usa al menos 10 para tomar decisiones. En **Tablas**, la columna «Réplicas para ±5 %» te sugiere cuántas harían falta.
+
+<!-- id: resultados -->
+## Resultados
+
+![Resumen de resultados](img/resultados.png)
+
+- **Resumen**: lo más importante de un vistazo.
+- **Tablas**: todo el detalle, por réplica, locación, recurso, ruta y variable.
+- **Gráficas**: comparación entre réplicas.
+- **Series**: cómo cambia una medida durante la simulación.
+- **Ver animación**: el recorrido de cada entidad.
+- **Exportar**: a Excel, con todas las tablas y series, o a CSV.
+
+| Indicador | Significado |
+|---|---|
+| Generadas | Entidades que llegaron |
+| Salidas o Total salidas | Entidades que terminaron |
+| Salidas medidas | Las que terminaron después del calentamiento |
+| Tiempo medio | De la llegada a la salida, con esperas. Si pasa de un día, se muestra también en días |
+| Ocupación media | Cuántas entidades hubo en promedio en una locación |
+| Utilización | Porcentaje de la capacidad ocupada. Incluye a las entidades que ya terminaron y no pueden avanzar |
+
+El **Cuadro de indicadores** tiene los campos del de ProModel. El tiempo en operación suma los `WAIT` y `USE`, sin esperas, bloqueos ni traslados. El costo todavía no se calcula y aparece como «—».
+
+Con varias réplicas, **Resumen** muestra el promedio por réplica, igual que ProModel. En **Tablas** está cada réplica por separado.
+
+### Series
+
+![Serie de piezas en el sistema](img/series.png)
+
+Cada punto es el promedio de un intervalo corto. Deja el puntero sobre la línea para ver su valor. Una línea que sube sin parar indica que llega más de lo que el sistema puede atender.
+
+### Intervalos de confianza
+
+Con varias réplicas, un intervalo al 95 % de 69 a 75 salidas da el rango en el que probablemente está el promedio verdadero. Si es muy ancho, agrega réplicas.
+
+<!-- id: animacion -->
+## Animación
+
+![Animación de un taller con montacargas](img/animacion.png)
+
+Usa los botones para reproducir, reiniciar o avanzar un movimiento, y la barra para ir a cualquier momento. El botón de velocidad la hace más lenta o más rápida.
+
+La vista **Híbrido** combina fichas y figuras, **Esquemático** muestra los datos y **Gráfico** destaca los símbolos.
+
+Para ver la animación mientras se calcula, activa la opción en **Simulación**. Los resultados son los mismos con o sin animación.
+
+<!-- id: escenarios -->
+## Escenarios
+
+Sirven para responder preguntas como «¿conviene otro montacargas?» sin crear copias del modelo.
+
+1. En **Escenarios**, elige un dato y pulsa **Añadir dato**. Puede ser unidades de un recurso, capacidad, frecuencia o cantidad de un arribo, una operación o el valor inicial de una variable.
+2. Escribe un nombre y pulsa **Añadir escenario**.
+3. Escribe el valor nuevo en la tabla. Una celda vacía conserva el del modelo.
+4. En **Simulación** usa 10 réplicas o más y pulsa **Ejecutar escenarios**.
+
+![Comparación de escenarios](img/escenarios.png)
+
+Todos usan las mismas semillas, para que la comparación sea justa. La conclusión dice **Sube** o **Baja** cuando la diferencia con el modelo actual es clara. Si no lo es, no significa que sean iguales: faltan réplicas para distinguirlos.
+
+Ejemplo: [Escenarios](ejemplo:Escenarios).
+
+<!-- id: lienzo -->
+## Lienzo gráfico
+
+![Lienzo gráfico](img/lienzo.png)
+
+Muestra el modelo como un diagrama. Lo que cambias aquí cambia también en las tablas.
+
+- **Crear una locación**: arrastra una figura de la biblioteca al fondo, o haz doble clic en el fondo.
+- **Crear una entidad**: arrastra una figura a la barra inferior.
+- **Crear una ruta**: elige **Nueva ruta** y arrastra de una locación a otra, o a `EXIT`.
+- **Crear un arribo**: elige **Nuevo arribo** y haz clic en la locación.
+- **Editar**: doble clic en una locación, entidad, arribo o ruta.
+- **Zoom**: Ctrl y la rueda del ratón. **Ajustar** muestra todo.
+
+### Mover y cambiar el tamaño
+
+Con **Seleccionar** activo, haz clic en una locación o en una decoración. Aparecen ocho puntos a su alrededor.
+
+- Arrastra un punto para cambiar el tamaño. El lado contrario no se mueve.
+- Mantén **Shift** en una esquina para conservar la proporción.
+- En un texto, las esquinas cambian también el tamaño de la letra; los lados, solo el recuadro.
+- El tamaño normal de una locación es también el mínimo. Los arribos y `EXIT` se mueven, pero no cambian de tamaño.
+
+Esto cambia el bloque completo. Para mover o ajustar la figura que está dentro de una locación, usa **Editar gráfico**.
+
+### Indicadores y decoración
+
+También puedes colocar contadores, medidores, etiquetas y puntos de entidad dentro de cada locación. **Decorar** añade textos, formas o imágenes, que no afectan la simulación.
+
+<!-- id: archivos -->
+## Guardar, recuperar y actualizar
+
+- Los modelos se guardan con extensión `.pmnext`. Todos los datos quedan en ese archivo.
+- **Archivo › Guardado automático** guarda una copia aparte cada minuto. Si la app se cierra de golpe, al abrirla te ofrece recuperarla. No reemplaza a guardar: tu archivo no cambia hasta que tú guardas.
+- Un modelo guardado en una versión nueva puede no abrirse en una anterior.
+- **Ayuda › Buscar actualizaciones** es la única función que usa internet, y solo cuando la eliges.
+
+### Importar de ProModel
+
+**Archivo › Importar ProModel** lee modelos `.mod` y exportaciones `.txt`. Es experimental y solo recupera las tablas principales: entidades, locaciones, arribos y procesos. De un `.mod` también toma la duración, las réplicas, la precisión del reloj, la posición de cada locación y su figura, que cambia por la más parecida de esta app. El archivo original no se modifica.
+
+Antes de simular, la app muestra una revisión:
+
+1. Si algún tiempo está escrito sin `min`, `hr` u otra unidad, elige la del modelo. La duración sin unidad se toma en horas, como en ProModel.
+2. Lee **Se convertirá**. ProModel escribe algunas distribuciones de otra forma: su `U(5, 2)` es media y semirrango, y aquí queda como `U(3, 7)`.
+3. Fíjate en **Reloj**. ProModel redondea cada tiempo a la precisión de su reloj, y aquí se usa la misma. Con `0.001 día` todo avanza de 1.44 en 1.44 minutos, así que `E(2) min` dura en promedio 1.96. Para no redondear, elige **Exacto** en **Simulación**.
+4. Lee **Revisa por tu cuenta**. Es lo que no se pudo leer o no funciona igual, como los recursos y las variables.
+5. Elige **Ya lo revisé, permitir simular**. Si falta algo, la revisión dice qué corregir.
+
+Con **Después** el modelo queda abierto para consultarlo y editarlo. Vuelve cuando quieras con **Archivo › Revisar importación**.
+
+> Los resultados no serán idénticos a los de ProModel, porque cada programa genera sus números al azar de otra manera. Compara promedios de varias réplicas.
+
+<!-- id: problemas -->
+## Problemas frecuentes
+
+| Qué ves | Qué hacer |
+|---|---|
+| «Agrega al menos un arribo» | Sin arribos no hay nada que simular. Créalo en **Arribos** |
+| «Hay una ruta incompleta» | Una entidad llega a una locación donde no tiene ruta. Agrégala en **Procesos** |
+| «Ciclo sin camino a EXIT» | Las entidades dan vueltas sin salir. Agrega una ruta a `EXIT` |
+| «Las probabilidades deben sumar 100%» | Revisa los `PROB` de esa locación |
+| «Tiempo no admitido» | Usa punto decimal y una unidad: `2.5 min` |
+| «No existe. Decláralo en Variables y atributos» | El nombre está mal escrito o falta crearlo |
+| «Faltan instrucciones FREE» | Una entidad quiere salir con un recurso tomado |
+| «Falta revisarlo para simular» | El modelo viene de ProModel. Usa **Archivo › Revisar importación** |
+| No hay salidas | Revisa el horario del turno y que la duración alcance |
+| La fila crece sin parar | Llega más de lo que se atiende. Compara la frecuencia con el tiempo de servicio y la capacidad |
+
+### Interbloqueos
+
+Ocurre cuando varias entidades se esperan entre sí y ninguna puede avanzar. Por ejemplo, una ocupa el torno y espera la fresa, y otra ocupa la fresa y espera el torno. La app lo detecta y explica quién espera a quién.
+
+Aumentar la capacidad suele solo retrasarlo. Lo mejor es evitar que una entidad regrese a una locación que puede estar llena: envíala a una fila.
+
+Ejemplo: [Interbloqueo](ejemplo:Interbloqueo).
+
+<!-- id: atajos -->
+## Atajos de teclado
+
+| Atajo | Acción |
+|---|---|
+| F1 | Manual, en el capítulo de la sección |
+| F5 o F10 | Ejecutar la simulación |
+| Ctrl+N | Nuevo modelo |
+| Ctrl+O | Abrir modelo |
+| Ctrl+I | Importar de ProModel |
+| Ctrl+S | Guardar |
+| Ctrl+Shift+S | Guardar como |
+| Ctrl+W | Cerrar modelo |
+| Ctrl+Shift+N | Nueva ventana |
+| Ctrl+Shift+O | Abrir en otra ventana |
+| Ctrl+Shift+M | Mover la ventana a la siguiente pantalla |
+| Ctrl+Z | Deshacer |
+| Ctrl+Y o Ctrl+Shift+Z | Rehacer |
+| F2 | Editar una celda |
+| F4 | Abrir la ficha de una fila |
+| Ctrl+Enter | Aplicar, en el editor amplio |
+| Alt+Left o Alt+Right | Página anterior o siguiente del manual |
+
+<!-- id: ejemplos -->
+## Ejemplos incluidos
+
+Todos los resultados son con 480 minutos, sin calentamiento, semilla 42 y una réplica.
+
+| Ejemplo | Qué enseña | Generadas | Salidas | Tiempo medio |
+|---|---|---|---|---|
+| [PrensaFIFO](ejemplo:PrensaFIFO) | Una fila y una prensa | 98 | 94 | 13.03 min |
+| [PrensasALT](ejemplo:PrensasALT) | Dos prensas: va a la primera con lugar | 10 | 10 | 12.00 min |
+| [PrensasPROB](ejemplo:PrensasPROB) | Dos prensas elegidas por probabilidad | 20 | 20 | 22.80 min |
+| [Reproceso](ejemplo:Reproceso) | Piezas rechazadas que vuelven a la fila | 10 | 10 | 5.03 min |
+| [ZonaProduccion](ejemplo:ZonaProduccion) | Figuras y componentes en el lienzo | 98 | 94 | 13.03 min |
+| [OperarioCompartido](ejemplo:OperarioCompartido) | Dos piezas y un operario | 2 | 2 | 7.50 min |
+| [Cuadrilla](ejemplo:Cuadrilla) | Recursos que viajan con la pieza | 2 | 2 | 7.50 min |
+| [TallerDistribuciones](ejemplo:TallerDistribuciones) | Tiempos con distribuciones | 95 | 92 | 4.68 min |
+| [PiezasConPeso](ejemplo:PiezasConPeso) | Variables y atributos | 98 | 97 | 4.22 min |
+| [ClasificacionPorPeso](ejemplo:ClasificacionPorPeso) | Condiciones IF | 98 | 97 | 4.81 min |
+| [Interbloqueo](ejemplo:Interbloqueo) | Piezas que se esperan entre sí | 98 | 52 | 4.38 min |
+| [RedDeCaminos](ejemplo:RedDeCaminos) | Pasillos con sentido y velocidad | 80 | 68 | 39.62 min |
+| [Montacargas](ejemplo:Montacargas) | Recursos móviles | 80 | 68 | 32.95 min |
+| [TurnosYFallas](ejemplo:TurnosYFallas) | Turnos, descansos y fallas | 80 | 70 | 28.35 min |
+| [Escenarios](ejemplo:Escenarios) | Comparación de alternativas | 80 | 68 | 32.95 min |
+| [HoraPico](ejemplo:HoraPico) | Ciclos de arribo y series | 138 | 134 | 38.40 min |
+
+<!-- id: limites -->
+## Lo que todavía no hace
+
+- Transportadores, subrutinas, y agrupar o separar entidades.
+- Costos.
+- Importar de ProModel recursos, variables, turnos o redes, o exportar a su formato.
+- Reglas distintas de FIFO, prioridades y varias unidades por locación.
+- Elegir el destino con una condición. Las rutas usan `FIRST`, `ALT` o `PROB`.
+- Repetir instrucciones con `WHILE` o esperar con `WAIT UNTIL`.
+- Días festivos o turnos que cambian cada semana.

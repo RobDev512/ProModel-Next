@@ -116,7 +116,7 @@ def test_invalid_cycle(datos):
 
 def test_schema(example):
     data = example.to_dict()
-    assert data["version_esquema"] == 17 and Project.from_dict(data) == example
+    assert data["version_esquema"] == 18 and Project.from_dict(data) == example
     data["version_esquema"] = 16
     with pytest.raises(ValueError, match="Ciclos en versión anterior"):
         Project.from_dict(data)

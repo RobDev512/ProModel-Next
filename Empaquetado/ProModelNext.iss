@@ -43,9 +43,11 @@ Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "{#MyAppFilesDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\docs\Manual de ProModel Next.pdf"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\ProModel Next"; Filename: "{app}\{#MyAppExeName}"
+Name: "{group}\Manual de ProModel Next"; Filename: "{app}\Manual de ProModel Next.pdf"
 Name: "{autodesktop}\ProModel Next"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Registry]

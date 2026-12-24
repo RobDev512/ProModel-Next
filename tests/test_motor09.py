@@ -20,11 +20,11 @@ def test_indicadores(window,tmp_path):
     window.run_simulation()
     report=window.results.report
     assert report.table.rowCount()==1
-    assert report.table.item(0,1).text()=="30"
-    assert report.table.item(0,2).text()=="4.83"
+    assert report.table.item(0,2).text()=="10"  # Promedio de tres réplicas con 10 salidas cada una.
+    assert report.table.item(0,3).text()=="4.83"
     assert report.table.item(0,2).font().bold()
     assert len(report.occupancy.items)==2 and len(report.utilization.items)==1
-    assert [x[3] for x in report.chart.items]==["30","10","5.03 min","10","5.02 min","10","4.45 min"]
+    assert [x[3] for x in report.chart.items]==["10","10","5.03 min","10","5.02 min","10","4.45 min"]
     report.export(tmp_path/"detalle.csv",True)
     assert "21.77 %" in (tmp_path/"detalle.csv").read_text(encoding="utf-8-sig")
 

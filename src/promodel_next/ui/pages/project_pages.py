@@ -3,6 +3,7 @@ from PySide6.QtWidgets import (
     QWidget,
     QLabel,
     QLineEdit,
+    QPushButton,
     QPlainTextEdit,
     QVBoxLayout,
     QHBoxLayout,
@@ -189,8 +190,8 @@ class OverviewPage(QWidget):
         layout.addLayout(form)
 
         self.warning = QLabel(
-            "Importación parcial: existen propiedades del "
-            "modelo original que todavía no se interpretan."
+            "Este modelo viene de ProModel y algunas propiedades "
+            "no se importaron. Revísalo para poder simularlo."
         )
 
         self.warning.setWordWrap(True)
@@ -203,6 +204,9 @@ class OverviewPage(QWidget):
         self.warning.hide()
 
         layout.addWidget(self.warning)
+        self.review = QPushButton("Revisar importación…")
+        self.review.hide()
+        layout.addWidget(self.review, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addStretch()
 
         self.name.textEdited.connect(self.emit_changes)
@@ -283,6 +287,7 @@ class OverviewPage(QWidget):
             self.warning.setVisible(
                 active and project.importacion_parcial
             )
+            self.review.setVisible(active and project.importacion_parcial)
 
         finally:
 

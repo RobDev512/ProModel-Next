@@ -39,6 +39,8 @@ def diferencias(fuente, empaquetado):
     if empaquetado["figuras"] != empaquetado["figuras_esperadas"]:
         fallas.append("faltan figuras")
     fallas += [f"falta {nombre}" for nombre in ("espanol", "jpeg", "conexion_segura") if not empaquetado[nombre]]
+    if empaquetado["manual"]["faltan"]:
+        fallas.append("al manual le falta "+", ".join(empaquetado["manual"]["faltan"]))
     if not empaquetado["simulaciones"]:
         fallas.append("no se simuló ningún modelo")
     return fallas

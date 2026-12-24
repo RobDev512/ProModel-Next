@@ -136,7 +136,7 @@ class HomePage(QScrollArea):
         self.actions_title.setVisible(active)
         if active:
             self.title.setText(project.nombre or "Modelo sin título")
-            saved = ("Importación parcial, la simulación no está disponible" if project.importacion_parcial
+            saved = ("Importado de ProModel, falta revisarlo para simular" if project.importacion_parcial
                      else "Cambios sin guardar" if dirty else "Guardado")
             self.subtitle.setText(f"{saved}  ·  {path or 'Todavía no tiene archivo'}")
             names = (("entidad", "entidades"), ("locación", "locaciones"), ("arribo", "arribos"), ("proceso", "procesos"))

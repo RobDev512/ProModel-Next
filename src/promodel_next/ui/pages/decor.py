@@ -122,10 +122,11 @@ class LayerItem(QGraphicsItem):
     def __init__(self,page,d):
         super().__init__()
         self.page,self.d = page,d
-        self.setFlags(self.GraphicsItemFlag.ItemIsSelectable | self.GraphicsItemFlag.ItemIsMovable)
+        self.setFlags(self.GraphicsItemFlag.ItemIsSelectable | self.GraphicsItemFlag.ItemIsMovable
+                      | self.GraphicsItemFlag.ItemSendsGeometryChanges)
         self.setZValue(-2)
         self.setPos(d["x"],d["y"])
-        self.setToolTip("Arrastra para mover · Doble clic para editar o eliminar")
+        self.setToolTip("Arrastra para mover · Selecciónala y usa los puntos para cambiar el tamaño · Doble clic para editar o eliminar")
 
     def boundingRect(self):
         return QRectF(0,0,self.d["w"],self.d["h"])
@@ -134,6 +135,12 @@ class LayerItem(QGraphicsItem):
         project = self.page.project
         draw(q,self.d,self.isSelected(),
              text_background(self.d,project.decoraciones if project else (),self.page.view.colors["background"]))
+
+    def itemChange(self,change,value):
+        result = super().itemChange(change,value)
+        if change == self.GraphicsItemChange.ItemPositionHasChanged:
+            self.page.resize_frame.place()
+        return result
 
     def mouseReleaseEvent(self,event):
         super().mouseReleaseEvent(event)

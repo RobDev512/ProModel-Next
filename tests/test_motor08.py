@@ -76,7 +76,7 @@ def test_csv(window,tmp_path):
     assert len(list(report.detail()))==7
     path=tmp_path/"test.csv"
     report.export(path)
-    assert list(csv.reader(path.read_text(encoding="utf-8-sig").splitlines()))[1][1]=="94"
+    assert list(csv.reader(path.read_text(encoding="utf-8-sig").splitlines()))[1][:3]==["1","Pieza","94"]
     assert not report.chart.grab().isNull()
 
 

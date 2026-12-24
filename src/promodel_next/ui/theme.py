@@ -285,6 +285,7 @@ QPushButton#homeAction {
 }
 
 QLineEdit,
+QTextEdit#reviewDetails,
 QPlainTextEdit,
 QTextEdit,
 QComboBox,
@@ -298,6 +299,7 @@ QSpinBox {
 }
 
 QLineEdit:focus,
+QTextEdit#reviewDetails:focus,
 QPlainTextEdit:focus,
 QTextEdit:focus,
 QComboBox:focus {
@@ -305,6 +307,7 @@ QComboBox:focus {
 }
 
 QLineEdit:disabled,
+QTextEdit#reviewDetails:disabled,
 QPlainTextEdit:disabled {
     color: @disabled@;
 }

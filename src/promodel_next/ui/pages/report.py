@@ -14,6 +14,30 @@ def fmt(v):
     return "—" if v is None else f"{v:.2f}"
 
 
+def conteo(valores):
+    """Un conteo se muestra entero; con varias réplicas, su promedio, como en ProModel."""
+    valores = list(valores)
+    return valores[0] if len(valores) == 1 else mean(valores)
+
+
+def media(valores):
+    """Promedio entre réplicas de una medida que alguna réplica puede no tener."""
+    valores = [v for v in valores if v is not None]
+    return mean(valores) if valores else None
+
+
+def texto(v):
+    return str(v) if isinstance(v, int) else fmt(v)
+
+
+def miles(v):
+    """El mismo número con separador de miles, para leerlo en pantalla."""
+    try:
+        return f"{int(v):,}" if str(v).isdecimal() else f"{float(v):,.2f}"
+    except ValueError:
+        return str(v)
+
+
 class Bars(QWidget):
     def __init__(self):
         super().__init__()
@@ -71,22 +95,42 @@ def panel(title, child):
     return box
 
 
+class Indicators(QTableWidget):
+    """Tabla que nunca corta los títulos de sus columnas."""
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit_titles()
+
+    def fit_titles(self):
+        """Columnas iguales si caben todos los títulos; si no, cada una del ancho de su contenido."""
+        header = self.horizontalHeader()
+        wide = [max(header.sectionSizeHint(j), self.sizeHintForColumn(j)) for j in range(header.count())]
+        room = self.viewport().width()
+        even = room >= max(wide)*len(wide)
+        for j in range(len(wide)):
+            stretch = even or j == 1 and room >= sum(wide)
+            header.setSectionResizeMode(j, QHeaderView.Stretch if stretch else QHeaderView.ResizeToContents)
+
+
 class Report(QWidget):
     def __init__(self):
         super().__init__()
         grid = QGridLayout(self)
         grid.setContentsMargins(0,0,0,0)
         grid.setSpacing(10)
-        self.table = QTableWidget(0,6)
+        self.table = Indicators(0,6)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.verticalHeader().hide()
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        self.table.horizontalHeader().setMinimumSectionSize(115)
+        self.table.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self.table.horizontalHeader().setMinimumSectionSize(60)
         self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().setDefaultSectionSize(34)
-        self.table.setMinimumHeight(76)
-        self.kpi = panel("Indicadores por entidad",self.table)
+        self.table.horizontalHeader().setFixedHeight(52)
+        self.table.setMinimumHeight(98)
+        self.kpi = panel("Cuadro de indicadores",self.table)
         grid.addWidget(self.kpi,0,0,1,2)
         self.occupancy,self.utilization,self.chart = Bars(),Bars(),Bars()
         grid.addWidget(panel("Ocupación media por locación",self.occupancy),1,0)
@@ -99,38 +143,52 @@ class Report(QWidget):
 
     def load(self, rows, level=95):
         self.level = level
-        headers = ("Entidad","Salidas","Media (min)","Generadas","Medidas","Total (min)")
         self.rows = rows
-        self.data = [headers]
-        self.table.setHorizontalHeaderLabels(headers)
-        self.table.setRowCount(len(rows[0]["entidades"]))
-        self.table.setFixedHeight(48+34*min(4,max(1,self.table.rowCount())))
+        self.kpi.findChild(QLabel).setText("Cuadro de indicadores"+(f"  ·  Promedio de {len(rows)} réplicas" if len(rows) > 1 else ""))
+        # Mismos campos y orden que el cuadro de indicadores de ProModel.
+        self.data = [("Réplica","Nombre","Total salidas","Tiempo en sistema promedio (min)",
+                      "Tiempo en operación promedio (min)","Costo promedio","Generadas","Medidas")]
         blue,green,amber = "#75b6ff","#43dac5","#ffc375"
-        combined = []
-        for i,name in enumerate(rows[0]["entidades"]):
+        combined, found = [], []
+        for name in rows[0]["entidades"]:
             group = [r["entidades"][name] for r in rows]
-            generated, exited, n, time = [sum(d[k] for d in group) for k in ("generadas","salidas","medidas","tiempo")]
-            row = (name,exited,fmt(time/n if n else None),generated,n,fmt(time))
-            self.data.append(row)
+            generated, exited, n = [conteo(d[k] for d in group) for k in ("generadas","salidas","medidas")]
+            times = [media(d[k]/d["medidas"] if d["medidas"] else None for d in group) for k in ("tiempo","operacion")]
+            label = "Promedio" if len(rows) > 1 else "1"
+            self.data.append((label,name,texto(exited),*map(fmt,times),"—",texto(generated),texto(n)))
             combined.append((f"Salidas · {name}",exited,blue))
-            for j,v in enumerate(row):
-                cell = QTableWidgetItem(str(v))
-                cell.setToolTip(str(v))
-                if j:
+            found.append((label,name,miles(texto(exited)),*times))
+        # Un tiempo de más de un día se lee mejor en días.
+        units = [("días",1440) if max([0]+[f[k] or 0 for f in found]) >= 1440 else ("min",1) for k in (3,4)]
+        self.table.setHorizontalHeaderLabels(("Réplica","Nombre","Total\nsalidas",f"Tiempo en sistema\npromedio ({units[0][0]})",
+                                              f"Tiempo en operación\npromedio ({units[1][0]})","Costo\npromedio"))
+        self.table.setRowCount(len(found))
+        self.table.setFixedHeight(64+34*min(4,max(1,self.table.rowCount())))
+        for i,(label,name,exited,*times) in enumerate(found):
+            shown = [label,name,exited]
+            tips = list(shown)
+            for value,(unit,size) in zip(times,units):
+                shown.append("—" if value is None else f"{value/size:,.2f}")
+                tips.append("—" if value is None else f"{value:,.2f} min")
+            for j,v in enumerate((*shown,"—")):
+                cell = QTableWidgetItem(v)
+                cell.setToolTip((*tips,"La app todavía no calcula costos.")[j])
+                if j != 1:
                     cell.setTextAlignment(Qt.AlignCenter)
-                if j in (1,2):
+                if j == 2:
                     font = cell.font()
                     font.setBold(True)
                     cell.setFont(font)
-                    cell.setForeground(QColor(green if j==1 else amber))
-                    cell.setBackground(QColor("#14313d" if j==1 else "#312c29"))
+                    cell.setForeground(QColor(green))
+                    cell.setBackground(QColor("#14313d"))
                 self.table.setItem(i,j,cell)
+        self.table.fit_titles()
         for i,r in enumerate(rows,1):
             combined.extend([(f"Salidas · Réplica {i}",r["salidas"],green),
                              (f"Tiempo medio · Réplica {i}",r["tiempo_medio"],amber)])
         counts = max([1]+[v for _,v,c in combined if c!=amber])
         times = max([1]+[v or 0 for _,v,c in combined if c==amber])
-        self.chart.set_rows([(k,v,times if c==amber else counts,fmt(v)+" min" if c==amber and v is not None else "—" if v is None else str(v),c) for k,v,c in combined])
+        self.chart.set_rows([(k,v,times if c==amber else counts,fmt(v)+" min" if c==amber and v is not None else "—" if v is None else texto(v),c) for k,v,c in combined])
         places = [(k,mean(r["ocupacion_media"][k] for r in rows)) for k in rows[0]["ocupacion_media"]]
         peak = max([0]+[v for _,v in places]) or 1
         self.occupancy.set_rows([(k,v,peak,fmt(v),blue) for k,v in places])
@@ -147,8 +205,8 @@ class Report(QWidget):
             util = fmt(100*mean(r["utilizacion"][loc] for r in self.rows))+" %" if loc in self.rows[0]["utilizacion"] else "Sin límite"
             yield (loc,fmt(mean(r["ocupacion_media"][loc] for r in self.rows)),
                    fmt(mean(r["ocupacion_final"][loc] for r in self.rows)),util,
-                   fmt(sum(r["minutos_traslado"][loc] for r in self.rows)),
-                   sum(r["traslados"][loc] for r in self.rows))
+                   fmt(mean(r["minutos_traslado"][loc] for r in self.rows)),
+                   texto(conteo(r["traslados"][loc] for r in self.rows)))
         yield ("Réplica","Generadas","Salidas","Externas","En tránsito","Media (min)")
         for i,r in enumerate(self.rows,1):
             yield (i,r["generadas"],r["salidas"],r["externas"],r["en_transito"],fmt(r["tiempo_medio"]))
@@ -196,9 +254,10 @@ class Report(QWidget):
         """Hojas de Excel con números sin redondear."""
         rows, percent = self.rows, Porcentaje
         minutes = lambda v: None if v is None else float(v)
+        por = ", promedio por réplica" if len(rows) > 1 else ""
         sheets = [("Resumen", [("Dato", "Valor"), ("Modelo", job.project.nombre), ("Ejecución", job.label), ("Duración (min)", float(job.minutes)),
                                ("Calentamiento (min)", float(job.warm)), ("Semilla inicial", job.seed), ("Réplicas", len(rows)),
-                               ("Generadas", sum(r["generadas"] for r in rows)), ("Salidas", sum(r["salidas"] for r in rows))])]
+                               (f"Generadas{por}", conteo(r["generadas"] for r in rows)), (f"Salidas{por}", conteo(r["salidas"] for r in rows))])]
         if len(rows) > 1:
             sheets.append(("Intervalos", [("Indicador", f"Media ({self.level} % de confianza)", "Límite inferior", "Límite superior", "Desviación", "Mínimo", "Máximo")] + [
                 (k[1], float(d["media"]), float(d["media"]-d["mitad"]), float(d["media"]+d["mitad"]), float(d["desviacion"]), float(d["minimo"]), float(d["maximo"]))
@@ -206,8 +265,8 @@ class Report(QWidget):
         each = lambda f: [line for i, r in enumerate(rows, 1) for line in f(i, r)]
         sheets.append(("Réplicas", [("Réplica", "Semilla", "Generadas", "Salidas", "Externas", "En tránsito", "Medidas", "Tiempo medio (min)")] + each(
             lambda i, r: [(i, job.seed+i-1, r["generadas"], r["salidas"], r["externas"], r["en_transito"], r["salidas_medidas"], minutes(r["tiempo_medio"]))])))
-        sheets.append(("Entidades", [("Réplica", "Entidad", "Generadas", "Salidas", "Medidas", "Tiempo medio (min)")] + each(
-            lambda i, r: [(i, n, e["generadas"], e["salidas"], e["medidas"], e["tiempo"]/e["medidas"] if e["medidas"] else None) for n, e in r["entidades"].items()])))
+        sheets.append(("Entidades", [("Réplica", "Entidad", "Generadas", "Salidas", "Medidas", "Tiempo medio (min)", "Tiempo en operación (min)")] + each(
+            lambda i, r: [(i, n, e["generadas"], e["salidas"], e["medidas"], *(e[k]/e["medidas"] if e["medidas"] else None for k in ("tiempo", "operacion"))) for n, e in r["entidades"].items()])))
         sheets.append(("Locaciones", [("Réplica", "Locación", "Contenido medio", "Contenido final", "Utilización", "Traslados", "Viaje total (min)")] + each(
             lambda i, r: [(i, n, float(v), r["ocupacion_final"][n], percent(r["utilizacion"][n]) if n in r["utilizacion"] else "Sin límite",
                            r["traslados"][n], float(r["minutos_traslado"][n])) for n, v in r["ocupacion_media"].items()])))

@@ -136,6 +136,18 @@ def read_table(lines, title, fields):
     return rows
 
 
+def unread_sections(lines):
+    """Títulos de las tablas del archivo que este importador no conoce."""
+    known = {"Locaciones", "Entidades", "Procesamiento", "Arribos"}
+    found = []
+    for before, line, after in zip(lines, lines[1:], lines[2:]):
+        title = re.fullmatch(r"\*\s+(\S.*?)\s+\*", line.strip())
+        if (title and title[1] not in known
+                and all(re.fullmatch(r"\*{20,}", edge.strip()) for edge in (before, after))):
+            found.append(title[1])
+    return found
+
+
 # ==================== IMPORTADOR ====================
 
 def import_model(path):
@@ -152,6 +164,8 @@ def import_model(path):
         )
 
     model = {
+
+        "secciones_sin_leer": unread_sections(lines),
 
         "formato": "promodel-next-import-experimental",
         "origen": path.name,

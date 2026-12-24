@@ -34,10 +34,11 @@ def _tiempo(valor: float) -> float:
 
 
 class Motor:
-    def __init__(self, semilla: int):
+    def __init__(self, semilla: int, precision: float = 0.):
         if type(semilla) is not int:
             raise TypeError("La semilla debe ser entera.")
         self._semilla = semilla
+        self.precision = _tiempo(precision)
         self._flujos: dict[str, Random] = {}
         self._agenda: list[Evento] = []
         self._reloj = 0.0
@@ -81,9 +82,19 @@ class Motor:
     def en(self, demora: float, tipo: str, datos=None, *, prioridad: int = 0) -> Evento:
         demora = _tiempo(demora)
         instante = self.reloj + demora
+        if self.precision:
+            # Los tiempos ya vienen redondeados: aquí solo se quita el error de la suma, para que
+            # dos eventos del mismo paso empaten de verdad.
+            paso = round(instante/self.precision)*self.precision
+            if paso >= self.reloj and abs(paso-instante) < 1e-6*self.precision:
+                instante = paso
         if demora and instante == self.reloj:
             raise ValueError("Demora demasiado pequeña para la precisión del reloj.")
         return self.programar(instante, tipo, datos, prioridad=prioridad)
+
+    def redondear(self, demora: float) -> float:
+        """Demora en pasos completos del reloj, como la usa ProModel."""
+        return round(demora/self.precision)*self.precision if self.precision else demora
 
     def paso(self) -> Evento | None:
         if self._activo:

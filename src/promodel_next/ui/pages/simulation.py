@@ -3,7 +3,7 @@ from copy import deepcopy
 from time import perf_counter
 from statistics import mean
 
-from PySide6.QtCore import Qt, QTimer, QRegularExpression
+from PySide6.QtCore import QSignalBlocker, Signal, Qt, QTimer, QRegularExpression
 from PySide6.QtGui import QRegularExpressionValidator
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QComboBox, QLabel,
@@ -14,9 +14,12 @@ from PySide6.QtWidgets import QCheckBox, QLineEdit, QStackedWidget
 from .playback import Activity, next_time, FRAME_MS, FrameClock, Trace, Replay, Stage, Speed, day_time, play_state, make_icon
 from PySide6.QtWidgets import QMessageBox, QFileDialog, QFrame
 from .dashboard import Dashboard
+from .report import conteo, media, texto
 from .visual_controls import Switch
 from ..widgets.gallery import Selector
+from ...models.reloj import OPCIONES, nombre as nombre_reloj
 from ...motor.simulador import por_bloques, validar, Cancelada
+from ...io.importers.revision import replicas
 from ...motor.estadistica import NIVELES, replicas_para, resumir
 from ...motor.interbloqueos import describir, describir_pieza
 from ..widgets.controls import Stepper, square_button
@@ -278,6 +281,8 @@ class Progress(QDialog):
 
 
 class SimulationPage(QWidget):
+    clock_changed = Signal(str)
+
     def __init__(self):
         super().__init__()
         outer = QVBoxLayout(self)
@@ -296,6 +301,9 @@ class SimulationPage(QWidget):
         self.hint = QLabel()
         self.hint.setWordWrap(True)
         layout.addWidget(self.hint)
+        self.review = QPushButton("Revisar importación…")
+        self.review.hide()
+        layout.addWidget(self.review, 0, Qt.AlignLeft)
         form = QFormLayout()
         form.setVerticalSpacing(8)
         self.duration = Stepper(1, 10000000, 480, label="duración")
@@ -321,6 +329,12 @@ class SimulationPage(QWidget):
         form.addRow("Semilla inicial", self.seed)
         form.addRow("Réplicas", self.count)
         form.addRow("Nivel de confianza", self.level)
+        self.clock = Selector()
+        self.clock.setToolTip("Exacto no redondea los tiempos. Los otros los redondean a ese paso, como hace ProModel. Se guarda con el modelo.")
+        self.load_clock("")
+        self.clock.activated.connect(self.choose_clock)
+        self.clock.currentIndexChanged.connect(self.choose_clock)
+        form.addRow("Precisión del reloj", self.clock)
         self.record = Switch("Registrar animación de todas las réplicas")
         self.record.setToolTip("Las trazas grandes usan archivos temporales hasta cerrar los resultados.")
         self.paused = Switch("Abrir animación en pausa")
@@ -383,8 +397,24 @@ class SimulationPage(QWidget):
         layout.addStretch()
         self.reset(None)
 
+    def load_clock(self, value):
+        """Muestra la precisión del modelo abierto sin marcarla como cambio."""
+        self.clock_value = value
+        with QSignalBlocker(self.clock):
+            self.clock.clear()
+            for option in (*OPCIONES, *(() if value in OPCIONES else (value,))):
+                self.clock.addItem(nombre_reloj(option), option)
+            self.clock.setCurrentIndex(self.clock.findData(value))
+
+    def choose_clock(self, *_):
+        value = self.clock.currentData()
+        if value is not None and value != self.clock_value:
+            self.clock_value = value
+            self.clock_changed.emit(value)
+
     def reset(self, project):
         self.message.clear()
+        self.load_clock(project.precision_reloj if project else "")
         self.decimals.setValue(3)
         self.run_name.clear()
         self.live.setChecked(False)
@@ -402,16 +432,18 @@ class SimulationPage(QWidget):
         if project is None:
             self.hint.setText("Abre o crea un modelo para ejecutar una simulación.")
         elif project.importacion_parcial:
-            self.hint.setText("Ejecución desactivada para importaciones parciales.")
+            self.hint.setText("Este modelo viene de ProModel. Revisa la importación para poder simularlo.")
         else:
             self.hint.setText("Rutas por orden de fila (FIRST 1 y ALT) o por porcentaje (PROB 70% y PROB 30%). "
                               "Operación común en la primera fila. Movimiento opcional, por ejemplo MOVE FOR 2 min o MOVE ON Pasillo.")
             if project.duracion:
                 unit = (project.unidad_duracion or project.unidades_tiempo).strip().lower()
-                index = {"minutos":0, "min":0, "horas":1, "h":1, "segundos":2, "s":2}.get(unit)
-                if index is not None and len(project.duracion) <= 10 and project.duracion.isdecimal() and 1 <= int(project.duracion) <= 10000000:
+                index, factor = {"minutos":(0,1), "min":(0,1), "horas":(1,1), "h":(1,1), "hr":(1,1), "segundos":(2,1), "s":(2,1),
+                                 "sec":(2,1), "días":(1,24), "dias":(1,24), "day":(1,24)}.get(unit, (None,1))
+                if index is not None and len(project.duracion) <= 10 and project.duracion.isdecimal() and 1 <= int(project.duracion)*factor <= 10000000:
                     self.unit.setCurrentIndex(index)
-                    self.duration.setValue(int(project.duracion))
+                    self.duration.setValue(int(project.duracion)*factor)
+                    self.count.setValue(min(self.count.maximum(), replicas(project.descripcion)))
                 else:
                     self.message.setText("Revisa la duración original. Se proponen 480 minutos.")
 
@@ -600,7 +632,7 @@ class ResultsPage(QWidget):
     def check(self, project):
         if self.source is not None and (project is None or any(
                 getattr(project, k) != getattr(self.source, k)
-                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "variables", "atributos", "redes", "moviles", "turnos", "disponibilidad", "ciclos", "unidades_tiempo", "nombre"))):
+                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "variables", "atributos", "redes", "moviles", "turnos", "disponibilidad", "ciclos", "precision_reloj", "unidades_tiempo", "nombre"))):
             self.clear()
             self.caption.setText("El modelo cambió. Vuelve a ejecutar con F5.")
 
@@ -659,12 +691,15 @@ class ResultsPage(QWidget):
         self.series.load(job)
         self.caption.setText(f"{job.label}   ·   {job.project.nombre}   ·   {job.minutes:g} min   ·   "
                              f"Calentamiento {job.warm:g} min   ·   {job.count} réplica(s)   ·   "
-                             f"Semilla inicial {job.seed}")
-        measured = sum(r["salidas_medidas"] for r in rows)
-        avg = sum((r["tiempo_medio"] or 0)*r["salidas_medidas"] for r in rows)/measured if measured else None
-        self.summary.setText(f"Generadas {sum(r['generadas'] for r in rows)}    ·    "
-                             f"Salidas {sum(r['salidas'] for r in rows)}    ·    "
-                             f"Salidas medidas {measured}    ·    Tiempo medio {number(avg)} min")
+                             f"Semilla inicial {job.seed}"
+                             + (f"   ·   Reloj {nombre_reloj(job.project.precision_reloj)}" if job.project.precision_reloj else ""))
+        # Con varias réplicas todo se muestra en promedio por réplica, como en ProModel.
+        avg = media(r["tiempo_medio"] for r in rows)
+        count = lambda k: f"{v:,}" if isinstance(v := conteo(r[k] for r in rows), int) else number(v)
+        self.summary.setText((f"Promedio de {len(rows)} réplicas    ·    " if len(rows) > 1 else "") +
+                             f"Generadas {count('generadas')}    ·    Salidas {count('salidas')}    ·    "
+                             f"Salidas medidas {count('salidas_medidas')}    ·    Tiempo medio {number(avg)} min"
+                             + (f" ({avg/1440:.2f} días)" if avg and avg >= 1440 else ""))
         locations = []
         for loc in rows[0]["ocupacion_media"]:
             bar = "Sin límite"
@@ -683,10 +718,10 @@ class ResultsPage(QWidget):
         entities = []
         for name in rows[0]["entidades"]:
             data = [r["entidades"][name] for r in rows]
-            n = sum(x["medidas"] for x in data)
-            entities.append((name, sum(x["generadas"] for x in data), sum(x["salidas"] for x in data),
-                             n, number(sum(x["tiempo"] for x in data)/n if n else None)))
-        self.table("Entidades", ["Entidad", "Generadas", "Salidas", "Medidas", "Media (min)"], entities)
+            entities.append((name, *(texto(conteo(x[k] for x in data)) for k in ("generadas", "salidas", "medidas")),
+                             *(number(media(x[k]/x["medidas"] if x["medidas"] else None for x in data)) for k in ("tiempo", "operacion"))))
+        self.table("Entidades" + (" · promedio por réplica" if len(rows) > 1 else ""),
+                   ["Entidad", "Generadas", "Total salidas", "Medidas", "Media (min)", "En operación (min)"], entities)
         self.table("Réplicas", ["Semilla", "Generadas", "Salidas", "Externas al fin", "En tránsito", "Medidas", "Media (min)"],
                    [(job.seed+i, r["generadas"], r["salidas"], r["externas"], r["en_transito"], r["salidas_medidas"],
                      number(r["tiempo_medio"])) for i, r in enumerate(rows)])
@@ -698,7 +733,7 @@ class ResultsPage(QWidget):
                          f"{100*d['mitad']/abs(d['media']):.1f} %" if d["media"] else "—", number(d["desviacion"]),
                          number(d["minimo"]), number(d["maximo"]), replicas_para(d, level) or "—")
                         for k, d in resumir(rows, level).items()])
-        self.note.setText("Los conteos suman todas las réplicas. El tiempo medio incluye la espera externa "
+        self.note.setText(("Los conteos son promedios por réplica. " if len(rows) > 1 else "") + "El tiempo medio incluye la espera externa "
                           "de cada salida medida. La utilización incluye bloqueo. — indica que no hubo salidas medidas.")
         self.views.show()
         self.modes.show()

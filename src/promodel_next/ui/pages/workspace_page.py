@@ -45,6 +45,7 @@ from copy import deepcopy
 from ..icons import make_icon
 from ..theme import PALETTES
 from .project_pages import titulo
+from .resize_frame import Dot, ResizeFrame
 from .road import NetworkLayer
 
 
@@ -489,6 +490,9 @@ class WorkspaceView(QGraphicsView):
             return
         item = self.itemAt(event.position().toPoint())
         page = getattr(self, "editor", None)
+        if isinstance(item, Dot):
+            event.accept()
+            return
         if isinstance(item,decor.LayerItem) and event.button() == Qt.LeftButton:
             event.accept()
             index = next(i for i,d in enumerate(page.project.decoraciones) if d is item.d)
@@ -1071,6 +1075,8 @@ class WorkspacePage(QWidget):
         self.view.zoom_changed.connect(
             self.update_zoom
         )
+        self.resize_frame = ResizeFrame(self)
+        self.scene.selectionChanged.connect(self.update_frame)
 
     def configure_graph_button(self, button, label):
         names = {"Editar gráfico":"graph_edit", "Punto de entidad":"graph_point",
@@ -1237,6 +1243,7 @@ class WorkspacePage(QWidget):
             return
 
         self.update_connections()
+        self.resize_frame.place()
         for layer in self.road_layers:
             layer.refresh()
 
@@ -1335,6 +1342,14 @@ class WorkspacePage(QWidget):
         for node in self.nodes.values():
             node.setCursor(cursor or QCursor(Qt.OpenHandCursor))
 
+    def update_frame(self):
+        """Con Seleccionar activo, el único elemento elegido muestra sus puntos de tamaño."""
+        chosen = [] if self.graph_active or self.project is None else self.scene.selectedItems()
+        target = chosen[0] if len(chosen) == 1 and chosen[0].isVisible() else None
+        if not (isinstance(target, decor.LayerItem) or isinstance(target, ModelNode) and target.kind == "location"):
+            target = None
+        self.resize_frame.show(target)
+
     def create_location(self):
         figure = self.graph_tool if self.graph_tool in FIGURES else None
         self.open_catalog("locaciones", figure=figure)
@@ -1352,6 +1367,7 @@ class WorkspacePage(QWidget):
             button.setChecked(key == kind)
         self.graph_tool = kind
         self.graph_active = True
+        self.update_frame()
         if kind == "Mover lienzo":
             self.update_cursor()
             self.view.pan_mode()
@@ -1401,6 +1417,7 @@ class WorkspacePage(QWidget):
         self.quick_figures.clearSelection()
         self.update_cursor()
         self.graph_select(None)
+        self.update_frame()
 
     def graph_select(self, node):
         if self.graph_node is not None:
@@ -1919,6 +1936,7 @@ class WorkspacePage(QWidget):
         self.nodes.clear()
 
         self.road_layers = []
+        self.resize_frame.forget()
         self.scene.clear()
 
         if not same:
@@ -2123,7 +2141,7 @@ class WorkspacePage(QWidget):
         )
 
         note = (
-            "Doble clic en el fondo para crear una locación sin figura. Doble clic en una locación o entidad para editarla."
+            "Doble clic en el fondo para crear una locación sin figura. Doble clic en una locación o entidad para editarla. Selecciona una locación o decoración para cambiar su tamaño con los puntos."
         )
 
         if omitted:

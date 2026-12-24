@@ -1,3 +1,19 @@
+# Importación, lienzo y manual por páginas, tercer bloque de v1.0.0-beta.1
+
+io/importers/revision.py propone una copia convertida de un modelo importado; ui/pages/import_review.py la muestra y approve() la aplica al proyecto abierto. El motor sigue rechazando importacion_parcial; solo la revisión aceptada la quita. Hasta entonces las tablas conservan la escritura de ProModel, y la conversión ocurre una sola vez, al aceptar. U, L y ER tienen parámetros con otro significado en ProModel: no simular nunca sin convertir. ui/pages/resize_frame.py dibuja los ocho puntos cuando graph_active es False; el asa única de Editar gráfico se conserva. El manual muestra un capítulo por página. docs/Manual de ProModel Next.pdf se genera con scripts/capturas_manual.py y una prueba falla si no corresponde al texto o a la versión. Ver docs/PRUEBAS_IMPORTACION.md.
+
+Robert quiere compatibilidad total con los modelos de ProModel. io/importers/figuras.py cambia los números de la biblioteca estándar, desde 1, por figuras propias y reparte las posiciones. Resultados promedia los conteos entre réplicas, con conteo() y media() de ui/pages/report.py; antes los sumaba. El reloj de ProModel redondea cada tiempo muestreado: precision_reloj, models/reloj.py y Motor.redondear lo reproducen; vacío es exacto y conserva todos los resultados anteriores. En el .mod son tres enteros después de las réplicas: 2, 4 y la unidad, de 1 a 4 (segundo, minuto, hora, día). ProModel cuenta en horas la duración sin unidad: comprobado con un modelo de Robert, ver docs/PRUEBAS_IMPORTACION.md. Las muestras actuales solo contienen entidades, locaciones, arribos y procesos. Los ejemplos instalados con ProModel, en su carpeta Models, usan recursos, redes, variables, atributos y turnos, pero con firmas anteriores (96 A6 2A 42, D6 CB DE 41 y 8F EB 39 42) que mod_parser.py rechaza. El camino más corto es abrirlos en ProModel, guardarlos con la versión actual y exportar su texto.
+
+Siguiente: rendimiento con modelos grandes, correcciones y cierre de v1.0.0-beta.1.
+
+# Manual, segundo bloque de v1.0.0-beta.1
+
+Base: 47ec9bb. Robert pidió el manual en dos formas: dentro de la app y en PDF. Un solo texto, src/promodel_next/ayuda/manual.md, con capítulos marcados por <!-- id: nombre -->. io/manual.py lo convierte a HTML; no es un lector de Markdown completo, solo admite lo que usa el manual. SECCIONES, en ui/manual.py, asocia cada sección del menú con su capítulo: al agregar una sección hay que agregarla ahí. El .spec incluye los ejemplos que cita el manual. Al agregar o cambiar una función, actualizar el capítulo; al cerrar una versión, repetir scripts/capturas_manual.py. Ver docs/PRUEBAS_MANUAL.md.
+
+Robert decidió que un modelo importado se pueda simular después de revisarlo: ver el bloque anterior.
+
+Siguiente: rendimiento con modelos grandes y correcciones.
+
 # Ejecutable e instalador, primer bloque de v1.0.0-beta.1
 
 Base: 998e28a, etiqueta v1.0.0-alpha.4. La versión visible no cambia hasta el cierre; al cambiarla, cambiar también Empaquetado/version_info.txt y ProModelNext.iss. Robert pidió empaquetar como en TecNet Finder: Empaquetado con .spec, .iss y version_info.txt, principal.py en la raíz y compilación en Descargas. comprobacion.py es la autorrevisión, con el argumento oculto --comprobar. componente_qt_excluido, en el .spec, quita partes de Qt que la app no usa; si se usa un módulo nuevo de Qt, revisar esa lista. No cambiar el AppId del .iss: identifica la instalación. Validado en Windows el 23 de diciembre de 2026. Ver docs/PRUEBAS_EJECUTABLE.md.

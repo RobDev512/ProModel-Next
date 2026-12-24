@@ -29,6 +29,7 @@ from .. import APP_NAME, APP_VERSION, APP_STATUS
 from ..models.project import Project
 from ..io.project_file import save_project, load_project
 from ..io.importers.promodel import importar_promodel
+from ..io.manual import ejemplo
 
 from .theme import get_theme
 from .icons import make_icon
@@ -212,6 +213,11 @@ class MainWindow(FramelessMainWindow):
         archivo.addAction(self.new_action)
         archivo.addAction(self.open_action)
         archivo.addAction(self.import_action)
+        self.review_action = QAction("Revisar importación…", self)
+        self.review_action.setToolTip("Convierte lo importado de ProModel y permite simularlo.")
+        self.review_action.setVisible(False)
+        self.review_action.triggered.connect(self.review_import)
+        archivo.addAction(self.review_action)
 
         self.recent_menu = archivo.addMenu("Proyectos recientes")
 
@@ -323,6 +329,12 @@ class MainWindow(FramelessMainWindow):
 
         ayuda = self.app_menu_bar.addMenu("Ayuda")
 
+        self.manual_window = None
+        self.manual_action = QAction("Manual", self)
+        self.manual_action.setShortcut(QKeySequence("F1"))
+        self.manual_action.triggered.connect(self.show_manual)
+        ayuda.addAction(self.manual_action)
+        ayuda.addSeparator()
         updates = QAction("Buscar actualizaciones…", self)
         updates.triggered.connect(self.check_updates)
         ayuda.addAction(updates)
@@ -550,6 +562,9 @@ class MainWindow(FramelessMainWindow):
         self.simulation = SimulationPage()
         self.results = ResultsPage()
         self.simulation.start.clicked.connect(self.run_simulation)
+        self.simulation.review.clicked.connect(self.review_import)
+        self.simulation.clock_changed.connect(self.change_clock)
+        self.overview.review.clicked.connect(self.review_import)
         self.stack.addWidget(self.simulation)
         self.stack.addWidget(self.results)
         from .pages.scenarios import ScenariosPage
@@ -792,15 +807,30 @@ class MainWindow(FramelessMainWindow):
             dirty=True,
         )
 
-        QMessageBox.information(
-            self,
-            "Importación experimental",
-            "El modelo se ha importado correctamente.\n\n"
-            "Algunas propiedades originales todavía no se "
-            "interpretan.\n\n"
-            "Puedes guardar el resultado como un archivo "
-            ".pmnext. El archivo original no se modificará.",
-        )
+        self.review_import()
+
+    def change_clock(self, value):
+        """La precisión del reloj pertenece al modelo: cambia los resultados y se guarda con él."""
+        if self.project is not None and self.project.precision_reloj != value:
+            self.project.precision_reloj = value
+            self.on_catalog_changed()
+
+    def review_import(self):
+        """Muestra qué se convirtió de ProModel y, si la persona lo acepta, permite simular."""
+        from .pages.import_review import ImportReview, approve
+        if self.project is None or not self.project.importacion_parcial or not self.finish_cell_edit():
+            return
+        dialog = ImportReview(self, self.project)
+        accepted = dialog.exec()
+        review = dialog.review
+        dialog.deleteLater()
+        if not accepted or not review.lista:
+            return
+        approve(self.project, review)
+        self.simulation.reset(self.project)
+        self.on_catalog_changed()
+        self.workspace_page.history_sync()
+        self.statusBar().showMessage("Importación revisada. Ya puedes simular con F5.", 6000)
 
     def save_current_project(self):
         if not self.finish_cell_edit():
@@ -964,6 +994,30 @@ class MainWindow(FramelessMainWindow):
         self.statusBar().showMessage("Modelo recuperado. Guárdalo para conservarlo.", 8000)
         return True
 
+    def show_manual(self):
+        """Abre el manual en el capítulo de la sección actual."""
+        from .manual import SECCIONES, ManualWindow
+        if self.manual_window is None:
+            # Sin ventana padre: así no tapa siempre al modelo y cada una se trae al frente por su cuenta.
+            self.manual_window = ManualWindow(None, self.theme_mode)
+            self.destroyed.connect(self.manual_window.deleteLater)
+            self.manual_window.example_requested.connect(self.open_example)
+        self.manual_window.open(SECCIONES[max(0, self.navigation.currentRow())])
+
+    def open_example(self, name):
+        """Abre un ejemplo del manual como copia sin archivo: Guardar pide un nombre y el original no cambia."""
+        try:
+            project = load_project(ejemplo(name))
+        except Exception as error:
+            self.show_error("No se pudo abrir el ejemplo", error)
+            return
+        if not self.confirm_unsaved():
+            return
+        self.set_project(project)
+        self.raise_()
+        self.activateWindow()
+        self.statusBar().showMessage(f"Ejemplo {name} abierto como copia. Ejecuta con F5.", 6000)
+
     def check_updates(self):
         from .updates import UpdateDialog
         dialog = UpdateDialog(self)
@@ -1100,6 +1154,8 @@ class MainWindow(FramelessMainWindow):
             self.settings.sync()
             self.autosave_timer.stop()
             self.drop_recovery()
+            if self.manual_window is not None:
+                self.manual_window.close()
 
             self.animate_close(event)
 
@@ -1203,6 +1259,7 @@ class MainWindow(FramelessMainWindow):
             self.project
         )
 
+        self.simulation.load_clock(self.project.precision_reloj if self.project else "")
         self.networks.set_project(self.project)
         self.scenarios.set_project(self.project)
         for page in self.table_pages.values():
@@ -1215,6 +1272,9 @@ class MainWindow(FramelessMainWindow):
         active = self.project is not None
 
         ready = active and not self.project.importacion_parcial
+        pending = active and not ready
+        self.review_action.setVisible(pending)
+        self.simulation.review.setVisible(pending)
         self.save_run.setEnabled(ready)
         self.run_action.setEnabled(ready)
         self.simulation.start.setEnabled(ready)
@@ -1236,7 +1296,7 @@ class MainWindow(FramelessMainWindow):
             if self.project.importacion_parcial:
 
                 self.status_label.setText(
-                    "Importación parcial | Simulación no disponible"
+                    "Importado de ProModel | Falta revisarlo para simular"
                 )
 
             else:
@@ -1244,7 +1304,8 @@ class MainWindow(FramelessMainWindow):
                 self.status_label.setText(
                     "Cambios sin guardar"
                     if self.dirty
-                    else "Proyecto guardado"
+                    else "Proyecto guardado" if self.project_path is not None
+                    else "Modelo sin guardar en un archivo"
                 )
 
         else:
@@ -1276,6 +1337,8 @@ class MainWindow(FramelessMainWindow):
         )
 
         self.window_header.title_bar.refresh_brand()
+        if self.manual_window is not None:
+            self.manual_window.set_theme(self.theme_mode)
 
         self.theme_action.setText(
             "Activar tema claro"

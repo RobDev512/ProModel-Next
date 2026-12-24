@@ -8,6 +8,28 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+### Manual · Hacia v1.0.0-beta.1
+
+- Ayuda › Manual, sin internet. F1 lo abre en el capítulo de la sección actual. Ver [pruebas](docs/PRUEBAS_MANUAL.md).
+- Índice, búsqueda sin distinguir acentos y capturas en el tema de la app.
+- Guardar en PDF, con índice y número de página, desde el mismo texto.
+- Los ejemplos vienen con el programa y se abren como copia desde el manual.
+- Un modelo sin archivo ya no aparece como «Proyecto guardado».
+- Un capítulo por página, con flechas para pasar a la anterior y a la siguiente. La búsqueda recorre todas las páginas.
+- El manual en PDF está en docs/ y se instala con la app, con acceso en el menú Inicio.
+
+### Importación y lienzo · Hacia v1.0.0-beta.1
+
+- Un modelo importado de ProModel ya se puede simular después de revisarlo. La revisión muestra lo que se convierte, lo que no se pudo leer y lo que falta. Ver [pruebas](docs/PRUEBAS_IMPORTACION.md).
+- Convierte las distribuciones, las reglas, las unidades múltiples y la unidad de tiempo del formato de ProModel. El archivo original no se modifica.
+- De un `.mod` se leen también la duración, en horas si no trae unidad, las réplicas, el acomodo y las figuras, que se cambian por las más parecidas de la app.
+- Al importar un `.txt` se anotan las secciones que no se leyeron.
+- Precisión del reloj en Simulación, como la de ProModel. Se lee del `.mod` y se guarda con el modelo. «Exacto», lo normal, no cambia ningún resultado. Esquema 18, con migración automática. Ver [pruebas](docs/PRUEBAS_IMPORTACION.md).
+- Con varias réplicas, Resultados muestra promedios por réplica, como ProModel, en lugar de sumas. El cuadro de indicadores tiene los mismos campos que el de ProModel y destaca Total salidas. También cambian los indicadores del CSV y la hoja Resumen de Excel.
+- Tiempo en operación promedio de cada entidad, sin esperas ni traslados. El costo aparece con «—» porque todavía no se calcula.
+- El tiempo medio se muestra también en días cuando pasa de 24 horas.
+- Con Seleccionar activo, ocho puntos cambian el tamaño de la locación o decoración elegida. Shift conserva la proporción.
+
 ### Ejecutable e instalador · Hacia v1.0.0-beta.1
 
 - ProModelNext.exe abre sin Python ni PowerShell. La carpeta Empaquetado sigue la estructura de TecNet Finder. Ver [pruebas](docs/PRUEBAS_EJECUTABLE.md).

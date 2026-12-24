@@ -53,6 +53,7 @@ def test_self_check(tmp_path):
     assert data["figuras"] == data["figuras_esperadas"] == 96 and data["secciones"] == 14
     assert data["espanol"] and data["jpeg"] and data["conexion_segura"]
     assert data["simulaciones"][MODELO.name][:2] == [80, 68]
+    assert data["manual"]["faltan"] == [] and data["manual"]["capitulos"] > 15
     assert "Error" in data["simulaciones"]["no.pmnext"]
 
 
@@ -65,11 +66,12 @@ def test_self_check_writes_the_error(tmp_path, monkeypatch):
 
 
 GOOD = dict(version="1", empaquetado=True, figuras=96, figuras_esperadas=96, secciones=14, espanol=True, jpeg=True,
-            conexion_segura=True, simulaciones={"A": [1, 1, 2, "0.5"]})
+            conexion_segura=True, manual={"capitulos": 21, "faltan": []}, simulaciones={"A": [1, 1, 2, "0.5"]})
 
 
 @pytest.mark.parametrize("change", [dict(figuras=95), dict(empaquetado=False), dict(espanol=False), dict(conexion_segura=False),
-                                    dict(simulaciones={"A": [1, 1, 2, "0.50000000000000011"]}), dict(simulaciones={}), dict(version="2")])
+                                    dict(simulaciones={"A": [1, 1, 2, "0.50000000000000011"]}), dict(simulaciones={}), dict(version="2"),
+                                    dict(manual={"capitulos": 21, "faltan": ["img/redes.png"]}), dict(manual={"capitulos": 0, "faltan": []})])
 def test_build_rejects_differences(change):
     compare = script("comprobar").diferencias
     source = {**GOOD, "empaquetado": False}

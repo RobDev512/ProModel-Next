@@ -7,6 +7,7 @@ from .distribuciones import Distribucion
 from .agenda import Evento, Motor, LimiteEventos
 from .interbloqueos import Vigilante, describir
 from .instrucciones import compilar
+from ..models.reloj import minutos as minutos_reloj
 from ..models.redes import camino, recorrido, red_citada
 from ..models import moviles as movilidad
 from .flota import Flota
@@ -379,7 +380,7 @@ class Cancelada(Exception):
 
 def validar(proyecto):
     if proyecto.importacion_parcial:
-        raise ValueError("La importación parcial requiere revisión antes de simular.")
+        raise ValueError("La importación parcial requiere revisión antes de simular. Usa Archivo › Revisar importación.")
     return _compilar(proyecto)
 
 
@@ -402,8 +403,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     if type(limite) is not int or limite < 1:
         raise ValueError("El límite debe ser entero positivo.")
     capacidad, rutas, fuentes = _compilar(proyecto)
-    motor = Motor(semilla)
-    por_tipo = {e["nombre"]: dict(generadas=0, salidas=0, medidas=0, tiempo=0.0)
+    motor = Motor(semilla, minutos_reloj(proyecto.precision_reloj))
+    por_tipo = {e["nombre"]: dict(generadas=0, salidas=0, medidas=0, tiempo=0.0, operacion=0.0)
                 for e in proyecto.entidades}
 
     def comprobar():
@@ -420,6 +421,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     variables = [Variable(d, calentamiento) for d in proyecto.variables.values()]
     iniciales = [d["inicial"] for d in proyecto.atributos.values()]
     atributos = {}
+    trabajado = {}  # Minutos en operación de cada pieza, sin esperas ni bloqueos.
     contexto = Contexto(variables, motor, ocupadas)
 
     def calcular(expresion, metodo, nombre, uid, *datos):
@@ -434,8 +436,14 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
 
     def sortear(parametros, nombre, uid=None, positivo=False):
         if isinstance(parametros[1], Expresion):
-            return calcular(parametros[1], "duracion", nombre, uid, positivo)
-        return muestra_tiempo(parametros,motor.flujo(nombre)) if parametros[1] else parametros[0]
+            return motor.redondear(calcular(parametros[1], "duracion", nombre, uid, positivo))
+        if parametros[1]:
+            return motor.redondear(muestra_tiempo(parametros,motor.flujo(nombre)))
+        demora = motor.redondear(parametros[0])
+        if positivo and not demora:
+            raise ValueError(f"Un tiempo de {parametros[0]:.4g} min es menor que el paso del reloj, {motor.precision:.4g} min. "
+                             "Elige un reloj más preciso en Simulación.")
+        return demora
 
     def saltar(paso, pc, nombre, uid):
         """Siguiente paso después de un IF o un salto."""
@@ -574,6 +582,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 continue
             if cmd == "WAIT":
                 demora = sortear(valor, f"servicio:{entidad}:{destino}", uid)
+                trabajado[uid] = trabajado.get(uid, 0.0) + demora
                 aviso = ("fin", datos) if pc==len(pasos) else ("continuar", (datos,pc))
                 if demora and destino in paros.puestos:
                     paros.trabajar(destino, demora, *aviso)
@@ -607,6 +616,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
 
     def salir(salida, inicio, uid):
         atributos.pop(uid, None)
+        operado = trabajado.pop(uid, 0.0)
         nonlocal salidas, medidas, tiempo_total
         salidas += 1
         if series:
@@ -616,6 +626,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             medidas += 1
             por_tipo[salida]["medidas"] += 1
             por_tipo[salida]["tiempo"] += motor.reloj - inicio
+            por_tipo[salida]["operacion"] += operado
             tiempo_total += motor.reloj - inicio
 
     def transferir(origen, entrada, inicio, uid, ruta):

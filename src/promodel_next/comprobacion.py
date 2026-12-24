@@ -1,5 +1,6 @@
 """Autorrevisión: comprueba que el ejecutable trae todo y simula igual que el código fuente."""
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -8,9 +9,11 @@ from PySide6.QtGui import QImage
 from PySide6.QtNetwork import QSslSocket
 
 from . import APP_VERSION
+from .io import manual
 from .io.project_file import load_project
 from .motor.simulador import simular
 from .ui.main_window import MainWindow
+from .ui.manual import imagen
 from .ui.widgets.gallery import GROUPS, ROOT
 
 
@@ -32,6 +35,20 @@ def lee_jpeg():
     return imagen.save(salida, "JPG") and not QImage.fromData(datos, "JPG").isNull()
 
 
+def revisar_manual():
+    """Capítulos, imágenes y ejemplos del manual que de verdad se pueden abrir."""
+    texto = manual.leer()
+    imagenes = re.findall(r"\]\((img/[^)]+)\)", texto)
+    ejemplos = sorted(set(re.findall(r"\(ejemplo:(\w+)\)", texto)))
+    faltan = [i for i in imagenes if imagen(i, False).isNull() or imagen(i, True).isNull()]
+    for nombre in ejemplos:
+        try:
+            load_project(manual.ejemplo(nombre))
+        except Exception:
+            faltan.append(nombre)
+    return {"capitulos": len(manual.capitulos(texto)), "imagenes": len(imagenes), "ejemplos": len(ejemplos), "faltan": faltan}
+
+
 def revisar(modelos):
     figuras = [clave for grupo in GROUPS.values() for clave in grupo]
     ventana = MainWindow()
@@ -43,6 +60,7 @@ def revisar(modelos):
         "figuras": sum((ROOT/f"{clave}.svg").is_file() for clave in figuras),
         "figuras_esperadas": len(figuras),
         "secciones": secciones,
+        "manual": revisar_manual(),
         "espanol": QCoreApplication.translate("QPlatformTheme", "Discard") == "Descartar",
         "jpeg": bool(lee_jpeg()),
         "conexion_segura": QSslSocket.supportsSsl(),

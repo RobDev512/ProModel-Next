@@ -2,6 +2,7 @@
 import argparse
 import json
 import re
+import struct
 from pathlib import Path
 from .binary_reader import Reader, FormatError
 
@@ -27,13 +28,35 @@ def ref(items, index):
     check(1 <= index <= len(items), f'Referencia fuera de rango: {index}')
     return items[index-1]['nombre']
 
+def clock_precision(r):
+    """Precisión del reloj. Solo se conoce la de 0.001, con cualquiera de las cuatro unidades."""
+    try:
+        _, a, b, unit, _ = (r.u16() for _ in range(5))
+    except FormatError:
+        return ''
+    if (a, b) != (2, 4) or not 1 <= unit <= 4:
+        return ''
+    return '0.001 '+('segundo', 'minuto', 'hora', 'día')[unit-1]
+
+def graphic(data, pos):
+    """Número de figura y punto de un gráfico de biblioteca, o (0, None) si es de otro tipo."""
+    try:
+        kind, _, visible = struct.unpack_from('<3H', data, pos)
+        number, _, _, x, y = struct.unpack_from('<H4i', data, pos+18)
+    except struct.error:
+        return 0, None
+    if kind != 1 or visible != 1 or not 1 <= number <= 999 or max(abs(x), abs(y)) > 100000:
+        return 0, None
+    return number, (x, y)
+
 def read_locations(r, n):
     result = []
     for idx in range(n):
         start = r.pos
         label = name(r)
         r.require(bytes(12))
-        r.skip(18)  # Bloque gráfico inicial no interpretado.
+        figure, point = graphic(r.data, r.pos)
+        r.skip(18)  # Tipo, cantidad de gráficos y dimensiones.
         # La parte gráfica tiene tamaño variable. Buscar un final de registro
         # con capacidad válida, patrón observado e índice consecutivo.
         tail = LOC_TAIL + idx.to_bytes(2, 'little')
@@ -54,7 +77,7 @@ def read_locations(r, n):
             pos = r.data.find(tail,pos+1)
         check(len(candidates)==1, f'Final ambiguo de locación {label}: {len(candidates)} candidatos')
         capacity, offset, r.pos = candidates[0]
-        result.append(dict(nombre=label, capacidad=capacity, offset=start, offset_capacidad=offset))
+        result.append(dict(nombre=label, capacidad=capacity, figura=figure, posicion=point, offset=start, offset_capacidad=offset))
     return result
 
 def parse(data):
@@ -67,6 +90,9 @@ def parse(data):
     r.string()  # Ruta de resultados (no exportar por privacidad).
     graphics = r.string()
     check(graphics.lower().endswith('.glb'), 'Biblioteca gráfica no reconocida')
+    options = Reader(data, r.pos)
+    replicas = options.string()
+    clock = clock_precision(options)
     r.skip(112)
     baseline = r.string()
     check(baseline.startswith('Baseline'), 'Escenario base no reconocido')
@@ -78,11 +104,12 @@ def parse(data):
         r.skip(6)
         speed = r.string()
         check(bool(re.fullmatch(r'\d+(?:\.\d+)?',speed)), 'Velocidad no reconocida')
+        figure = graphic(r.data, r.pos)[0]
         r.skip(40)
         dimensions = [r.string(),r.string()]
         check(all(re.fullmatch(r'\d+(?:\.\d+)?',s) for s in dimensions),'Dimensiones no reconocidas')
         r.skip(12)
-        entities.append(dict(nombre=label, velocidad=speed, offset=start))
+        entities.append(dict(nombre=label, velocidad=speed, figura=figure, offset=start))
     locations = read_locations(r,count(r,'locaciones'))
     arrivals = []
     for _ in range(count(r,'arribos')):
@@ -144,7 +171,7 @@ def parse(data):
                 next_entity = prefix
         processes.append(dict(entidad=entity,locacion=location,operacion=operation,salida=output,destino=destination,movimiento=movement, cantidad_ruta=quantity,offset=start))
     check(r.data[r.pos:r.pos+4] == SIGNATURE, 'No se encontró la marca esperada al final de los procesos')
-    return dict(registros_vacios_omitidos=ignored_empty, formato='promodel-next-mod-experimental', estado='parcial_no_ejecutable', duracion_texto=duration, entidades=entities,locaciones=locations,arribos=arrivals,procesos=processes, bytes_finales_no_interpretados=len(data)-r.pos, advertencias=['Perfil observado de ProModel 2016; no es compatibilidad general.', 'Bloques gráficos, estadísticas, reglas completas, opciones y lógica avanzada no interpretados. No usar como modelo ejecutable.'])
+    return dict(registros_vacios_omitidos=ignored_empty, formato='promodel-next-mod-experimental', estado='parcial_no_ejecutable', duracion_texto=duration, replicas=replicas, reloj=clock, biblioteca=re.split(r'[\\/]', graphics)[-1], entidades=entities,locaciones=locations,arribos=arrivals,procesos=processes, bytes_finales_no_interpretados=len(data)-r.pos, advertencias=['Perfil observado de ProModel 2016; no es compatibilidad general.', 'Bloques gráficos, estadísticas, reglas completas, opciones y lógica avanzada no interpretados. No usar como modelo ejecutable.'])
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
