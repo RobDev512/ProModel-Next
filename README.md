@@ -23,7 +23,7 @@ Requiere Windows 10 u 11 de 64 bits.
 
 El instalador no está firmado, así que Windows puede mostrar un aviso. Descárgalo solo desde esta página.
 
-Para empezar, abre **Ayuda › Manual** en la app o el [manual en PDF](docs/Manual%20de%20ProModel%20Next.pdf).
+Para empezar, abre **Ayuda › Manual** en la app, con ejemplos listos para simular, o el [manual en PDF](docs/Manual%20de%20ProModel%20Next.pdf).
 
 ## Estado
 
@@ -41,7 +41,7 @@ python -m src.promodel_next
 python -m pytest tests -q -n auto
 ```
 
-Las muestras de ProModel son privadas. Sin ellas, algunas pruebas de importación se omiten. Para crear el instalador, consulta [docs/PRUEBAS_EJECUTABLE.md](docs/PRUEBAS_EJECUTABLE.md).
+Las muestras de ProModel son privadas. Sin ellas, algunas pruebas de importación se omiten. Para entender el código, agregar funciones o publicar una versión, lee la [guía de desarrollo](docs/DESARROLLO.md). El [plan de versiones](ROADMAP.md) dice qué sigue.
 
 ## Licencia
 

@@ -6,7 +6,6 @@ Un comentario <!-- id: nombre --> antes de un título permite abrir ese capítul
 import hashlib
 import html
 import re
-import sys
 import unicodedata
 from pathlib import Path
 
@@ -14,17 +13,11 @@ CARPETA = Path(__file__).resolve().parents[1]/"ayuda"
 ENLACE = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
 
 
-def carpeta_ejemplos():
-    if getattr(sys, "frozen", False):
-        return Path(sys._MEIPASS)/"examples"
-    return Path(__file__).resolve().parents[3]/"examples"
-
-
 def ejemplo(nombre):
     """Ruta de un ejemplo incluido. El nombre viene de un enlace del manual."""
     if not re.fullmatch(r"\w+", nombre):
         raise ValueError("Ejemplo inválido.")
-    return carpeta_ejemplos()/f"{nombre}.pmnext"
+    return CARPETA/"ejemplos"/f"{nombre}.pmnext"
 
 
 def leer():

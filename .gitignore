@@ -4,9 +4,10 @@ __pycache__/
 .pytest_cache/
 build/
 dist/
-research/promodel/installer/
-research/promodel/original/
-research/promodel/extracted/
-research/promodel/samples/
-research/promodel/exports/
-research/promodel/analysis/
+
+# Archivos de ProModel: son privados y no se publican.
+tests/muestras/
+research/
+*.mod
+*.sft
+*.pmcal

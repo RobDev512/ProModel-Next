@@ -13,7 +13,6 @@ from src.promodel_next.models.project import Project
 from src.promodel_next.motor.simulador import programa, simular, _tiempo, _unidad
 from src.promodel_next.motor.expresiones import Simbolos
 from src.promodel_next.ui.manual import SECCIONES, ManualWindow, imagen, write_pdf
-from test_motor03 import window
 
 TEXTO = manual.leer()
 CAPITULOS = manual.capitulos(TEXTO)
@@ -212,7 +211,7 @@ def test_pdf(help_window, tmp_path, monkeypatch):
 
 
 def test_saved_pdf_matches_the_text():
-    """docs/ guarda el manual en PDF. Si falla, ejecuta python scripts/capturas_manual.py."""
+    """docs/ guarda el manual en PDF. Si falla, ejecuta python Empaquetado/capturas_manual.py."""
     from pathlib import Path
     from src.promodel_next import APP_VERSION
     data = (Path(__file__).resolve().parents[1]/"docs/Manual de ProModel Next.pdf").read_bytes()

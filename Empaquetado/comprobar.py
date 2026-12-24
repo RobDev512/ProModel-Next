@@ -52,7 +52,7 @@ def main():
     programa = Path(sys.argv[1]).resolve()
     if not programa.is_file():
         sys.exit(f"No existe {programa}")
-    modelos = sorted((RAIZ/"examples").glob("*.pmnext"))
+    modelos = sorted((RAIZ/"src/promodel_next/ayuda/ejemplos").glob("*.pmnext"))
     with tempfile.TemporaryDirectory(prefix="ProModelNext_") as carpeta:
         fuente = informe([sys.executable, str(RAIZ/"principal.py")], Path(carpeta)/"fuente.json", modelos)
         empaquetado = informe([str(programa)], Path(carpeta)/"ejecutable.json", modelos)

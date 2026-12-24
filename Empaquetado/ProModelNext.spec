@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Se ejecuta con PyInstaller desde la raíz del proyecto. Ver docs/PRUEBAS_EJECUTABLE.md.
+# Se ejecuta con PyInstaller desde la raíz del proyecto. Ver docs/EMPAQUETADO.md.
 
 import re
 from pathlib import Path
@@ -14,7 +14,7 @@ ejemplos = sorted(set(re.findall(r"\(ejemplo:(\w+)\)", manual)))
 datos = [
     (str(paquete / "ayuda" / "manual.md"), "src/promodel_next/ayuda"),
     (str(paquete / "ayuda" / "img" / "*.png"), "src/promodel_next/ayuda/img"),
-    *((str(raiz_proyecto / "examples" / f"{nombre}.pmnext"), "examples") for nombre in ejemplos),
+    *((str(paquete / "ayuda" / "ejemplos" / f"{nombre}.pmnext"), "src/promodel_next/ayuda/ejemplos") for nombre in ejemplos),
     (str(paquete / "ui" / "figures" / "*.svg"), "src/promodel_next/ui/figures"),
     (str(raiz_proyecto / "Empaquetado" / "AvisosTerceros"), "AvisosTerceros"),
 ]
@@ -80,7 +80,7 @@ ejecutable = EXE(
     strip=False,
     upx=False,
     console=False,
-    icon=str(raiz_proyecto / "assets" / "icons" / "ProModelNext.ico"),
+    icon=str(raiz_proyecto / "Empaquetado" / "ProModelNext.ico"),
     version=str(raiz_proyecto / "Empaquetado" / "version_info.txt"),
 )
 

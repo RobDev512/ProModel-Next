@@ -3,16 +3,12 @@
 El formato no está publicado: se dedujo comparando cada archivo con su exportación de texto. Por
 eso cada valor inesperado detiene la lectura con FormatError, en lugar de adivinar.
 """
-import argparse
 from datetime import date
-import json
 import re
 import struct
-from pathlib import Path
 from .binary_reader import Reader, FormatError
 
 SIGNATURE = bytes.fromhex('88 AF 67 42')
-ROOT = Path(__file__).resolve().parent.parent
 VARIABLE_GRAPHIC = 97
 RESOURCE_GRAPHIC = 48
 RESOURCE_TAIL = re.compile(rb'[\x01-\x04]\x00[\x00-\x04]\x00([\x00\x01])[\x00\x01]\x00{8}')
@@ -407,27 +403,3 @@ def parse(data):
                 biblioteca=re.split(r'[\\/]', graphics)[-1], entidades=entities, locaciones=locations, arribos=arrivals, procesos=processes,
                 redes=paths, interfaces=interfaces, recursos=resources, variables=variables, atributos=attributes,
                 paros=stops, turnos=shifts, calendarios=calendars, bytes_finales_no_interpretados=len(data)-r.pos)
-
-def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('files',nargs='*',type=Path)
-    parser.add_argument('--output',type=Path,default=ROOT/'analysis'/'mod_binary')
-    args=parser.parse_args()
-    files=args.files or sorted(p for p in (ROOT/'samples').rglob('*') if p.is_file() and p.suffix.lower()=='.mod')
-    if not files:
-        print('No se encontraron muestras MOD.');return 1
-    args.output.mkdir(parents=True,exist_ok=True)
-    ok=0
-    for path in files:
-        try:
-            model=parse(path.read_bytes());model['origen']=path.name
-            target=args.output/(path.stem+'_binary.json')
-            target.write_text(json.dumps(model,ensure_ascii=False,indent=2),encoding='utf-8')
-            print(f'OK {path.name}: {len(model["entidades"])} entidades, {len(model["locaciones"])} locaciones, {len(model["arribos"])} arribos, {len(model["procesos"])} procesos (parcial)');ok+=1
-        except (OSError,FormatError) as exc:
-            print(f'NO COMPATIBLE {path.name}: {exc}')
-    print(f'Resumen: {ok}/{len(files)} analizados; {len(files)-ok} no compatibles.');return int(ok!=len(files))
-
-if __name__=='__main__':
-    raise SystemExit(main())
-

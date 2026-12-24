@@ -14,10 +14,9 @@ from src.promodel_next import APP_VERSION
 from src.promodel_next.__main__ import arguments
 from src.promodel_next.comprobacion import escribir
 from src.promodel_next.io.versiones import REPOSITORIO, instalador
-from test_motor03 import window
 
 ROOT = Path(__file__).resolve().parents[1]
-MODELO = ROOT/"examples/Montacargas.pmnext"
+MODELO = ROOT/"src/promodel_next/ayuda/ejemplos/Montacargas.pmnext"
 
 
 def script(name):
@@ -80,7 +79,7 @@ def test_build_rejects_differences(change):
 
 
 def test_icon():
-    data = (ROOT/"assets/icons/ProModelNext.ico").read_bytes()
+    data = (ROOT/"Empaquetado/ProModelNext.ico").read_bytes()
     kind, count = struct.unpack("<HH", data[2:6])
     sides = []
     for i in range(count):

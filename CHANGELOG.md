@@ -16,6 +16,12 @@ Correcciones al revisar beta.2 con miles de acciones al azar. Los resultados de 
 - Los conteos concuerdan: «1 registro», «1 réplica».
 - Las descripciones de los ejemplos ya no mencionan nombres internos.
 
+Orden del proyecto. La app no cambia.
+
+- La raíz tiene cuatro carpetas: docs, Empaquetado, src y tests. Las pruebas se nombran por tema y docs separa lo vigente del historial. Ver [historial](docs/historial/LEEME.md).
+- Nueva [guía de desarrollo](docs/DESARROLLO.md). El plan de versiones se resumió.
+- Se retiraron las herramientas de investigación y el código sin uso.
+
 ## [1.0.0-beta.2] - 2026-12-24
 
 Preparación para publicar. Sin funciones nuevas. Ver [notas de la versión](docs/versions/v1.0.0-beta.2.md).
@@ -30,7 +36,7 @@ Primera beta: ejecutable, instalador, manual e importación de ProModel. Ver [no
 
 ### Importación completa de ProModel
 
-- Un `.mod` o un `.txt` de ProModel 2016 trae ahora recursos fijos y móviles, redes con sus accesos, variables, atributos, fallas por reloj, turnos `.sft` y procesos con varias rutas. Ver [pruebas](docs/PRUEBAS_IMPORTACION.md).
+- Un `.mod` o un `.txt` de ProModel 2016 trae ahora recursos fijos y móviles, redes con sus accesos, variables, atributos, fallas por reloj, turnos `.sft` y procesos con varias rutas. Ver [pruebas](docs/IMPORTACION.md).
 - Convierte la entidad ALL, las variables locales, `RAND` y las reglas de ruta. Quita las instrucciones que solo muestran algo, como GRAPHIC y DISPLAY, y lo avisa.
 - Si un `.mod` no se puede leer, usa el `.txt` del mismo nombre o explica cómo exportarlo.
 - Reglas de ruta nuevas: TURN, RANDOM, MOST, LU, e IF con ELSE.
@@ -42,7 +48,7 @@ Primera beta: ejecutable, instalador, manual e importación de ProModel. Ver [no
 
 ### Manual
 
-- Ayuda › Manual, sin internet. F1 lo abre en el capítulo de la sección actual. Ver [pruebas](docs/PRUEBAS_MANUAL.md).
+- Ayuda › Manual, sin internet. F1 lo abre en el capítulo de la sección actual. Ver [pruebas](docs/historial/PRUEBAS_MANUAL.md).
 - Índice, búsqueda sin distinguir acentos y capturas en el tema de la app.
 - Guardar en PDF, con índice y número de página, desde el mismo texto.
 - Los ejemplos vienen con el programa y se abren como copia desde el manual.
@@ -56,11 +62,11 @@ Primera beta: ejecutable, instalador, manual e importación de ProModel. Ver [no
 
 ### Importación y lienzo
 
-- Un modelo importado de ProModel ya se puede simular después de revisarlo. La revisión muestra lo que se convierte, lo que no se pudo leer y lo que falta. Ver [pruebas](docs/PRUEBAS_IMPORTACION.md).
+- Un modelo importado de ProModel ya se puede simular después de revisarlo. La revisión muestra lo que se convierte, lo que no se pudo leer y lo que falta. Ver [pruebas](docs/IMPORTACION.md).
 - Convierte las distribuciones, las reglas, las unidades múltiples y la unidad de tiempo del formato de ProModel. El archivo original no se modifica.
 - De un `.mod` se leen también la duración, en horas si no trae unidad, las réplicas, el acomodo y las figuras, que se cambian por las más parecidas de la app.
 - Al importar un `.txt` se anotan las secciones que no se leyeron.
-- Precisión del reloj en Simulación, como la de ProModel. Se lee del `.mod` y se guarda con el modelo. «Exacto», lo normal, no cambia ningún resultado. Esquema 18, con migración automática. Ver [pruebas](docs/PRUEBAS_IMPORTACION.md).
+- Precisión del reloj en Simulación, como la de ProModel. Se lee del `.mod` y se guarda con el modelo. «Exacto», lo normal, no cambia ningún resultado. Esquema 18, con migración automática. Ver [pruebas](docs/IMPORTACION.md).
 - Con varias réplicas, Resultados muestra promedios por réplica, como ProModel, en lugar de sumas. El cuadro de indicadores tiene los mismos campos que el de ProModel y destaca Total salidas. También cambian los indicadores del CSV y la hoja Resumen de Excel.
 - Tiempo en operación promedio de cada entidad, sin esperas ni traslados. El costo aparece con «—» porque todavía no se calcula.
 - El tiempo medio se muestra también en días cuando pasa de 24 horas.
@@ -68,7 +74,7 @@ Primera beta: ejecutable, instalador, manual e importación de ProModel. Ver [no
 
 ### Ejecutable e instalador
 
-- ProModelNext.exe abre sin Python ni PowerShell. La carpeta Empaquetado sigue la estructura de TecNet Finder. Ver [pruebas](docs/PRUEBAS_EJECUTABLE.md).
+- ProModelNext.exe abre sin Python ni PowerShell. La carpeta Empaquetado sigue la estructura de TecNet Finder. Ver [pruebas](docs/EMPAQUETADO.md).
 - Instalador por usuario, sin permisos de administrador, con acceso directo y apertura de archivos .pmnext con doble clic.
 - Autorrevisión que compara el ejecutable con el código fuente y rechaza cualquier diferencia de resultados.
 - Icono propio, visible sobre fondos claros y oscuros.
@@ -649,52 +655,6 @@ El esquema era 6 hasta VB15; VB16 lo eleva a 7. La versión visible sigue en 0.1
 
 ---
 
-## Política de versiones
-
-ProModel Next utilizará un sistema de versiones progresivo.
-
-### Pre-Alpha
-
-Construcción de las bases técnicas, arquitectónicas y visuales.
-Desarrollo experimental de funcionalidades.
-
-### Alpha
-
-Implementación progresiva de las funcionalidades principales
-del simulador.
-
-### Beta
-
-Validación integral, corrección de errores, optimización
-y pruebas de compatibilidad.
-
-### Release Candidate (RC)
-
-Preparación de versiones candidatas para el lanzamiento oficial.
-
-### Stable Release
-
-Versiones estables destinadas a distribución pública.
-
-La primera versión pública oficial será:
-
-**ProModel Next v1.0.0**
-
----
-
-## Documentación general
-
-- [Roadmap de desarrollo](docs/ROADMAP.md)
-- [Especificación experimental MOD](research/promodel/specifications/MOD_FORMAT.md)
-- [Historial detallado de versiones](docs/versions/)
-
-## Consideraciones
-
-ProModel Next es un proyecto independiente de simulación
-de eventos discretos.
-
-No constituye una actualización oficial de ProModel.
-
-La compatibilidad con formatos externos se desarrolla
-progresivamente mediante investigación, experimentación
-y validación de modelos.
+- [Plan de versiones](ROADMAP.md)
+- [Guía de desarrollo](docs/DESARROLLO.md)
+- [Notas de cada versión](docs/versions/)

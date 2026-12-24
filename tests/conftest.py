@@ -63,6 +63,20 @@ def isolated_settings(tmp_path_factory):
     main_window.QSettings = original
 
 
+@pytest.fixture
+def window():
+    """La app con el ejemplo PrensaFIFO abierto."""
+    from src.promodel_next.io.project_file import load_project
+    from src.promodel_next.ui.main_window import MainWindow
+    app = QApplication.instance() or QApplication([])
+    w = MainWindow()
+    w.set_project(load_project(Path(__file__).resolve().parents[1]/"src/promodel_next/ayuda/ejemplos/PrensaFIFO.pmnext"))
+    yield w
+    w.deleteLater()
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    app.processEvents()
+
+
 @pytest.fixture(scope="session", autouse=True)
 def qt_lifetime():
     yield
