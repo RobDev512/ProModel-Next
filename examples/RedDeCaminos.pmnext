@@ -3,7 +3,7 @@
     "version_esquema": 13,
     "proyecto": {
         "nombre": "Taller · Redes de caminos",
-        "descripcion": "Demuestra Motor 16. Las piezas viajan por pasillos con MOVE ON. Los dos pasillos largos son de un solo sentido y el último tramo hacia Ensamble se recorre al 50 % de la velocidad.",
+        "descripcion": "Las piezas viajan por pasillos con MOVE ON. Los dos pasillos largos son de un solo sentido y el último tramo hacia Ensamble se recorre al 50 % de la velocidad.",
         "unidades_tiempo": "Minutos",
         "unidades_distancia": "Pies",
         "duracion": null,

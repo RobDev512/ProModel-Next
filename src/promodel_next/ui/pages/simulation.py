@@ -15,6 +15,7 @@ from ..carpetas import en_carpeta
 from .playback import Activity, next_time, FRAME_MS, FrameClock, Trace, Replay, Stage, Speed, day_time, play_state, make_icon
 from PySide6.QtWidgets import QMessageBox, QFileDialog, QFrame
 from .dashboard import Dashboard
+from ..textos import contar
 from .report import conteo, media, texto
 from .visual_controls import Switch
 from ..widgets.gallery import Selector
@@ -691,7 +692,7 @@ class ResultsPage(QWidget):
         rows = job.rows
         self.series.load(job)
         self.caption.setText(f"{job.label}   ·   {job.project.nombre}   ·   {job.minutes:g} min   ·   "
-                             f"Calentamiento {job.warm:g} min   ·   {job.count} réplica(s)   ·   "
+                             f"Calentamiento {job.warm:g} min   ·   {contar(job.count, 'réplica', 'réplicas')}   ·   "
                              f"Semilla inicial {job.seed}"
                              + (f"   ·   Reloj {nombre_reloj(job.project.precision_reloj)}" if job.project.precision_reloj else ""))
         # Con varias réplicas todo se muestra en promedio por réplica, como en ProModel.

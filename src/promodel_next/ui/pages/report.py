@@ -113,10 +113,19 @@ class Indicators(QTableWidget):
             header.setSectionResizeMode(j, QHeaderView.Stretch if stretch else QHeaderView.ResizeToContents)
 
 
-class Report(QWidget):
+class Report(QScrollArea):
+    """Resumen de la corrida. En ventanas bajas se desplaza en lugar de cortar el cuadro."""
+
     def __init__(self):
         super().__init__()
-        grid = QGridLayout(self)
+        self.setObjectName("report")
+        self.setStyleSheet("QScrollArea#report{border:0;background:transparent}")
+        self.setWidgetResizable(True)
+        body = QWidget()
+        self.setWidget(body)
+        self.viewport().setAutoFillBackground(False)
+        body.setAutoFillBackground(False)
+        grid = QGridLayout(body)
         grid.setContentsMargins(0,0,0,0)
         grid.setSpacing(10)
         self.table = Indicators(0,6)

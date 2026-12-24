@@ -3,7 +3,7 @@
     "version_esquema": 11,
     "proyecto": {
         "nombre": "Interbloqueo · Torno y fresa",
-        "descripcion": "Demuestra el diagnóstico de Motor 13. El 10 % de las piezas vuelve de la fresa al torno y cada máquina admite una sola pieza, así que tarde o temprano cada una espera a la otra. Aumentar la capacidad solo lo retrasa. Para corregirlo, cambia el destino del retrabajo de Torno a Fila.",
+        "descripcion": "Demuestra el diagnóstico de interbloqueos. El 10 % de las piezas vuelve de la fresa al torno y cada máquina admite una sola pieza, así que tarde o temprano cada una espera a la otra. Aumentar la capacidad solo lo retrasa. Para corregirlo, cambia el destino del retrabajo de Torno a Fila.",
         "unidades_tiempo": "Minutos",
         "unidades_distancia": "Pies",
         "duracion": null,

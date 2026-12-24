@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
 from ..widgets.composer import artwork, render_card, paint_card_texts, label_width, on_resize_handle
 from ..widgets.gallery import Symbols, Gallery, Selector, symbol, MIME, FIGURES, GROUPS, assign
 from PySide6.QtCore import QEvent, QSize, QMimeData
+from ..textos import contar
 from ...models.graphics import (TOOLS, place, item_at, hit_box, on_region_border,
     LABEL_TEXT_LIMIT, item_extent, resize, card_size, resized_card, figure_center, figure_scale)
 from copy import deepcopy
@@ -2135,9 +2136,9 @@ class WorkspacePage(QWidget):
             )
 
         self.summary.setText(
-            f"{len(project.locaciones)} locaciones | "
-            f"{len(project.arribos)} arribos | "
-            f"{len(routes)} conexiones de proceso"
+            f"{contar(len(project.locaciones), 'locación', 'locaciones')} | "
+            f"{contar(len(project.arribos), 'arribo', 'arribos')} | "
+            f"{contar(len(routes), 'conexión', 'conexiones')} de proceso"
         )
 
         note = (

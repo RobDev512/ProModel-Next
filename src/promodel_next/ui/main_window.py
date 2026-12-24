@@ -1096,6 +1096,8 @@ class MainWindow(FramelessMainWindow):
 
         if self.project is None:
             return
+        if not name.strip():
+            name = self.project.nombre  # Sin nombre no se podría guardar ni recuperar.
 
         if (
             self.project.nombre == name

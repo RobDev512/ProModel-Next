@@ -3,7 +3,7 @@
     "version_esquema": 15,
     "proyecto": {
         "nombre": "Taller · Turnos y fallas",
-        "descripcion": "Demuestra Motor 18. Turno matutino con dos descansos, una prensa que falla y un inspector que respeta su horario.",
+        "descripcion": "Turno matutino con dos descansos, una prensa que falla y un inspector que respeta su horario.",
         "unidades_tiempo": "Minutos",
         "unidades_distancia": "Pies",
         "duracion": null,

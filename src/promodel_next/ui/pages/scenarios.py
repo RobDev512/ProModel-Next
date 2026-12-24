@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QFileDialog, QFr
                                QLineEdit, QMessageBox, QPushButton, QScrollArea, QStackedWidget, QTableWidget, QVBoxLayout, QWidget)
 
 from ..carpetas import en_carpeta
+from ..textos import contar
 from ...models import escenarios
 from ...motor.estadistica import comparar, indicadores, resumir
 from ...motor.simulador import por_bloques, validar
@@ -358,7 +359,7 @@ class CompareTab(QWidget):
         self.indicator.blockSignals(False)
         self.indicator.setEnabled(True)
         self.save.setEnabled(True)
-        self.caption.setText(f"{len(job.names)} escenarios   ·   {job.replicas} réplica(s) de {job.minutes:g} min   ·   Calentamiento {job.warm:g} min   ·   "
+        self.caption.setText(f"{contar(len(job.names), 'escenario', 'escenarios')}   ·   {contar(job.replicas, 'réplica', 'réplicas')} de {job.minutes:g} min   ·   Calentamiento {job.warm:g} min   ·   "
                              f"Semilla inicial {job.seed}   ·   Confianza {level} %")
         note = ("Todos usan las mismas semillas, así que la diferencia se mide réplica a réplica. «Sin diferencia clara» significa que el intervalo incluye el cero."
                 if job.replicas > 1 else "Con una sola réplica no se puede calcular un intervalo. Usa al menos 10.")

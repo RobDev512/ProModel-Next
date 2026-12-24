@@ -270,10 +270,10 @@ class Plan(QWidget):
         q.end()
 
 
-def number(text, label):
+def number(text, label, top=1_000_000_000):
     text = text.strip().replace("%", "").replace(",", ".")
-    if not re.fullmatch(r"\d+(?:\.\d+)?", text) or float(text) <= 0:
-        raise ValueError(f"{label}: escribe un número mayor que cero.")
+    if not re.fullmatch(r"\d+(?:\.\d+)?", text) or not 0 < float(text) <= top:
+        raise ValueError(f"{label}: escribe un número mayor que cero, hasta {top:,}.")
     return float(text)
 
 
@@ -585,7 +585,7 @@ class NetworksPage(QWidget):
             return
 
         def action():
-            self.red["escala"] = number(self.scale.text(), "Un cuadro")
+            self.red["escala"] = number(self.scale.text(), "Un cuadro", 10_000)
             redes.remedir(self.red)
         self.scale.blockSignals(True)
         self.attempt(action)
@@ -609,7 +609,7 @@ class NetworksPage(QWidget):
                         t["auto"] = before["auto"]
                         raise
             else:
-                percent = number(text or "100", "Velocidad")
+                percent = number(text or "100", "Velocidad", 10_000)
                 if percent > 1000:
                     raise ValueError("Velocidad: usa hasta 1000 %.")
                 t["factor"] = percent/100

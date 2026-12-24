@@ -3,7 +3,7 @@
     "version_esquema": 12,
     "proyecto": {
         "nombre": "Piezas con peso · Variables y atributos",
-        "descripcion": "Demuestra Motor 14. Cada pieza llega con un Peso propio y la prensa tarda 0.8 minutos por kilo. Las variables cuentan las piezas y los kilos procesados.",
+        "descripcion": "Cada pieza llega con un Peso propio y la prensa tarda 0.8 minutos por kilo. Las variables cuentan las piezas y los kilos procesados.",
         "unidades_tiempo": "Minutos",
         "unidades_distancia": "Pies",
         "duracion": null,

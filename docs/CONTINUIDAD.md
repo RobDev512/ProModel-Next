@@ -2,9 +2,9 @@
 
 Base: d34035b, etiqueta v1.0.0-beta.1. Robert eligió GPLv3 el 24 de diciembre de 2026: LICENSE, README.md, Acerca de, manual y LEEME.txt del instalador. El autor se nombra solo como Robert (RobDev512). Empaquetado/avisos.py genera ComponentesQt.txt y ComponentesPython.txt desde el código fuente oficial; repetirlo al cambiar de versión de Qt o de Python, y revisar MODULOS si la app usa otro módulo. FreeType se usa con la licencia FTL.
 
-Se revisó el historial de Git de las ramas main y feature/visual-builder hasta d34035b: sin muestras de ProModel, instaladores, claves, correos personales ni rutas de usuario. La rama main tiene otra historia y está en VB15: al publicar, elegir feature/visual-builder como rama predeterminada.
+Se revisó el historial de Git de las ramas main y feature/visual-builder hasta d34035b: sin muestras de ProModel, instaladores, claves, correos personales ni rutas de usuario. El repositorio es público y main se unió con feature/visual-builder el 24 de diciembre de 2026, en 03b0eaa. Se trabaja en la rama y se une a main al cerrar cada versión.
 
-Siguiente: release público de beta.2 con su instalador, actualizar desde beta.1 con Ayuda › Buscar actualizaciones, uso real y v1.0.0.
+La actualización de beta.1 a beta.2 desde Ayuda funcionó en Windows. Después se probó la app con acciones al azar y el motor con fórmulas de colas (M/M/1, M/G/1 y M/M/3): ver tests/test_beta3.py y el CHANGELOG. Siguiente: uso real de Robert, correcciones y v1.0.0.
 
 # Importación completa, quinto bloque de v1.0.0-beta.1
 

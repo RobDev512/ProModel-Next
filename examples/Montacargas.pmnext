@@ -3,7 +3,7 @@
     "version_esquema": 14,
     "proyecto": {
         "nombre": "Taller · Montacargas",
-        "descripcion": "Demuestra Motor 17. Dos montacargas van por las piezas, las llevan por los pasillos con MOVE WITH y regresan a su base.",
+        "descripcion": "Dos montacargas van por las piezas, las llevan por los pasillos con MOVE WITH y regresan a su base.",
         "unidades_tiempo": "Minutos",
         "unidades_distancia": "Pies",
         "duracion": null,

@@ -8,6 +8,14 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+Correcciones al revisar beta.2 con miles de acciones al azar. Los resultados de la simulación no cambian.
+
+- Un modelo sin nombre no se podía guardar ni tenía copia de recuperación. Ahora conserva el nombre anterior.
+- La escala de una red aceptaba números enormes que después impedían guardar el modelo. El límite es 10,000.
+- El cuadro de indicadores se cortaba en ventanas bajas. El resumen ahora se desplaza.
+- Los conteos concuerdan: «1 registro», «1 réplica».
+- Las descripciones de los ejemplos ya no mencionan nombres internos.
+
 ## [1.0.0-beta.2] - 2026-12-24
 
 Preparación para publicar. Sin funciones nuevas. Ver [notas de la versión](docs/versions/v1.0.0-beta.2.md).

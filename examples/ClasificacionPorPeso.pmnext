@@ -3,7 +3,7 @@
     "version_esquema": 12,
     "proyecto": {
         "nombre": "Clasificación por peso · Condiciones IF",
-        "descripcion": "Demuestra Motor 15. La prensa tarda 5 minutos con las piezas de más de 4 kilos y 2 minutos con las demás, y las cuenta por separado.",
+        "descripcion": "La prensa tarda 5 minutos con las piezas de más de 4 kilos y 2 minutos con las demás, y las cuenta por separado.",
         "unidades_tiempo": "Minutos",
         "unidades_distancia": "Pies",
         "duracion": null,

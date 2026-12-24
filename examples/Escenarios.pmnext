@@ -3,7 +3,7 @@
     "version_esquema": 16,
     "proyecto": {
         "nombre": "Taller · Escenarios",
-        "descripcion": "Demuestra Motor 19. Compara uno, dos y tres montacargas, y qué pasa si llegan más piezas.",
+        "descripcion": "Compara uno, dos y tres montacargas, y qué pasa si llegan más piezas.",
         "unidades_tiempo": "Minutos",
         "unidades_distancia": "Pies",
         "duracion": null,

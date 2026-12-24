@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
 )
 
+from ..textos import contar
 from ...models.project import CAMPOS_TABLAS
 from ..widgets.composer import artwork
 from ..widgets.gallery import assign, choose, FIGURES, symbol
@@ -210,6 +211,7 @@ class OverviewPage(QWidget):
         layout.addStretch()
 
         self.name.textEdited.connect(self.emit_changes)
+        self.name.editingFinished.connect(self.restore_name)
         self.description.textChanged.connect(self.emit_changes)
 
         self.set_project(None)
@@ -222,6 +224,11 @@ class OverviewPage(QWidget):
                 self.name.text(),
                 self.description.toPlainText(),
             )
+
+    def restore_name(self):
+        """Un nombre vacío no se acepta: al salir del campo vuelve el anterior."""
+        if self.project is not None and not self.name.text().strip():
+            self.name.setText(self.project.nombre)
 
     def set_project(self, project):
 
@@ -280,7 +287,7 @@ class OverviewPage(QWidget):
                 self.duration.setText("No configurada" if active else "—")
 
             self.source.setText(
-                project.archivo_origen or project.origen
+                project.archivo_origen or {"nativo": "Creado en ProModel Next"}.get(project.origen, project.origen)
                 if active else "—"
             )
 
@@ -647,7 +654,7 @@ class TablePage(QWidget):
                 item.setData(Qt.ItemDataRole.UserRole, record["id"])
                 self.table.setItem(row_index, col_index, item)
 
-        self.summary.setText(f"{len(rows)} registros")
+        self.summary.setText(contar(len(rows), "registro", "registros"))
 
         self.table.resizeColumnsToContents()
 
