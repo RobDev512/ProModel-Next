@@ -2,7 +2,7 @@
 
 Pruebas automáticas: tests/test_ejecutable.py. Empaquetado/comprobar.py compara el ejecutable con el código fuente: figuras, traducción, imágenes JPG, conexión segura y la simulación de todos los ejemplos (480 min, semilla 42), con todos los decimales.
 
-Estado: 767 aprobadas y 3 omitidas en Linux. Con Python 3.11 y PyInstaller 6.20.0 para Windows, ejecutados con Wine, el ejecutable dio resultados idénticos en los 17 ejemplos, y el instalador instaló, actualizó y desinstaló. Validado en Windows 11 el 23 de diciembre de 2026: ejecutable idéntico en los 17 ejemplos, instalación, animación, figuras, Nueva ventana, conexión con GitHub, doble clic en un .pmnext, Excel abierto sin avisos y recuperación después de un cierre forzado. En Windows real falta probar la actualización y la desinstalación.
+Estado: 767 aprobadas y 3 omitidas en Linux. Con Python 3.11 y PyInstaller 6.20.0 para Windows, ejecutados con Wine, el ejecutable dio resultados idénticos en los 17 ejemplos, y el instalador instaló, actualizó y desinstaló. Validado en Windows 11 el 23 de diciembre de 2026: ejecutable idéntico en los 17 ejemplos, instalación, animación, figuras, Nueva ventana, conexión con GitHub, doble clic en un .pmnext, Excel abierto sin avisos y recuperación después de un cierre forzado. La actualización y la desinstalación se probaron en Windows el 24 de diciembre de 2026.
 
 ## Archivos
 
@@ -13,6 +13,7 @@ La estructura es la misma de TecNet Finder.
 - Empaquetado/ProModelNext.iss: configuración de Inno Setup.
 - Empaquetado/version_info.txt: datos de versión del ejecutable.
 - Empaquetado/AvisosTerceros: licencias que acompañan al programa.
+- Empaquetado/avisos.py: reúne los avisos de Qt y de Python desde su código fuente.
 - Empaquetado/comprobar.py: comparación con el código fuente.
 
 Al cambiar la versión se cambian también version_info.txt y ProModelNext.iss. Una prueba lo vigila.
@@ -55,4 +56,4 @@ Comprobado el 24 de diciembre de 2026.
 
 - No está firmado: Windows puede mostrar un aviso de SmartScreen y un antivirus puede retenerlo.
 - Comparte preferencias, recientes y copias de recuperación con la versión que se abre desde Python.
-- AvisosTerceros incluye las licencias principales. Antes de publicar falta añadir los avisos de los componentes internos de Qt 6.12.
+- La actualización desde Ayuda necesita un release público; se prueba con beta.2.

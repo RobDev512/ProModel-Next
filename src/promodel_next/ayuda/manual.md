@@ -493,3 +493,9 @@ Todos los resultados son con 480 minutos, sin calentamiento, semilla 42 y una r�
 - Reglas distintas de FIFO, prioridades y varias unidades por locación.
 - Repetir instrucciones con `WHILE` o esperar con `WAIT UNTIL`.
 - Días festivos o turnos que cambian cada semana.
+
+### Licencia
+
+ProModel Next es software libre con licencia GPLv3. Puedes usarlo, modificarlo y compartirlo. Si distribuyes una versión modificada, debe conservar la licencia y ofrecer su código. Se ofrece sin ninguna garantía: comprueba los resultados antes de tomar decisiones importantes.
+
+El texto completo está en `LICENSE.txt`, en la carpeta del programa. Los modelos y resultados que creas son tuyos.

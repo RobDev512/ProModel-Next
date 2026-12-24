@@ -1,5 +1,5 @@
 ﻿#define MyAppName "ProModel Next"
-#define MyAppVersion "1.0.0-beta.1"
+#define MyAppVersion "1.0.0-beta.2"
 #define MyAppPublisher "RobDev512"
 #define MyAppExeName "ProModelNext.exe"
 
@@ -44,6 +44,7 @@ Type: filesandordirs; Name: "{app}\_internal"
 [Files]
 Source: "{#MyAppFilesDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\docs\Manual de ProModel Next.pdf"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\ProModel Next"; Filename: "{app}\{#MyAppExeName}"

@@ -1,3 +1,11 @@
+# Licencia y publicación, v1.0.0-beta.2
+
+Base: d34035b, etiqueta v1.0.0-beta.1. Robert eligió GPLv3 el 24 de diciembre de 2026: LICENSE, README.md, Acerca de, manual y LEEME.txt del instalador. El autor se nombra solo como Robert (RobDev512). Empaquetado/avisos.py genera ComponentesQt.txt y ComponentesPython.txt desde el código fuente oficial; repetirlo al cambiar de versión de Qt o de Python, y revisar MODULOS si la app usa otro módulo. FreeType se usa con la licencia FTL.
+
+Se revisó el historial de Git de las ramas main y feature/visual-builder hasta d34035b: sin muestras de ProModel, instaladores, claves, correos personales ni rutas de usuario. La rama main tiene otra historia y está en VB15: al publicar, elegir feature/visual-builder como rama predeterminada.
+
+Siguiente: release público de beta.2 con su instalador, actualizar desde beta.1 con Ayuda › Buscar actualizaciones, uso real y v1.0.0.
+
 # Importación completa, quinto bloque de v1.0.0-beta.1
 
 Base: a9162c2. io/importers/texto.py separa las celdas del .txt; mod_parser.py entrega las mismas tablas desde el .mod; tablas.py (Traslado) las pasa al proyecto y logica.py limpia y traduce la lógica. Los avisos del importador son líneas de la descripción que empiezan con «• » y revision.py los muestra. Las reglas y distribuciones se traducen en la revisión; lo demás, al leer. txt_parser.py ya no se usa.

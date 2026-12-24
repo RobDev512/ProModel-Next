@@ -103,3 +103,37 @@ def test_packaging_has_the_same_version():
     name = f"ProModel.Next.{version}.Setup.exe"
     asset = dict(name=name, digest="sha256:"+"a"*64, size=1, browser_download_url=f"https://github.com/{REPOSITORIO}/releases/download/v{version}/{name}")
     assert instalador({"assets": [asset]})["nombre"] == name
+
+
+def test_license_travels_with_the_program(window, monkeypatch):
+    """GPLv3 exige entregar el texto y mostrar el aviso en la app."""
+    text = (ROOT/"LICENSE").read_text(encoding="utf-8")
+    assert "GNU GENERAL PUBLIC LICENSE" in text and "Version 3, 29 June 2007" in text and "END OF TERMS AND CONDITIONS" in text
+    assert 'Source: "..\\LICENSE"' in (ROOT/"Empaquetado/ProModelNext.iss").read_text(encoding="utf-8-sig")
+    assert '"AvisosTerceros"' in (ROOT/"Empaquetado/ProModelNext.spec").read_text(encoding="utf-8")
+    shown = []
+    monkeypatch.setattr("src.promodel_next.ui.main_window.QMessageBox.about", lambda *a: shown.append(a[2]))
+    window.show_about()
+    assert "GPLv3" in shown[0] and "sin ninguna garantía" in shown[0] and REPOSITORIO in shown[0]
+
+
+def test_third_party_notices():
+    folder = ROOT/"Empaquetado/AvisosTerceros"
+    read = lambda name: (folder/name).read_text(encoding="utf-8-sig")
+    guide = read("LEEME.txt")
+    version = re.search(r"PySide6==(\S+)", (ROOT/"requirements.txt").read_text(encoding="utf-8"))[1]
+    assert f"Shiboken6 {version}" in guide, "Al cambiar de Qt hay que repetir Empaquetado/avisos.py."
+    for name in re.findall(r"[\w.-]+\.txt", guide):
+        assert name == "LICENSE.txt" or (folder/name).is_file(), name
+    qt = read("ComponentesQt.txt")
+    for name in ("HarfBuzz-NG", "PCRE2", "LibPNG", "LibJPEG-turbo", "libtiff", "WebP", "Freetype 2", "Data Compression Library", "Texto de FTL", "Texto de Unicode-3.0"):
+        assert name in qt, name
+    assert "OpenSSL" in read("ComponentesPython.txt") and "expat" in read("ComponentesPython.txt")
+
+
+def test_readme_links():
+    from urllib.parse import unquote
+    text = (ROOT/"README.md").read_text(encoding="utf-8")
+    for link in re.findall(r"\]\(([^)]+)\)", text):
+        assert link.startswith(f"https://github.com/{REPOSITORIO}/") or (ROOT/unquote(link)).exists(), link
+    assert f"versions/v{APP_VERSION}.md" in text

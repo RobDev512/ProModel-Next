@@ -1,28 +1,36 @@
-﻿PROMODEL NEXT - AVISOS DE TERCEROS
+﻿PROMODEL NEXT - LICENCIA Y AVISOS
+
+Copyright (C) 2026 Robert (RobDev512)
+
+ProModel Next es software libre. Puedes usarlo, modificarlo y
+compartirlo según la Licencia Pública General de GNU, versión 3.
+Se ofrece SIN NINGUNA GARANTÍA. El texto completo está en
+GPL-3.0-only.txt y en el archivo LICENSE.txt del programa.
+
+El código fuente de cada versión está en:
+https://github.com/RobDev512/ProModel-Next
 
 ProModel Next es un proyecto independiente. No está afiliado
 a ProModel Corporation ni usa su código.
 
-Esta distribución utiliza Qt, PySide6 y Shiboken6 6.12.0.
 
-Los componentes aplicables de Qt se distribuyen conforme
-a sus licencias de código abierto. Se incluyen los textos
-GPLv3 y LGPLv3.
+COMPONENTES DE TERCEROS
 
-Se respetan los derechos de modificación y sustitución
-de las bibliotecas cubiertas y de ingeniería inversa para
-depurar dichas modificaciones, conforme a sus licencias.
+Qt, PySide6 y Shiboken6 6.12.0
+  Se usan bajo la licencia LGPLv3: LGPL-3.0-only.txt.
+  Las bibliotecas son archivos separados y se pueden sustituir.
+  Se permite la ingeniería inversa para depurar esos cambios.
+  Los componentes que llevan dentro están en ComponentesQt.txt.
+  Código fuente:
+  https://download.qt.io/official_releases/qt/6.12/6.12.0/single/
+  https://download.qt.io/official_releases/QtForPython/pyside6/
 
-Fuentes oficiales correspondientes:
+Python 3.11, con OpenSSL, libffi, bzip2, Expat y liblzma
+  CPython-LICENSE.txt y ComponentesPython.txt.
+  liblzma es de dominio público.
 
-Qt 6.12.0:
-https://download.qt.io/official_releases/qt/6.12/6.12.0/single/
+PyInstaller
+  PyInstaller-COPYING.txt. Su excepción permite distribuir el
+  programa empaquetado con otra licencia.
 
-PySide6 y Shiboken6 6.12.0:
-https://download.qt.io/official_releases/QtForPython/pyside6/
-
-Avisos de terceros de Qt:
-https://doc.qt.io/qt-6.12/licenses-used-in-qt.html
-
-También se incluyen las licencias de Python y PyInstaller.
 Los avisos originales conservan su idioma y contenido.

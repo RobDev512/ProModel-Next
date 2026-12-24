@@ -8,6 +8,14 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+## [1.0.0-beta.2] - 2026-12-24
+
+Preparación para publicar. Sin funciones nuevas. Ver [notas de la versión](docs/versions/v1.0.0-beta.2.md).
+
+- Licencia GPLv3 para ProModel Next, visible en Acerca de, el instalador y el manual.
+- Avisos de los componentes que Qt y Python llevan dentro, reunidos por Empaquetado/avisos.py desde su código fuente.
+- README con descripción, instalación y licencia.
+
 ## [1.0.0-beta.1] - 2026-12-24
 
 Primera beta: ejecutable, instalador, manual e importación de ProModel. Ver [notas de la versión](docs/versions/v1.0.0-beta.1.md).

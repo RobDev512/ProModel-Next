@@ -41,6 +41,7 @@ from .widgets.window_chrome import (
     FramelessMainWindow,
     WindowHeader,
 )
+from ..io.versiones import REPOSITORIO
 from ..io.recuperacion import Copia, abrir, descartar, pendientes
 from .pages.project_pages import OverviewPage, TablePage, titulo
 from .pages.workspace_page import WorkspacePage
@@ -1412,5 +1413,8 @@ class MainWindow(FramelessMainWindow):
             f"Versión: {APP_VERSION}\n"
             f"Estado: {APP_STATUS}\n\n"
             "Simulador independiente de eventos discretos.\n"
-            "Proyecto personal desarrollado en Python y PySide6.",
+            "Proyecto personal desarrollado en Python y PySide6.\n\n"
+            "Copyright © 2026 Robert (RobDev512).\n"
+            "Software libre con licencia GPLv3, sin ninguna garantía.\n"
+            f"Código y licencia: github.com/{REPOSITORIO}",
         )

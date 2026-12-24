@@ -17,11 +17,12 @@ VSVersionInfo(
           [
             StringStruct(u'CompanyName', u'RobDev512'),
             StringStruct(u'FileDescription', u'ProModel Next'),
-            StringStruct(u'FileVersion', u'1.0.0-beta.1'),
+            StringStruct(u'FileVersion', u'1.0.0-beta.2'),
+            StringStruct(u'LegalCopyright', u'\xa9 2026 Robert (RobDev512). GPLv3'),
             StringStruct(u'InternalName', u'ProModelNext'),
             StringStruct(u'OriginalFilename', u'ProModelNext.exe'),
             StringStruct(u'ProductName', u'ProModel Next'),
-            StringStruct(u'ProductVersion', u'1.0.0-beta.1')
+            StringStruct(u'ProductVersion', u'1.0.0-beta.2')
           ]
         )
       ]
