@@ -29,7 +29,7 @@ Para empezar, abre **Ayuda › Manual** en la app, con ejemplos listos para simu
 
 Versión estable. Conoce sus [límites](docs/versions/v1.0.0.md) y los [cambios de cada versión](CHANGELOG.md). Los errores se reportan en [Issues](https://github.com/RobDev512/ProModel-Next/issues), con la versión y los pasos para repetirlos.
 
-Previsto para la 1.1: transportadores, subrutinas, agrupar y separar entidades, costos y exportar a MOD.
+Lo que sigue está en el [plan de versiones](ROADMAP.md): avisos de actualización, agrupar entidades, costos, subrutinas, transportadores y exportar a MOD.
 
 ## Ejecutar desde el código
 
