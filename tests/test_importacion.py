@@ -5,6 +5,7 @@ import statistics
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import QStandardPaths
 from PySide6.QtWidgets import QApplication, QFileDialog
 
 from src.promodel_next.io.importers import figuras
@@ -17,7 +18,8 @@ from src.promodel_next.ui.widgets.gallery import FIGURES
 from test_motor03 import window
 
 CARPETA = Path(__file__).resolve().parents[1]/"research"/"promodel"
-MUESTRAS = sorted([*CARPETA.glob("samples/*.mod"), *CARPETA.glob("exports/*.TXT")])
+# E08 usa una distribución propia, que esta app no tiene: se revisa en test_importacion_completa.py.
+MUESTRAS = sorted(r for r in (*CARPETA.glob("samples/*.mod"), *CARPETA.glob("exports/*.TXT")) if not r.name.startswith("E08"))
 
 
 def importado(**cambios):
@@ -118,11 +120,10 @@ def test_unread_sections_are_told():
 @pytest.mark.skipif(not MUESTRAS, reason="Las muestras de ProModel son privadas.")
 @pytest.mark.parametrize("ruta", MUESTRAS, ids=lambda r: r.name)
 def test_real_files_can_run(ruta):
-    # Sin contestar nada, salvo donde el .mod tiene tiempos escritos sin unidad, como wait .5 o E(5).
+    # Sin contestar nada: los dos formatos dicen la unidad de tiempo del modelo.
     p = importar_promodel(ruta)
-    pregunta = ruta.name in ("R11_PrimerArribo.mod", "E03_Red.mod", "E05_Fallas.mod", "E07_Turnos.mod")
-    assert (not p.unidades_tiempo and requiere_unidad(p)) is pregunta
-    r = revisar(p, "Minutos" if pregunta else "")
+    assert p.unidades_tiempo == "Minutos" and p.unidades_distancia == "Pies"
+    r = revisar(p)
     assert r.lista, r.problema
     x = simular(r.proyecto, 1440 if p.turnos else 480, 42)  # Un turno puede empezar horas después.
     assert 0 < x["salidas"] <= x["generadas"]
@@ -305,3 +306,23 @@ def test_import_opens_the_review(window, monkeypatch):
     window.import_project()
     assert len(seen) == 2 and window.run_action.isEnabled()
     window.dirty = False
+
+
+def test_dialogs_start_in_the_last_folder(window, tmp_path, monkeypatch):
+    """Con la app instalada, Windows proponía la carpeta del programa."""
+    from src.promodel_next.ui import carpetas
+    seen = []
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a: (seen.append(a[2]), ("", ""))[1])
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (seen.append(a[2]), ("", ""))[1])
+    monkeypatch.setattr(carpetas, "ultima", None)
+    window.import_project()
+    assert Path(seen[-1]) == Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation))
+    window.remember_folder(tmp_path/"Modelo.mod")
+    window.import_project()
+    assert Path(seen[-1]) == tmp_path.resolve() and window.settings.value("folder") == str(tmp_path.resolve())
+    window.project_path = None
+    window.save_project_as()
+    assert Path(seen[-1]) == tmp_path.resolve()/"Modelo.pmnext"
+    monkeypatch.setattr(carpetas, "ultima", str(tmp_path/"ya no existe"))
+    window.open_project()
+    assert Path(seen[-1]).name != "ya no existe"

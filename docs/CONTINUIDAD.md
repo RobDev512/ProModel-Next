@@ -4,7 +4,9 @@ Base: a9162c2. io/importers/texto.py separa las celdas del .txt; mod_parser.py e
 
 En el motor, el séptimo dato de una ruta es (tipo de regla, condición, asignaciones al salir, asignaciones al llegar). encaminar() ordena los destinos según la regla; sin_ruta guarda a quien no cumple ninguna condición y se revisa después de cada evento. models/movimientos.py separa el traslado de sus asignaciones: usar traslado() antes de interpretar un movimiento y cambiar() para modificarlo.
 
-El .mod se dedujo comparando 20 modelos con su texto; las dos lecturas dan el mismo proyecto. Códigos vistos en los ejemplos de ProModel, sin comprobar con su texto: reglas MOST 2, ALT 8, RANDOM 11 y LU 12, tipo Real 4 y regreso a la base. Todo valor desconocido detiene la lectura. Falta comprobar en ProModel si la frecuencia de una falla por reloj se cuenta desde el inicio o desde el final de la falla anterior; aquí es desde el final.
+El .mod se dedujo comparando 20 modelos con su texto; las dos lecturas dan el mismo proyecto. Códigos vistos en los ejemplos de ProModel, sin comprobar con su texto: reglas MOST 2, ALT 8, RANDOM 11 y LU 12 y tipo Real 4. Todo valor desconocido detiene la lectura.
+
+Comprobado en ProModel 2016 el 24 de diciembre de 2026: la frecuencia de una falla por reloj se cuenta desde el inicio programado de la anterior; con prioridad menor de 100 la locación termina su pieza antes de parar; sin fecha, la simulación empieza el lunes a las 0 horas; los turnos .sft ya no se aceptan, se usan .pmcal. De ahí salen "desde" y "termina" en models/turnos.py, opcionales y con esquema 19. En motor/paros.py, Puesto.esperan guarda los paros que aguardan a que la locación se vacíe.
 
 # Rendimiento, cuarto bloque de v1.0.0-beta.1
 
@@ -28,7 +30,7 @@ Siguiente: rendimiento con modelos grandes y correcciones.
 
 # Ejecutable e instalador, primer bloque de v1.0.0-beta.1
 
-Base: 998e28a, etiqueta v1.0.0-alpha.4. La versión visible no cambia hasta el cierre; al cambiarla, cambiar también Empaquetado/version_info.txt y ProModelNext.iss. Robert pidió empaquetar como en TecNet Finder: Empaquetado con .spec, .iss y version_info.txt, principal.py en la raíz y compilación en Descargas. comprobacion.py es la autorrevisión, con el argumento oculto --comprobar. componente_qt_excluido, en el .spec, quita partes de Qt que la app no usa; si se usa un módulo nuevo de Qt, revisar esa lista. No cambiar el AppId del .iss: identifica la instalación. Validado en Windows el 23 de diciembre de 2026. Ver docs/PRUEBAS_EJECUTABLE.md.
+Base: 998e28a, etiqueta v1.0.0-alpha.4. La versión visible es 1.0.0-beta.1 desde el 24 de diciembre de 2026; al cambiarla, cambiar también Empaquetado/version_info.txt y ProModelNext.iss. Robert pidió empaquetar como en TecNet Finder: Empaquetado con .spec, .iss y version_info.txt, principal.py en la raíz y compilación en Descargas. comprobacion.py es la autorrevisión, con el argumento oculto --comprobar. componente_qt_excluido, en el .spec, quita partes de Qt que la app no usa; si se usa un módulo nuevo de Qt, revisar esa lista. No cambiar el AppId del .iss: identifica la instalación. Validado en Windows el 23 de diciembre de 2026. Ver docs/PRUEBAS_EJECUTABLE.md.
 
 Siguiente: manual, rendimiento y correcciones. Antes de publicar: avisos completos de Qt 6.12 y revisión del historial de Git.
 

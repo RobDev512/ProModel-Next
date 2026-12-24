@@ -86,7 +86,7 @@ def test_written_times_and_instructions_are_valid():
     names = {"operario": "Operario"}
     lines = [*re.findall(r"^\| `([^`]+)` \|", table, re.M), code, "WAIT Peso * 0.8 min", "Total = Total + 1", "DEC Total, 2",
              "WAIT CLOCK(h) + CONTENTS(Fila)"]
-    assert len(lines) == 12
+    assert len(lines) == 13
     for line in lines:
         assert programa(line, 1, names, p.recursos, Simbolos(p)), line
 

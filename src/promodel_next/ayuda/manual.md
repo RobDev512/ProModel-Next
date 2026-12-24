@@ -114,6 +114,7 @@ Cada fila de **Procesos** dice qué hace una entidad en una locación y a dónde
 | `USE Operario FOR 5 min` | Toma un operario, espera 5 minutos y lo libera |
 | `GET 2 Operario` | Toma dos operarios y los conserva |
 | `FREE 2 Operario` | Los libera |
+| `FREE ALL` | Libera todo lo que tiene la entidad |
 | `INC Total` | Suma 1 a una variable |
 | `IF Peso > 4 THEN WAIT 5 min` | Hace algo solo si se cumple la condición |
 | `ACCUM 4` | Espera hasta juntar cuatro entidades iguales y siguen todas |
@@ -261,14 +262,14 @@ Ejemplo: [Montacargas](ejemplo:Montacargas).
 
 Crea el horario, sus días y sus descansos, por ejemplo `10:00-10:15, 13:00-13:30`. Después asígnalo a una locación o a un recurso. Indica también qué día y a qué hora empieza la simulación.
 
-- Una **locación** fuera de turno no recibe entidades y pausa su trabajo. Al volver, continúa con el tiempo que faltaba.
+- Una **locación** fuera de turno no recibe entidades y pausa su trabajo. Al volver, continúa con el tiempo que faltaba. Con **Terminar las piezas antes de parar**, acaba lo que tiene y después para.
 - Un **recurso** termina el servicio en curso y deja de asignarse.
 
 ### Fallas
 
 Cada falla tiene cuánto pasa entre una y otra, y cuánto dura la reparación. Puede contar por **reloj** o por **horas de uso**, que solo avanzan mientras la máquina trabaja.
 
-El tiempo hasta la siguiente falla se cuenta desde que termina la reparación.
+En **Contado desde** eliges si el tiempo hasta la siguiente falla empieza cuando termina la reparación o cuando empezó la falla anterior. Un mantenimiento cada 200 minutos exactos usa **La falla anterior**.
 
 Ejemplo: [TurnosYFallas](ejemplo:TurnosYFallas).
 
@@ -396,12 +397,12 @@ También puedes colocar contadores, medidores, etiquetas y puntos de entidad den
 
 **Archivo › Importar ProModel** lee modelos `.mod` y exportaciones `.txt` de ProModel 2016. Recupera entidades, locaciones, arribos, procesos con todas sus rutas, recursos, redes, variables, atributos, fallas por reloj y turnos. De un `.mod` también toma la duración, las réplicas, la precisión del reloj, la posición de cada locación y su figura, que cambia por la más parecida de esta app. El archivo original no se modifica.
 
-- Si tu modelo usa turnos, deja su archivo `.sft` en la misma carpeta.
+- Si tu modelo usa turnos, deja su archivo `.pmcal` o `.sft` en la misma carpeta.
 - Si un `.mod` no se puede leer, expórtalo desde ProModel con **Archivo › Imprimir Texto › A un archivo de Texto** y abre ese `.txt`. Si tiene el mismo nombre y está en la misma carpeta, la app lo usa sola.
 
 Antes de simular, la app muestra una revisión:
 
-1. Si algún tiempo está escrito sin `min`, `hr` u otra unidad, elige la del modelo. La duración sin unidad se toma en horas, como en ProModel.
+1. La unidad de tiempo se lee del archivo. Si no se reconoce, la revisión la pregunta. La duración sin unidad se toma en horas, como en ProModel.
 2. Lee **Se convertirá**. ProModel escribe algunas distribuciones de otra forma: su `U(5, 2)` es media y semirrango, y aquí queda como `U(3, 7)`.
 3. Fíjate en **Reloj**. ProModel redondea cada tiempo a la precisión de su reloj, y aquí se usa la misma. Con `0.001 día` todo avanza de 1.44 en 1.44 minutos, así que `E(2) min` dura en promedio 1.96. Para no redondear, elige **Exacto** en **Simulación**.
 4. Lee **Revisa por tu cuenta**. Es lo que no se pudo leer o no funciona igual, como una lógica de inicio o una regla que aquí no existe.
@@ -488,7 +489,7 @@ Todos los resultados son con 480 minutos, sin calentamiento, semilla 42 y una r�
 - Transportadores, subrutinas, y agrupar o separar entidades.
 - Costos.
 - Guardar en el formato de ProModel.
-- Importar de ProModel arreglos, macros, subrutinas, costos y fallas por uso.
+- Importar de ProModel arreglos, macros, subrutinas, distribuciones de usuario, costos y fallas por uso.
 - Reglas distintas de FIFO, prioridades y varias unidades por locación.
 - Repetir instrucciones con `WHILE` o esperar con `WAIT UNTIL`.
 - Días festivos o turnos que cambian cada semana.

@@ -11,6 +11,7 @@ from ...models import turnos
 from ...motor.simulador import leer_tiempo_paro
 from ..widgets.gallery import Selector
 from .resources import CellEditor
+from .simulation import Switch
 
 WORK, REST = QColor("#3b82f6"), QColor("#f59e0b")
 CARD = "QFrame#shiftCard {border:1px solid #334760;border-radius:10px;}"
@@ -306,7 +307,7 @@ class AssignTab(QWidget):
         row.addWidget(self.add_button)
         row.addWidget(self.remove_button)
         box.addLayout(row)
-        self.failures = table(["Nombre", "Ocurre según", "Ocurre cada", "Reparación"], editable=True)
+        self.failures = table(["Nombre", "Ocurre según", "Ocurre cada", "Contado desde", "Reparación"], editable=True)
         self.failures.setMinimumHeight(84)
         self.failures.cellChanged.connect(self.edit)
         shortcut = QShortcut("Delete", self.failures)
@@ -314,6 +315,10 @@ class AssignTab(QWidget):
         shortcut.setAutoRepeat(False)
         shortcut.activated.connect(self.remove)
         box.addWidget(self.failures, 1)
+        self.finish = Switch("Terminar las piezas antes de parar")
+        self.finish.setToolTip("En un descanso, al salir de turno o al fallar, la locación deja de recibir piezas y para cuando queda vacía.")
+        self.finish.toggled.connect(self.set_finish)
+        box.addWidget(self.finish)
         self.note = QLabel()
         self.note.setWordWrap(True)
         box.addWidget(self.note)
@@ -365,10 +370,19 @@ class AssignTab(QWidget):
         try:
             self.failures.setRowCount(len(rows))
             for i, f in enumerate(rows):
-                for j, key in ((0, "nombre"), (2, "cada"), (3, "dura")):
+                for j, key in ((0, "nombre"), (2, "cada"), (4, "dura")):
                     self.failures.setItem(i, j, cell(f[key], True))
                 self.failures.setItem(i, 1, cell(turnos.BASES[f["base"]]))
+                self.failures.setItem(i, 3, cell(turnos.DESDE[f.get("desde", "fin")]))
                 self.failures.removeCellWidget(i, 1)
+                self.failures.removeCellWidget(i, 3)
+                if f["base"] == "reloj":
+                    since = Selector()
+                    since.addItems(turnos.DESDE.values())
+                    since.setCurrentIndex(list(turnos.DESDE).index(f.get("desde", "fin")))
+                    since.setAccessibleName(f"Contado desde, {f['nombre']}")
+                    since.currentIndexChanged.connect(lambda n, i=i: self.recount(i, n))
+                    self.failures.setCellWidget(i, 3, since)
                 if not resource:
                     box = Selector()
                     box.addItems(turnos.BASES.values())
@@ -376,13 +390,17 @@ class AssignTab(QWidget):
                     box.setAccessibleName(f"Ocurre según, {f['nombre']}")
                     box.currentIndexChanged.connect(lambda n, i=i: self.rebase(i, n))
                     self.failures.setCellWidget(i, 1, box)
+            self.finish.setVisible(not resource)
+            self.finish.setEnabled(bool(rows) or bool(self.current and self.data["turno"]))
+            self.finish.setChecked(bool(self.current) and self.data.get("termina", False))
             if rows and self.failures.currentRow() < 0:
                 self.failures.selectRow(0)
         finally:
             self.loading = False
         self.remove_button.setEnabled(bool(rows))
         self.note.setText("Cada unidad falla por su cuenta. Si está ocupada, termina su servicio antes de repararse." if resource else
-                          "La falla pausa la operación, que sigue después con el tiempo que faltaba. Horas de uso cuenta solo cuando trabaja. "
+                          ("La locación termina sus piezas y después para. " if self.current and self.data.get("termina") else
+                           "La falla pausa la operación, que sigue después con el tiempo que faltaba. ") + "Horas de uso cuenta solo cuando trabaja. "
                           "Escribe tiempos fijos o distribuciones, por ejemplo e(4) hr o U(10, 20) min.")
 
     def pick(self, row, *_):
@@ -415,13 +433,29 @@ class AssignTab(QWidget):
         if not self.loading:
             data = self.data
             data["fallas"][row]["base"] = list(turnos.BASES)[index]
+            if data["fallas"][row]["base"] == "uso":
+                data["fallas"][row].pop("desde", None)
+            self.save(data)
+
+    def recount(self, row, index):
+        if not self.loading:
+            data = self.data
+            data["fallas"][row]["desde"] = list(turnos.DESDE)[index]
+            self.save(data)
+
+    def set_finish(self, on):
+        if not self.loading and self.current:
+            data = self.data
+            data["termina"] = on
             self.save(data)
 
     def edit(self, row, column):
         if self.loading:
             return
         data = self.data
-        key = {0: "nombre", 2: "cada", 3: "dura"}[column]
+        key = {0: "nombre", 2: "cada", 4: "dura"}.get(column)
+        if key is None:
+            return
         text = self.failures.item(row, column).text().strip()
         if text == data["fallas"][row][key]:
             return

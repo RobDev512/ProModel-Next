@@ -8,16 +8,23 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
-### Importación completa de ProModel · Hacia v1.0.0-beta.1
+## [1.0.0-beta.1] - 2026-12-24
+
+Primera beta: ejecutable, instalador, manual e importación de ProModel. Ver [notas de la versión](docs/versions/v1.0.0-beta.1.md).
+
+### Importación completa de ProModel
 
 - Un `.mod` o un `.txt` de ProModel 2016 trae ahora recursos fijos y móviles, redes con sus accesos, variables, atributos, fallas por reloj, turnos `.sft` y procesos con varias rutas. Ver [pruebas](docs/PRUEBAS_IMPORTACION.md).
 - Convierte la entidad ALL, las variables locales, `RAND` y las reglas de ruta. Quita las instrucciones que solo muestran algo, como GRAPHIC y DISPLAY, y lo avisa.
 - Si un `.mod` no se puede leer, usa el `.txt` del mismo nombre o explica cómo exportarlo.
 - Reglas de ruta nuevas: TURN, RANDOM, MOST, LU, e IF con ELSE.
-- ACCUM junta entidades antes de seguir.
+- ACCUM junta entidades antes de seguir. FREE ALL libera todos los recursos de una entidad.
+- Fallas y turnos como en ProModel, comprobado en ProModel 2016: una falla se puede contar desde el inicio de la anterior y una locación puede terminar sus piezas antes de parar. Lo importado usa las dos opciones; en los modelos existentes no cambia nada. Esquema 19.
+- La unidad de tiempo, la de distancia y el horario semanal o por fechas se leen del `.mod`.
+- Los turnos se leen también de `.pmcal`, el formato de ProModel 2016.
 - El movimiento admite asignaciones al salir y al llegar: `INC Salen; MOVE FOR 2 min; INC Llegan`.
 
-### Manual · Hacia v1.0.0-beta.1
+### Manual
 
 - Ayuda › Manual, sin internet. F1 lo abre en el capítulo de la sección actual. Ver [pruebas](docs/PRUEBAS_MANUAL.md).
 - Índice, búsqueda sin distinguir acentos y capturas en el tema de la app.
@@ -27,11 +34,11 @@ experimentación, validación y preparación del lanzamiento.
 - Un capítulo por página, con flechas para pasar a la anterior y a la siguiente. La búsqueda recorre todas las páginas.
 - El manual en PDF está en docs/ y se instala con la app, con acceso en el menú Inicio.
 
-### Rendimiento · Hacia v1.0.0-beta.1
+### Rendimiento
 
 - Simular es cerca de 30 % más rápido en modelos con filas llenas. Los resultados son idénticos.
 
-### Importación y lienzo · Hacia v1.0.0-beta.1
+### Importación y lienzo
 
 - Un modelo importado de ProModel ya se puede simular después de revisarlo. La revisión muestra lo que se convierte, lo que no se pudo leer y lo que falta. Ver [pruebas](docs/PRUEBAS_IMPORTACION.md).
 - Convierte las distribuciones, las reglas, las unidades múltiples y la unidad de tiempo del formato de ProModel. El archivo original no se modifica.
@@ -43,12 +50,13 @@ experimentación, validación y preparación del lanzamiento.
 - El tiempo medio se muestra también en días cuando pasa de 24 horas.
 - Con Seleccionar activo, ocho puntos cambian el tamaño de la locación o decoración elegida. Shift conserva la proporción.
 
-### Ejecutable e instalador · Hacia v1.0.0-beta.1
+### Ejecutable e instalador
 
 - ProModelNext.exe abre sin Python ni PowerShell. La carpeta Empaquetado sigue la estructura de TecNet Finder. Ver [pruebas](docs/PRUEBAS_EJECUTABLE.md).
 - Instalador por usuario, sin permisos de administrador, con acceso directo y apertura de archivos .pmnext con doble clic.
 - Autorrevisión que compara el ejecutable con el código fuente y rechaza cualquier diferencia de resultados.
 - Icono propio, visible sobre fondos claros y oscuros.
+- Los cuadros de abrir y guardar empiezan en la última carpeta usada o en Documentos, no en la del programa.
 - Nueva ventana y Abrir en otra ventana funcionan también desde el ejecutable.
 - PyInstaller se usa solo para empaquetar y está en requirements-build.txt.
 

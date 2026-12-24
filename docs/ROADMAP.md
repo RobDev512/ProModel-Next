@@ -4,7 +4,7 @@
 
 ## Información del proyecto
 
-- Estado: Alpha 1
+- Estado: Beta 1
 - Primera release publica objetivo: v1.0.0
 - Inicio del desarrollo: 25/11/2026
 - Plataforma inicial: Windows 10 y 11
@@ -115,7 +115,8 @@ Plan de trabajo acordado con Robert; el contenido puede ajustarse. v1.0.0-alpha.
 | v1.0.0-alpha.2 | Cerrada el 22 de diciembre de 2026. Variables, atributos, expresiones, condiciones y lógica de arribo, con validación de sintaxis. Biblioteca de figuras: de 24 a 96, con las originales rediseñadas. |
 | v1.0.0-alpha.3 | Cerrada el 23 de diciembre de 2026. Redes de caminos, recursos móviles, turnos, descansos y fallas. Velocidad de la animación con barra deslizable. |
 | v1.0.0-alpha.4 | Cerrada el 23 de diciembre de 2026. Escenarios, intervalos de confianza, series de tiempo, ciclos de arribo, exportación a Excel, guardado automático y actualización desde la propia app a partir de los releases de GitHub. |
-| v1.0.0-beta.1 a beta.3 | Sin funciones nuevas. Ejecutable e instalador, manual, rendimiento, modelos de validación y corrección de errores. Por decisión de Robert, beta.1 incluye además la revisión que permite simular lo importado de ProModel y los ocho puntos de tamaño del lienzo. |
+| v1.0.0-beta.1 | Preparada el 24 de diciembre de 2026. Ejecutable, instalador, manual y rendimiento. Por decisión de Robert incluye además la importación completa de ProModel, con las reglas de ruta que necesita, y los ocho puntos de tamaño del lienzo. |
+| v1.0.0-beta.2 y beta.3 | Solo si hacen falta. Sin funciones nuevas: corrección de errores. |
 | v1.0.0 | Lanzamiento oficial. |
 
 Para v1.1, según decisión de Robert del 23 de diciembre de 2026: transportadores, subrutinas, agrupación y separación de entidades, costos, exportación a MOD y un botón cuadrado, solo con icono, junto al título de la barra lateral para contraerla y expandirla. Candidata a v1.1 o posterior: interfaz en inglés.

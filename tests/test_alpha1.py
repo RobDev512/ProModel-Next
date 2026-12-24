@@ -85,8 +85,8 @@ def test_spanish_buttons(window):
 
 def test_version():
     from src.promodel_next import APP_STATUS
-    assert APP_VERSION == "1.0.0-alpha.4"
-    assert APP_STATUS == "Alpha " + APP_VERSION.rsplit(".", 1)[1]  # Se ve en Acerca de.
+    assert APP_VERSION == "1.0.0-beta.1"
+    assert APP_STATUS == "Beta " + APP_VERSION.rsplit(".", 1)[1]  # Se ve en Acerca de.
     assert (ROOT/f"docs/versions/v{APP_VERSION}.md").is_file()
 
 

@@ -22,7 +22,9 @@ Siete ejemplos más, comparados con su exportación de texto. El orden del archi
 - Reglas: 1 FIRST, 3 TURN, 9 probabilidad, 10 condición. Vistas solo en ejemplos antiguos: 2 MOST, 8 ALT, 11 RANDOM, 12 LU.
 - Red: nodos con posición, tramos con factor, distancia y puntos, accesos como locación y nodo, y mapa de siguientes nodos, que se omite.
 - Recurso: red o cero, nombre, unidades y, si es móvil, nodos de base, descanso y fuera de turno, tiempos de carga y descarga en segundos y dos velocidades.
-- Con horario semanal, la cabecera guarda inicio y fin con día de la semana y hora; de ahí sale la duración.
+- Después de las réplicas: unidad de tiempo en el byte 2 (1 segundos, 2 minutos, 3 horas, 4 días) y de distancia en el 29 (1 pies, 2 metros). E08 está en horas y metros.
+- Un recurso con el primer byte de su final en 1 regresa a su base.
+- Con horario semanal o por fechas, la cabecera guarda inicio y fin, cada uno con segundo, minuto, hora, día, mes, año, día de la semana y semana; de ahí sale la duración.
 
 ## Limitaciones y criterios de rechazo
 El lector no interpreta toda la cabecera, unidades de duración implícitas, estadísticas, propiedades gráficas completas, reglas de rutas múltiples, lógica de arribos, recursos, turnos, escenarios, atributos ni otros bloques. Los JSON son de investigación, no ejecutables. No se genera ni modifica MOD. El lector rechaza firmas distintas, longitudes inválidas, referencias fuera de rango, patrones incompatibles y finales de locación ambiguos. Puede aceptar casos fuera de las muestras cuyos campos opacos difieran: una lectura exitosa no prueba compatibilidad total.

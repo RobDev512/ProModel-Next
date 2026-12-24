@@ -7,6 +7,7 @@ from PySide6.QtGui import (QColor, QDesktopServices, QFont, QIcon, QImage, QKeyS
 from PySide6.QtWidgets import (QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QMessageBox, QPushButton, QTextBrowser, QVBoxLayout)
 
+from .carpetas import en_carpeta
 from .. import APP_NAME, APP_VERSION
 from ..io import manual
 from .theme import PALETTES
@@ -274,7 +275,7 @@ class ManualWindow(QDialog):
     # ==================== PDF ====================
 
     def export(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Guardar manual", f"Manual de {APP_NAME} {APP_VERSION}.pdf", "PDF (*.pdf)")
+        path, _ = QFileDialog.getSaveFileName(self, "Guardar manual", en_carpeta(f"Manual de {APP_NAME} {APP_VERSION}.pdf"), "PDF (*.pdf)")
         if not path:
             return
         path = Path(path)

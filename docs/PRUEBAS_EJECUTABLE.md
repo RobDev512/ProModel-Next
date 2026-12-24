@@ -44,6 +44,13 @@ Comprueba el resultado de cada comando antes de seguir. El ejecutable necesita t
 8. Ayuda › Buscar actualizaciones se conecta con GitHub.
 9. Instalar otra vez encima conserva las preferencias. Desinstalar retira el programa y la asociación, pero no los modelos.
 
+## Actualizar y desinstalar
+
+Comprobado el 24 de diciembre de 2026.
+
+- En Windows, el instalador de beta.1 sobre alpha.4, con la app abierta: abre beta.1 y conserva tema y recientes.
+- En Wine, la actualización retira las bibliotecas de la versión anterior y la app instalada da los 17 resultados idénticos. La desinstalación quita el programa, su registro y la asociación de .pmnext, y deja los modelos.
+
 ## Límites
 
 - No está firmado: Windows puede mostrar un aviso de SmartScreen y un antivirus puede retenerlo.

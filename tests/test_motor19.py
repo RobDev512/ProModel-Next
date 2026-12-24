@@ -125,7 +125,7 @@ def test_references_follow_edits(example):
 
 def test_schema(example):
     data = example.to_dict()
-    assert data["version_esquema"] == 18 and Project.from_dict(data) == example
+    assert data["version_esquema"] == 19 and Project.from_dict(data) == example
     data["version_esquema"] = 15
     with pytest.raises(ValueError, match="Escenarios en versión anterior"):
         Project.from_dict(data)

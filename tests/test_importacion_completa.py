@@ -16,7 +16,7 @@ from src.promodel_next.models.project import Project
 from src.promodel_next.motor.simulador import revisar_textos, simular, validar
 
 CARPETA = Path(__file__).resolve().parents[1]/"research"/"promodel"
-PARES = [r for r in sorted(CARPETA.glob("exports/*.TXT")) if (CARPETA/"samples"/(r.stem+".mod")).exists()]
+PARES = [r for r in sorted(CARPETA.glob("exports/*.TXT")) if (CARPETA/"samples"/(r.stem+".mod")).exists() and not r.stem.startswith("E08")]
 BORDE = "*"*80
 
 
@@ -224,6 +224,83 @@ def test_network_can_be_renamed_with_assignments():
     assert moviles.acompanante("MOVE WITH Op THEN FREE; DEC A") == ("Op", None, True)
 
 
+def con_falla(**ficha):
+    """Una estación que trabaja sin parar 7 minutos por pieza y falla cada 30."""
+    p = ramas(("FIRST 1", "ALT"), servicio="7 min")
+    p.procesos[1]["destino"], p.procesos = "A", [f for f in p.procesos if "B" not in (f["locacion"], f["destino"])]
+    falla = dict(nombre="Paro", base="reloj", cada="30 min", dura="5 min", **({"desde": ficha.pop("desde")} if "desde" in ficha else {}))
+    p.disponibilidad["locaciones"][p.locaciones[1]["id"]] = dict(turno="", fallas=[falla], **ficha)
+    p.validar_estructura()
+    return p
+
+
+class Bitacora:
+    def __init__(self):
+        self.paros = []
+
+    def __call__(self, *_):
+        pass
+
+    def paro(self, minuto, clase, nombre, estado):
+        self.paros.append((minuto, estado))
+
+
+def paros(p, minutos=100):
+    b = Bitacora()
+    simular(p, minutos, registrar=b)
+    return [m for m, estado in b.paros if estado == 2], [m for m, estado in b.paros[1:] if estado == 0]
+
+
+def test_downtime_counted_from_the_start_and_after_the_piece():
+    assert paros(con_falla()) == ([30, 65, 100], [35, 70])
+    assert paros(con_falla(desde="inicio")) == ([30, 60, 90], [35, 65, 95])
+    # Piezas de 7 minutos: la que está en el minuto 30 sale en el 35; entonces para.
+    assert paros(con_falla(desde="inicio", termina=True)) == ([35, 61, 94], [40, 66, 99])
+
+
+def test_finishing_never_interrupts_a_piece():
+    p = con_falla(desde="inicio", termina=True)
+    x = simular(p, 1000)
+    pieza = x["entidades"]["Pieza"]
+    assert pieza["operacion"] == pytest.approx(7*pieza["medidas"]) and x["paros"][0]["falla"] == pytest.approx(.165, abs=.006)
+
+
+def test_shift_that_ends_while_a_piece_is_finished():
+    from src.promodel_next.models import turnos
+    p = con_falla(termina=True)
+    p.turnos["T"] = dict(dias=[0, 1, 2, 3, 4, 5, 6], inicio=480, fin=960, descansos=[[500, 504], [600, 615]])
+    p.disponibilidad["locaciones"][p.locaciones[1]["id"]] = dict(turno="T", fallas=[], termina=True)
+    p.procesos[1]["operacion"] = "WAIT 25 min"
+    turnos.validar(p.turnos, p.disponibilidad, p.recursos, {l["id"] for l in p.locaciones})
+    b = Bitacora()
+    simular(p, 200, registrar=b)
+    # El descanso del minuto 20 al 24 cabe dentro de la primera pieza y no se toma; el de 120 empieza al salir la quinta, en 125.
+    assert [x for x in b.paros if x[1]] == [(125, 1)] and (135, 0) in b.paros
+
+
+def test_optional_downtime_data_is_checked_and_saved(tmp_path):
+    p = con_falla(desde="inicio", termina=True)
+    save_project(p, tmp_path/"a.pmnext")
+    assert load_project(tmp_path/"a.pmnext") == p
+    from src.promodel_next.models import turnos
+    clave = p.locaciones[1]["id"]
+    datos = turnos.ficha(p, "locaciones", clave)
+    datos["fallas"][0]["desde"], datos["termina"] = "fin", False
+    turnos.guardar_ficha(p, "locaciones", clave, datos)
+    assert "desde" not in datos["fallas"][0] and "termina" not in datos
+    for cambio in (dict(desde="siempre"), dict(desde="inicio", base="uso")):
+        with pytest.raises(ValueError):
+            turnos.validar_falla(dict(datos["fallas"][0], **cambio), "locaciones")
+
+
+def test_free_all():
+    p = ramas(("FIRST 1", "ALT"), servicio="1 min")
+    p.recursos = {"Op": 3, "Mesa": 1}
+    p.procesos[2]["operacion"] = "GET 2 Op\nGET Mesa\nWAIT 1 min\nFREE ALL\nWAIT 1 min"
+    x = simular(p, 100)
+    assert x["salidas"] > 40 and x["recursos"]["Op"]["capturas"]-x["recursos"]["Op"]["liberaciones"] in (0, 2)
+
+
 # ==================== TEXTO ====================
 
 def test_text_with_every_kind_of_row(tmp_path):
@@ -282,8 +359,9 @@ def test_text_downtime_resources_and_missing_shift(tmp_path):
     r = revisar(p)
     assert r.lista and any("falla de Fresa no se importó" in a for a in r.avisos) and any("No se encontró el turno Dia.sft" in a for a in r.avisos)
     falla = r.proyecto.disponibilidad["locaciones"][ids["Torno"]]["fallas"][0]
-    assert falla["dura"] == "TRI(10, 15, 20) min"
-    (tmp_path/"dia.SFT").write_text(CALENDARIO, encoding="utf-8")
+    assert falla["dura"] == "TRI(10, 15, 20) min" and falla["desde"] == "inicio"
+    assert r.proyecto.disponibilidad["locaciones"][ids["Torno"]]["termina"] is True
+    (tmp_path/"dia.SFT").write_text(CALENDARIO, encoding="utf-8")  # ProModel 2016 los guarda como .pmcal, iguales por dentro.
     p = importar_promodel(tmp_path/"Modelo.TXT")
     assert p.turnos == {"dia": dict(dias=[0, 1], inicio=480, fin=1020, descansos=[[600, 615]])}
     assert p.disponibilidad["recursos"]["Mecanico"]["turno"] == "dia" and p.disponibilidad["inicio"] == [0, 0]
@@ -347,7 +425,7 @@ def muestra(nombre):
     ruta = CARPETA/"samples"/(nombre+".mod")
     if not ruta.exists():
         pytest.skip("Las muestras de ProModel son privadas.")
-    r = revisar(importar_promodel(ruta), "Minutos")
+    r = revisar(importar_promodel(ruta))
     assert r.lista, r.problema
     return r.proyecto
 
@@ -356,6 +434,33 @@ def test_real_model_with_shift_starts_on_monday_morning():
     p = muestra("E07_Turnos")
     assert p.disponibilidad["inicio"] == [0, 480] and (p.duracion, p.unidad_duracion) == ("6300", "min")
     assert list(p.turnos.values()) == [dict(dias=[0, 1, 2, 3, 4], inicio=480, fin=1020, descansos=[[600, 615], [720, 765], [900, 915]])]
+
+
+def test_real_model_with_two_networks_in_hours_and_meters():
+    ruta = CARPETA/"exports"/"E08_DosRedes.TXT"
+    if not ruta.exists():
+        pytest.skip("Las muestras de ProModel son privadas.")
+    p = importar_promodel(ruta)
+    assert (p.unidades_tiempo, p.unidades_distancia) == ("Horas", "Metros")
+    assert [(m["red"], m["base"], m["regresa"]) for m in p.moviles.values()] == [("Net1", "N2", True), ("Net2", "N2", True)]
+    assert "FREE ALL" in p.procesos[1]["operacion"]
+    r = revisar(p)
+    assert not r.lista and "resource_generator" in r.problema and any("Distribución de Usuario" in a for a in r.avisos)
+    with pytest.raises(ImportErrorProModel, match="Imprimir Texto"):
+        importar_promodel(CARPETA/"samples"/"E08_DosRedes.mod")
+
+
+def test_ten_replicas_do_not_move_the_reading(tmp_path):
+    ruta = CARPETA/"samples"/"E06_RecursoRed.mod"
+    if not ruta.exists():
+        pytest.skip("Las muestras de ProModel son privadas.")
+    from src.promodel_next.io.importers.revision import replicas
+    datos = ruta.read_bytes()
+    fin = datos.lower().index(b".glb")+4
+    assert datos[fin:fin+3] == b"\x01\x001"
+    (tmp_path/"m.mod").write_bytes(datos[:fin]+b"\x02\x0012"+datos[fin+3:])
+    p = importar_promodel(tmp_path/"m.mod")
+    assert replicas(p.descripcion) == 12 and p.recursos == {"Operator": 3} and p.unidades_distancia == "Pies"
 
 
 def test_real_model_with_carrier():
@@ -373,5 +478,7 @@ def test_real_probabilities_and_inspection():
     cada_quinta = sum(v for k, v in rutas.items() if "Inspect_Q → Inspect" in k)
     resto = sum(v for k, v in rutas.items() if "Inspect_Q → EXIT" in k)
     assert abs(resto-4*cada_quinta) <= 4
+    # El torno para cada 120 minutos exactos y termina antes su pieza. En ProModel: 122, 245 y 366.
+    assert {f["nombre"]: f["fallas"] for f in x["paros"]} == {"Mill": 120, "Lathe": 200}
     regresan = sum(v for k, v in rutas.items() if "Inspect → Input_Queue" in k)
     assert regresan/cada_quinta == pytest.approx(.3, abs=.04)

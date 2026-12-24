@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt, QRectF, QBuffer, QIODevice, QSize
 from PySide6.QtGui import QColor, QImage, QImageReader, QPen
 from PySide6.QtWidgets import (QDialog, QFormLayout, QLineEdit, QToolButton, QButtonGroup, QLabel, QHBoxLayout, QVBoxLayout, QListWidget, QListWidgetItem, QListView,
     QFileDialog, QMessageBox, QPushButton, QColorDialog, QGraphicsItem, QDialogButtonBox)
+from ..carpetas import en_carpeta
 from ...models.decoration import KINDS, validate
 from PySide6.QtGui import QPixmap, QPainter, QIcon, QPolygonF
 from PySide6.QtCore import QPointF
@@ -244,7 +245,7 @@ def edit(page,index=None,initial="Texto"):
     form.addRow("Color",color)
     photo = QPushButton("Cambiar imagen" if d["png"] else "Elegir PNG o JPEG")
     def select():
-        path,_ = QFileDialog.getOpenFileName(dlg,"Imagen","","Imágenes (*.png *.jpg *.jpeg)")
+        path,_ = QFileDialog.getOpenFileName(dlg,"Imagen",en_carpeta(),"Imágenes (*.png *.jpg *.jpeg)")
         if path:
             try:
                 d["png"] = encode(path)

@@ -129,8 +129,8 @@ def importar_mod(path):
 
             descripcion="Modelo importado desde un archivo de ProModel.",
 
-            unidades_tiempo="",
-            unidades_distancia="",
+            unidades_tiempo=data["tiempo"],
+            unidades_distancia=data["distancia"],
 
             duracion=duracion or None,
             unidad_duracion=unidad_duracion.strip(),
@@ -153,7 +153,7 @@ def importar_mod(path):
             data, paros_locaciones=data["paros"], paros_recursos=(), turnos=data["turnos"] or (),
         ), path.parent, notas)
         if horario.get("minutos", 0) > 0:
-            project.disponibilidad["inicio"] = [(horario["inicio"][0]-1) % 7, horario["inicio"][1]]
+            project.disponibilidad["inicio"] = horario["inicio"]
 
         project.precision_reloj = data["reloj"]
         perdidas = aplicar_figuras(project, data)
@@ -244,7 +244,7 @@ def leer_asignaciones(filas):
     for celdas in filas:
         locaciones, recursos = ([x for x in c if x] for c in celdas[:2])
         if una(celdas[2]) or not grupos:
-            grupos.append((locaciones, recursos, una(celdas[2])))
+            grupos.append((locaciones, recursos, una(celdas[2]), una(celdas[3]) if len(celdas) > 3 else ""))
         else:
             grupos[-1][0].extend(locaciones)
             grupos[-1][1].extend(recursos)
@@ -262,7 +262,7 @@ def ordenar(tablas):
         atributos=[tuple(map(una, f[:3])) for f in tablas.get("atributos", ())],
         turnos=leer_asignaciones(tablas.get("turnos", ())),
         **{f"paros_{clase}": [
-            (una(f[0]), una(f[1]), una(f[2]), varias(f[-1])) for f in tablas.get(f"paros_{clase}", ())
+            (una(f[0]), una(f[1]), una(f[2]), varias(f[-1]), una(f[3])) for f in tablas.get(f"paros_{clase}", ())
         ] for clase in ("locaciones", "recursos")},
     )
 
@@ -330,7 +330,8 @@ def importar_txt(path):
         datos = dict(ordenar(data["tablas"]), inicial=data["inicial"], final=data["final"])
         traslado = trasladar(project, datos, path.parent)
         if project.turnos:
-            traslado.nota("El texto no dice cuándo empieza la simulación. Aquí empieza el lunes a las 00:00; cámbialo en Turnos y fallas.")
+            traslado.nota("El texto no dice cuándo empieza la simulación. Aquí empieza el lunes a las 00:00, como en ProModel cuando no se elige "
+                          "una fecha. Puedes cambiarlo en Turnos y fallas.")
         cerrar(project, traslado)
         project.validar_estructura()
 

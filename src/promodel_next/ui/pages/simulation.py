@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QAbstractItemView, QHeaderView, QScrollArea,
 )
 from PySide6.QtWidgets import QCheckBox, QLineEdit, QStackedWidget
+from ..carpetas import en_carpeta
 from .playback import Activity, next_time, FRAME_MS, FrameClock, Trace, Replay, Stage, Speed, day_time, play_state, make_icon
 from PySide6.QtWidgets import QMessageBox, QFileDialog, QFrame
 from .dashboard import Dashboard
@@ -591,7 +592,7 @@ class ResultsPage(QWidget):
         self.clear()
 
     def save_file(self):
-        path,kind = QFileDialog.getSaveFileName(self,"Guardar resultados","Resultados","Excel (*.xlsx);;Indicadores CSV (*.csv);;Detalle CSV (*.csv)")
+        path,kind = QFileDialog.getSaveFileName(self,"Guardar resultados",en_carpeta("Resultados"),"Excel (*.xlsx);;Indicadores CSV (*.csv);;Detalle CSV (*.csv)")
         if path:
             from pathlib import Path
             suffix = ".xlsx" if kind.startswith("Excel") else ".csv"

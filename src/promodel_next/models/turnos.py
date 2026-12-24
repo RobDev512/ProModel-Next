@@ -6,6 +6,10 @@ Las horas son minutos del día. Un fin menor o igual que el inicio termina al d�
 Project.disponibilidad es {"inicio": [día, minuto], "locaciones": {id: ficha}, "recursos": {nombre: ficha}}.
 Una ficha es {"turno": nombre o "", "fallas": [{"nombre", "base", "cada", "dura"}, ...]}. Lo que no
 aparece ahí está siempre disponible.
+
+Desde el esquema 19 hay dos datos opcionales. "termina": True en la ficha de una locación hace que
+espere a quedar vacía antes de parar. "desde": "inicio" en una falla por reloj cuenta la siguiente
+desde que empezó la anterior, no desde que terminó. Así funcionan las fallas de ProModel.
 """
 import math
 import re
@@ -14,6 +18,7 @@ DIAS = ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Doming
 CORTOS = ("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")
 DIA, SEMANA = 1440, 10080
 BASES = {"reloj": "Reloj", "uso": "Horas de uso"}
+DESDE = {"fin": "La reparación", "inicio": "La falla anterior"}
 NOMBRE = r"[^\W\d][\w ]{0,39}"
 
 
@@ -108,7 +113,8 @@ def validar(turnos, disponibilidad, recursos, locaciones):
         if not isinstance(d[clase], dict) or not d[clase].keys() <= set(claves):
             raise ValueError(f"Disponibilidad de {clase} inválida.")
         for ficha in d[clase].values():
-            if not isinstance(ficha, dict) or set(ficha) != {"turno", "fallas"} or not isinstance(ficha["fallas"], list):
+            if (not isinstance(ficha, dict) or set(ficha)-{"termina"} != {"turno", "fallas"} or not isinstance(ficha["fallas"], list)
+                    or type(ficha.get("termina", False)) is not bool or (clase == "recursos" and "termina" in ficha)):
                 raise ValueError(f"Disponibilidad de {clase} inválida.")
             if ficha["turno"] != "" and ficha["turno"] not in turnos:
                 raise ValueError(f"No existe el turno {ficha['turno']}.")
@@ -117,12 +123,14 @@ def validar(turnos, disponibilidad, recursos, locaciones):
 
 
 def validar_falla(f, clase):
-    if not isinstance(f, dict) or set(f) != {"nombre", "base", "cada", "dura"} or any(not isinstance(v, str) for v in f.values()):
+    if not isinstance(f, dict) or set(f)-{"desde"} != {"nombre", "base", "cada", "dura"} or any(not isinstance(v, str) for v in f.values()):
         raise ValueError("Datos de falla inválidos.")
     if not re.fullmatch(NOMBRE, f["nombre"]) or f["nombre"] != f["nombre"].strip():
         raise ValueError("Escribe un nombre de falla de hasta 40 letras, por ejemplo Falla mecánica.")
     if f["base"] not in BASES or (clase == "recursos" and f["base"] != "reloj"):
         raise ValueError(f"{f['nombre']}: los recursos solo admiten fallas por tiempo transcurrido.")
+    if f.get("desde", "fin") not in DESDE or (f["base"] == "uso" and f.get("desde") == "inicio"):
+        raise ValueError(f"{f['nombre']}: solo una falla por reloj se cuenta desde el inicio de la anterior.")
     for campo, texto in (("cada", "Ocurre cada"), ("dura", "Reparación")):
         if not f[campo].strip():
             raise ValueError(f"{f['nombre']}, {texto}: escribe un tiempo, por ejemplo e(4) hr.")
@@ -135,7 +143,12 @@ def ficha(proyecto, clase, clave):
 
 
 def guardar_ficha(proyecto, clase, clave, datos):
-    """Una ficha sin turno ni fallas no se guarda."""
+    """Una ficha sin turno ni fallas no se guarda. Los datos opcionales se escriben solo cuando se usan."""
+    if not datos.get("termina"):
+        datos.pop("termina", None)
+    for f in datos["fallas"]:
+        if f.get("desde") == "fin":
+            del f["desde"]
     if datos["turno"] or datos["fallas"]:
         proyecto.disponibilidad[clase][clave] = datos
     else:

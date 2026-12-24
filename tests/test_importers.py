@@ -96,7 +96,7 @@ def test_importar_actividad(
     assert project_mod.origen == "promodel-mod"
     assert project_txt.origen == "promodel-txt"
 
-    assert project_mod.unidades_tiempo == ""
+    assert project_mod.unidades_tiempo == "Minutos"
     assert project_txt.unidades_tiempo == "Minutos"
 
     for project in (project_mod, project_txt):

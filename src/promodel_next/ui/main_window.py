@@ -25,6 +25,8 @@ from PySide6.QtWidgets import (
     QMessageBox,
 )
 
+from . import carpetas
+from .carpetas import en_carpeta
 from .. import APP_NAME, APP_VERSION, APP_STATUS
 from ..models.project import Project
 from ..io.project_file import save_project, load_project
@@ -84,6 +86,7 @@ class MainWindow(FramelessMainWindow):
             "ProModelNext",
         )
 
+        carpetas.ultima = self.settings.value("folder", None)
         self.theme_mode = self.settings.value(
             "theme",
             "dark",
@@ -707,7 +710,7 @@ class MainWindow(FramelessMainWindow):
         path, _ = QFileDialog.getOpenFileName(
             self,
             "Abrir proyecto",
-            "",
+            en_carpeta(),
             "ProModel Next (*.pmnext)",
         )
 
@@ -737,7 +740,7 @@ class MainWindow(FramelessMainWindow):
         self.statusBar().showMessage("Abriendo otra ventana…", 4000)
 
     def open_in_other_window(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Abrir en otra ventana", "", "ProModel Next (*.pmnext)")
+        path, _ = QFileDialog.getOpenFileName(self, "Abrir en otra ventana", en_carpeta(), "ProModel Next (*.pmnext)")
         if path:
             self.open_window(path)
 
@@ -780,7 +783,7 @@ class MainWindow(FramelessMainWindow):
         path, _ = QFileDialog.getOpenFileName(
             self,
             "Importar modelo de ProModel",
-            "",
+            en_carpeta(),
             "Modelos de ProModel (*.mod *.txt);;"
             "Archivos MOD (*.mod);;"
             "Exportaciones TXT (*.txt)",
@@ -788,6 +791,7 @@ class MainWindow(FramelessMainWindow):
 
         if not path:
             return
+        self.remember_folder(path)
 
         try:
 
@@ -852,9 +856,9 @@ class MainWindow(FramelessMainWindow):
             return False
 
         suggested_name = (
-            self.project_path.name
+            str(self.project_path)
             if self.project_path
-            else "Modelo.pmnext"
+            else en_carpeta("Modelo.pmnext")
         )
 
         path, _ = QFileDialog.getSaveFileName(
@@ -1166,8 +1170,13 @@ class MainWindow(FramelessMainWindow):
     # PROYECTOS RECIENTES
     # ==================================================
 
+    def remember_folder(self, path):
+        """Los cuadros de abrir y guardar vuelven a la carpeta de la última elección, también al reabrir la app."""
+        self.settings.setValue("folder", carpetas.recordar(path))
+
     def add_recent_project(self, path):
 
+        self.remember_folder(path)
         path = str(Path(path).resolve())
         # Otra ventana pudo agregar modelos a la lista compartida.
         self.settings.sync()

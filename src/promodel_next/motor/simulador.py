@@ -149,6 +149,8 @@ def programa(op, base, nombres, unidades, simbolos=None):
         paso = asignacion(linea, base, simbolos) if simbolos else None
         if paso:
             return [paso]
+        if re.fullmatch(r"free\s+all", linea, re.I):
+            return [("FREE", None, 0)]
         junta = re.fullmatch(r"accum\s+(\d{1,6})", linea, re.I)
         if junta:
             if int(junta[1]) < 1:
@@ -215,10 +217,10 @@ def leer_paros(p):
             for falla in f["fallas"]:
                 try:
                     leidas.append((falla["nombre"], falla["base"], *(
-                        leer_tiempo_paro(p, falla[c]) for c in ("cada", "dura"))))
+                        leer_tiempo_paro(p, falla[c]) for c in ("cada", "dura")), falla.get("desde") == "inicio"))
                 except ValueError as error:
                     raise ValueError(f"{falla['nombre']} de {nombre}: {error}") from None
-            fichas[clase][nombre] = dict(turno=p.turnos.get(f["turno"]), leidas=leidas)
+            fichas[clase][nombre] = dict(turno=p.turnos.get(f["turno"]), leidas=leidas, termina=f.get("termina", False))
     return fichas
 
 
@@ -509,6 +511,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         ocupadas[l] += delta
         if not ocupadas[l]:
             ultima_salida[l] = motor.reloj
+            if l in paros.pendientes:
+                paros.vaciada(l)
         if series:
             contenidos[l].poner(motor.reloj, ocupadas[l])
 
@@ -644,7 +648,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                         motor.en(0, "continuar", (listo, pc), prioridad=-1)
                     grupo.clear()
                 return
-            grupo = recursos[valor]
+            grupo = recursos[valor] if valor else None
             propios = asignados.setdefault(uid,{})
             prev = propios.get(valor,0)
             if cmd == "GET":
@@ -659,6 +663,10 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                     conceder(datos, pc, valor, n)
                     return
                 propios[valor] = prev+n
+            elif valor is None:
+                for tomado, cuantos in list(asignados.get(uid, {}).items()):
+                    devolver(uid, tomado, cuantos)
+                asignados.pop(uid, None)
             else:
                 if prev < n:
                     raise ValueError(f"{destino}: FREE {n} {valor} sin suficientes unidades asignadas.")
@@ -780,7 +788,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                     libres.append(origen)
 
     paros = Paros(leer_paros(proyecto), motor, proyecto, recursos, sortear, admitir, entregar,
-                  calentamiento, minutos, registrar)
+                  calentamiento, minutos, registrar, ocupadas)
 
     def atender(evento):
         nonlocal generadas, salidas, medidas, tiempo_total

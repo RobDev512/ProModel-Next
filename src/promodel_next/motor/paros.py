@@ -1,7 +1,7 @@
 """Turnos, descansos y fallas dentro del motor. No depende de Qt.
 
 Una locación detenida no recibe piezas y pausa sus operaciones, que después siguen con
-el tiempo que faltaba. Un recurso termina el servicio en curso y deja de asignarse: el
+el tiempo que faltaba; con `termina`, espera a quedar vacía. Un recurso termina el servicio en curso y deja de asignarse: el
 grupo atiende con menos unidades hasta que vuelven.
 """
 from collections import deque
@@ -42,6 +42,8 @@ class Puesto:
         self.calendario = Calendario(ficha["turno"], inicio) if ficha["turno"] else None
         self.corte, self.horizonte = corte, horizonte
         self.motivos = set()
+        self.termina = ficha.get("termina", False)
+        self.esperan = {}  # motivos que aguardan a que la locación se vacíe: qué hacer al parar
         self.tareas = {}
         self.desgaste = {}  # falla por uso: tiempo de operación que le falta
         self.ultimo = 0.
@@ -60,7 +62,7 @@ class Puesto:
 
 
 class Paros:
-    def __init__(self, fichas, motor, proyecto, recursos, sortear, admitir, conceder, corte, horizonte, registrar):
+    def __init__(self, fichas, motor, proyecto, recursos, sortear, admitir, conceder, corte, horizonte, registrar, ocupadas):
         self.motor, self.recursos = motor, recursos
         self.sortear, self.admitir, self.conceder = sortear, admitir, conceder
         self.corte = corte
@@ -69,6 +71,8 @@ class Paros:
         self.puestos = {n: Puesto(n, f, inicio, corte, horizonte) for n, f in fichas["locaciones"].items()}
         self.equipos = {n: (Calendario(f["turno"], inicio) if f["turno"] else None, f["leidas"])
                         for n, f in fichas["recursos"].items()}
+        self.ocupadas = ocupadas
+        self.pendientes = set()  # locaciones que pararán al vaciarse
         self.detenidas = set()
         self.por_reparar = {n: deque() for n in self.equipos}
         self.reparando = {n: {} for n in self.equipos}  # unidad: fallas en reparación
@@ -127,7 +131,28 @@ class Paros:
                 uso.pausar(self.motor.reloj)
         return tipo, datos
 
-    def detener(self, p, motivo):
+    def detener(self, p, motivo, al_parar=None):
+        if p.termina and not p.motivos and self.ocupadas[p.nombre]:
+            # No recibe más piezas, pero termina las que tiene.
+            p.esperan[motivo] = al_parar
+            self.pendientes.add(p.nombre)
+            self.detenidas.add(p.nombre)
+            return
+        self.parar(p, motivo)
+        if al_parar:
+            al_parar()
+
+    def vaciada(self, nombre):
+        """Salió la última pieza de una locación que debía parar."""
+        p = self.puestos[nombre]
+        self.pendientes.discard(nombre)
+        esperan, p.esperan = p.esperan, {}
+        for motivo, al_parar in esperan.items():
+            self.parar(p, motivo)
+            if al_parar:
+                al_parar()
+
+    def parar(self, p, motivo):
         p.integrar(self.motor.reloj)
         if not p.motivos:
             for cuenta in (*p.tareas, *p.desgaste.values()):
@@ -139,8 +164,12 @@ class Paros:
     def reanudar(self, p, motivo):
         p.integrar(self.motor.reloj)
         p.motivos.discard(motivo)
+        if motivo in p.esperan:  # Terminó antes de que la locación se vaciara: no llegó a parar.
+            del p.esperan[motivo]
+            if not p.esperan:
+                self.pendientes.discard(p.nombre)
         self.avisar("L", p.nombre, p.estado)
-        if p.motivos:
+        if p.motivos or p.esperan:
             return
         self.detenidas.discard(p.nombre)
         for cuenta in p.tareas:
@@ -151,7 +180,7 @@ class Paros:
         yield from self.admitir(p.nombre)
 
     def proxima_locacion(self, p, i):
-        nombre, base, cada, _ = p.fallas[i]
+        nombre, base, cada, _, _ = p.fallas[i]
         demora = self.sortear(cada, f"falla:{p.nombre}:{nombre}", positivo=True)
         if base == "uso":
             p.desgaste[i] = uso = Cuenta(demora, ("desgaste", 0, p.nombre, i))
@@ -162,7 +191,7 @@ class Paros:
 
     # Unidades de un recurso ---------------------------------------------
     def proxima_recurso(self, nombre, unidad, i):
-        falla, _, cada, _ = self.equipos[nombre][1][i]
+        falla, _, cada, _, _ = self.equipos[nombre][1][i]
         self.motor.en(self.sortear(cada, f"falla:{nombre}:{falla} ({unidad+1})", positivo=True),
                       "falla", ("R", nombre, unidad, i))
 
@@ -182,7 +211,7 @@ class Paros:
         while cola and (cola[0][0] in activas or grupo.unidades-grupo.ocupadas > len(activas)):
             unidad, i = cola.popleft()
             activas[unidad] = activas.get(unidad, 0)+1
-            falla, _, _, dura = self.equipos[nombre][1][i]
+            falla, _, _, dura, _ = self.equipos[nombre][1][i]
             self.motor.en(self.sortear(dura, f"reparacion:{nombre}:{falla} ({unidad+1})", positivo=True),
                           "repara", ("R", nombre, unidad, i))
 
@@ -209,23 +238,33 @@ class Paros:
         if evento.tipo == "repara":
             if clase == "L":
                 yield from self.reanudar(self.puestos[nombre], ("falla", i))
-                self.proxima_locacion(self.puestos[nombre], i)
+                if not self.puestos[nombre].fallas[i][4]:
+                    self.proxima_locacion(self.puestos[nombre], i)
                 return
             for fallas in (self.reparando[nombre], self.averiadas[nombre]):
                 fallas[unidad] -= 1
                 if not fallas[unidad]:
                     del fallas[unidad]
-            self.proxima_recurso(nombre, unidad, i)
+            if not self.equipos[nombre][1][i][4]:
+                self.proxima_recurso(nombre, unidad, i)
             self.ajustar(nombre, averiadas=len(self.averiadas[nombre]))
             return
         if clase == "L":
             p = self.puestos[nombre]
+            falla, _, _, dura, desde_inicio = p.fallas[i]
+            if desde_inicio:
+                self.proxima_locacion(p, i)
+                if ("falla", i) in p.motivos or ("falla", i) in p.esperan:
+                    return  # La anterior sigue en curso.
             if self.motor.reloj >= self.corte:
                 p.averias += 1
-            falla, _, _, dura = p.fallas[i]
-            self.detener(p, ("falla", i))
-            self.motor.en(self.sortear(dura, f"reparacion:{nombre}:{falla}", positivo=True), "repara", ("L", nombre, 0, i))
+            self.detener(p, ("falla", i), lambda: self.motor.en(
+                self.sortear(dura, f"reparacion:{nombre}:{falla}", positivo=True), "repara", ("L", nombre, 0, i)))
             return
+        if self.equipos[nombre][1][i][4]:
+            self.proxima_recurso(nombre, unidad, i)
+            if (unidad, i) in self.por_reparar[nombre] or unidad in self.reparando[nombre]:
+                return  # La anterior sigue en curso.
         if self.motor.reloj >= self.corte:
             self.conteo[nombre] += 1
         self.averiadas[nombre][unidad] = self.averiadas[nombre].get(unidad, 0)+1

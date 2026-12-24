@@ -8,7 +8,7 @@ from .escenarios import vacios as escenarios_vacios
 
 
 FORMAT_NAME = "promodel-next"
-SCHEMA_VERSION = 18
+SCHEMA_VERSION = 19
 
 
 CAMPOS_TABLAS = {
@@ -289,7 +289,7 @@ class Project:
 
         version = data.get("version_esquema")
 
-        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, SCHEMA_VERSION):
+        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, SCHEMA_VERSION):
             raise ValueError(
                 f"Version de esquema no compatible: {version}"
             )

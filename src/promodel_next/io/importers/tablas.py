@@ -146,10 +146,10 @@ class Traslado:
                 c: float(f[c]) for c in ("vacio", "cargado", "recoger", "dejar")})
 
     def paros(self, filas, clase):
-        """filas: (nombre, frecuencia, primera vez, lógica)."""
+        """filas: (nombre, frecuencia, primera vez, lógica, prioridad)."""
         ids = {l["nombre"].casefold(): l["id"] for l in self.p.locaciones}
         recursos = {n.casefold(): n for n in self.p.recursos}
-        for nombre, cada, primera, logica in filas:
+        for nombre, cada, primera, logica, prioridad in filas:
             dura = limpiar(logica, {}, self.omitidas).strip()
             espera = re.fullmatch(r"(?i)WAIT\s+(.+)", dura)
             clave = ids.get(nombre.casefold()) if clase == "locaciones" else recursos.get(nombre.casefold())
@@ -160,14 +160,22 @@ class Traslado:
             if primera and primera != cada:
                 self.nota(f"La primera falla de {nombre} ocurre en «{primera}» en ProModel. Aquí la primera también espera «{cada}».")
             datos = turnos.ficha(self.p, clase, clave)
-            datos["fallas"].append(dict(nombre=f"Paro {len(datos['fallas'])+1}", base="reloj", cada=cada, dura=espera[1].strip()))
+            datos["fallas"].append(dict(nombre=f"Paro {len(datos['fallas'])+1}", base="reloj", cada=cada, dura=espera[1].strip(), desde="inicio"))
+            self.terminar_antes(datos, clase, prioridad)
             turnos.guardar_ficha(self.p, clase, clave, datos)
 
+    @staticmethod
+    def terminar_antes(datos, clase, prioridad):
+        """Con prioridad menor de 100, ProModel deja terminar a la locación antes de pararla."""
+        numeros = [int(n) for n in re.findall(r"\d+", prioridad)]
+        if clase == "locaciones" and (not numeros or numeros[0] < 100):
+            datos["termina"] = True
+
     def turnos(self, filas):
-        """filas: (locaciones, recursos, archivo de calendario)."""
+        """filas: (locaciones, recursos, archivo de calendario, prioridades)."""
         ids = {l["nombre"].casefold(): l["id"] for l in self.p.locaciones}
         recursos = {n.casefold(): n for n in self.p.recursos}
-        for locaciones, equipos, ruta in filas:
+        for locaciones, equipos, ruta, prioridad in filas:
             archivo = re.split(r"[\\/]", ruta)[-1]
             calendario = buscar(self.carpeta, archivo)
             if calendario is None:
@@ -183,7 +191,9 @@ class Traslado:
                 for quien in lista:
                     if quien.casefold() in claves:
                         clave = claves[quien.casefold()]
-                        turnos.guardar_ficha(self.p, clase, clave, dict(turnos.ficha(self.p, clase, clave), turno=nombre))
+                        datos = dict(turnos.ficha(self.p, clase, clave), turno=nombre)
+                        self.terminar_antes(datos, clase, prioridad)
+                        turnos.guardar_ficha(self.p, clase, clave, datos)
 
     def leer_turno(self, calendario):
         base = re.sub(r"[^\w ]", " ", calendario.stem).strip()[:36] or "Turno"
@@ -296,7 +306,7 @@ def buscar(carpeta, archivo):
 
 
 def leer_calendario(ruta):
-    """Turnos de un .sft: día (0 lunes) a (inicio, fin, descansos)."""
+    """Turnos de un .sft o .pmcal: día (0 lunes) a (inicio, fin, descansos)."""
     if ruta.stat().st_size > 5_000_000:
         raise ValueError("el archivo es demasiado grande.")
     crudo = ruta.read_bytes()

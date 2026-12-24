@@ -4,6 +4,7 @@ El formato no está publicado: se dedujo comparando cada archivo con su exportac
 eso cada valor inesperado detiene la lectura con FormatError, en lugar de adivinar.
 """
 import argparse
+from datetime import date
 import json
 import re
 import struct
@@ -15,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 VARIABLE_GRAPHIC = 97
 RESOURCE_GRAPHIC = 48
 RESOURCE_TAIL = re.compile(rb'[\x01-\x04]\x00[\x00-\x04]\x00([\x00\x01])[\x00\x01]\x00{8}')
+UNITS = {1: 'Segundos', 2: 'Minutos', 3: 'Horas', 4: 'Días'}
 KINDS = {2: 'Integer', 4: 'Real'}
 RULES = {1: 'FIRST', 2: 'MOST', 3: 'TURN', 8: 'ALT', 9: 'PROB', 10: 'IF', 11: 'RANDOM', 12: 'LU'}
 LOC_TAIL = re.compile(rb'(?=\x00{14}\x01\x00\x03\x00\x00{4}([\x01-\x09])\x00\x01\x00(..))', re.S)
@@ -105,15 +107,24 @@ def read_header(r):
     r.pos = begin
     schedule, mode = None, r.data[start+3]
     if mode:
+        # Inicio y fin: segundo, minuto, hora, día, mes, año, día de la semana y semana (o día del año).
         schedule = {'modo': mode}
         try:
-            # segundo, minuto, hora, día, mes, año, día de la semana, semana
-            first, last = (struct.unpack_from('<8i', r.data, start+5+36*i) for i in range(2))
+            first, last = (struct.unpack_from('<9i', r.data, start+5+36*i) for i in range(2))
         except struct.error:
-            first = last = (0,)*8
-        if mode == 2 and all(0 <= x[0] < 60 and 0 <= x[1] < 60 and 0 <= x[2] < 24 and 0 <= x[6] < 7 and 1 <= x[7] < 1000 for x in (first, last)):
-            schedule.update(inicio=(first[6], first[2]*60+first[1]),
-                            minutos=((last[7]-first[7])*7+last[6]-first[6])*1440+(last[2]-first[2])*60+last[1]-first[1])
+            return title, duration, r.string(), schedule
+        if all(0 <= x[0] < 60 and 0 <= x[1] < 60 and 0 <= x[2] < 24 and 0 <= x[6] < 7 for x in (first, last)):
+            days = None
+            if mode == 2 and all(1 <= x[7] < 1000 for x in (first, last)):  # Semana y día.
+                days = (last[7]-first[7])*7+(last[6]-1) % 7-(first[6]-1) % 7
+            elif mode == 1:
+                try:
+                    days = (date(last[5]+1900, last[4]+1, last[3])-date(first[5]+1900, first[4]+1, first[3])).days
+                except (ValueError, OverflowError):
+                    pass
+            if days is not None:
+                schedule.update(inicio=[(first[6]-1) % 7, first[2]*60+first[1]],
+                                minutos=days*1440+(last[2]-first[2])*60+last[1]-first[1])
     return title, duration, r.string(), schedule
 
 def read_symbols(r):
@@ -125,7 +136,7 @@ def read_symbols(r):
         files.append(r.string())
         r.string()
         r.skip(4)
-        r.require(b'\xff'*16)
+        r.skip(16)  # Fecha y tamaño del archivo.
         zeros(r, 4, 'Un archivo externo')
     zeros(r, 6, 'Un arreglo, una macro o una subrutina')
     variables = []
@@ -155,9 +166,9 @@ def read_downtimes(r, what):
     for _ in range(n):
         logic = '\n'.join(lines(r))
         r.u16()
-        frequency, first, _ = r.string(), r.string(), r.string()
+        frequency, first, priority = r.string(), r.string(), r.string()
         r.u16()
-        result.append((what, frequency, first, logic))
+        result.append((what, frequency, first, logic, priority))
     zeros(r, 8, f'Una falla por entradas, uso o preparación de {what}')
     return result
 
@@ -314,7 +325,7 @@ def read_shifts(data, start, files, locations, resources):
                 shifts = _indices(r, len(files))
                 priorities = [r.string() for _ in range(4)]
                 check((places or people) and shifts and all(p.isdecimal() for p in priorities), '')
-                rows.append((places, people, files[shifts[0]-1]))
+                rows.append((places, people, files[shifts[0]-1], ','.join(priorities)))
                 break
         except (FormatError, StopIteration):
             continue
@@ -348,8 +359,10 @@ def parse(data):
     title, duration, graphics, schedule = read_header(r)
     options = Reader(data, r.pos)
     replicas = options.string()
+    r.pos = options.pos
     clock = clock_precision(options)
-    r.skip(42)
+    block = r.take(39)
+    units, feet = block[2], block[29]
     opening, closing = lines(r), lines(r)
     r.skip(66)
     baseline = r.string()
@@ -388,9 +401,9 @@ def parse(data):
     resources = read_resources(r, networks, nodes)
     processes = read_processes(r, count(r,'procesos'), entities, locations)
     check(r.data[r.pos:r.pos+4] == SIGNATURE, 'No se encontró la marca esperada al final de los procesos')
-    calendars = [f for f in files if f.lower().endswith('.sft')]
+    calendars = [f for f in files if f.lower().endswith(('.sft', '.pmcal'))]
     shifts = read_shifts(data, r.pos, files, locations, resources) if calendars else []
-    return dict(formato='promodel-next-mod', titulo=title, inicial='\n'.join(opening).strip(), final='\n'.join(closing).strip(), duracion_texto=duration, horario=schedule, replicas=replicas, reloj=clock,
+    return dict(formato='promodel-next-mod', titulo=title, inicial='\n'.join(opening).strip(), final='\n'.join(closing).strip(), duracion_texto=duration, horario=schedule, tiempo=UNITS.get(units, ''), distancia={1: 'Pies', 2: 'Metros'}.get(feet, ''), replicas=replicas, reloj=clock,
                 biblioteca=re.split(r'[\\/]', graphics)[-1], entidades=entities, locaciones=locations, arribos=arrivals, procesos=processes,
                 redes=paths, interfaces=interfaces, recursos=resources, variables=variables, atributos=attributes,
                 paros=stops, turnos=shifts, calendarios=calendars, bytes_finales_no_interpretados=len(data)-r.pos)

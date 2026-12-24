@@ -2,7 +2,7 @@
 
 Pruebas automáticas: tests/test_importacion.py y tests/test_redimensionar.py. Las muestras privadas de ProModel se usan si están en research/promodel; si no, esas pruebas se omiten.
 
-Estado: 984 aprobadas y 3 omitidas en Linux. Incluye tests/test_importacion_completa.py. Pendiente en Windows real.
+Estado: 992 aprobadas y 3 omitidas en Linux. Incluye tests/test_importacion_completa.py. Pendiente en Windows real.
 
 ## Pasos manuales en Windows
 
@@ -24,6 +24,21 @@ Siete ejemplos de ProModel, guardados con la versión 2016 y exportados también
 3. Importa E07_Turnos.mod con el `.sft` en la misma carpeta: Turnos y fallas muestra el horario y sus tres descansos.
 4. Quita el `.sft` e importa otra vez: la revisión dice qué turno falta y de quién es.
 5. En Procesos, cambia una regla a IF sin condición: la app pide completarla.
+
+## Fallas, turnos y recursos en ProModel 2016
+
+Corridas del 24 de diciembre de 2026 con los ejemplos.
+
+| Medida | ProModel | ProModel Next |
+|---|---|---|
+| E05, paros del torno, cada 120 min | 122, 245 y 366 | Al salir la pieza que tenía en 120, 240 y 360 |
+| E05, paros de la fresa, cada 200 min | 207 y 401 | Al salir la pieza que tenía en 200 y 400 |
+| E06, 2000 horas, salidas | 5,956.67 con 3 réplicas | 5,984 ± 87 con 30 réplicas |
+| E06, tiempo en el sistema | 160.28 min | 170 ± 31 min |
+| E06, operarios ocupados, con viajes | 50 % | 50.4 % |
+| E07, inicio y fin | Lunes 8:00 a viernes 17:00 | Igual |
+
+E07 no corre en ProModel 2016 porque su turno es un `.sft` antiguo; aquí sí se lee.
 
 ## Comparación con ProModel 2016
 
@@ -72,8 +87,8 @@ Lo que resta es del tamaño esperado entre corridas con números al azar distint
 
 ## Límites
 
-- No se leen arreglos, macros, subrutinas, costos, fallas por uso ni redes con tiempos. Un `.mod` que los tenga se rechaza; su `.txt` se importa y la revisión nombra lo que falta.
-- Una falla solo se importa si su lógica es un tiempo. En un turno, todos sus días tienen el mismo horario.
+- No se leen arreglos, macros, subrutinas, distribuciones de usuario, costos, fallas por uso ni redes con tiempos. Un `.mod` que los tenga se rechaza; su `.txt` se importa y la revisión nombra lo que falta.
+- Una falla solo se importa si su lógica es un tiempo. La espera hasta la primera falla es igual a las demás. En un turno, todos sus días tienen el mismo horario.
 - Las prioridades y las redes donde no se puede rebasar se tratan como normales, con aviso en el segundo caso.
 - La comparación con ProModel se hizo con un solo modelo.
 - Solo se reconoce la precisión del reloj de 0.001, en cualquiera de sus unidades. Con otra, la revisión avisa y no se redondea.

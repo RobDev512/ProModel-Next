@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel,
                                QLineEdit, QMessageBox, QPushButton, QScrollArea, QStackedWidget, QTableWidget, QVBoxLayout, QWidget)
 
+from ..carpetas import en_carpeta
 from ...models import escenarios
 from ...motor.estadistica import comparar, indicadores, resumir
 from ...motor.simulador import por_bloques, validar
@@ -415,7 +416,7 @@ class CompareTab(QWidget):
         return [("Comparación", [head, *rows]), ("Réplicas", [("Escenario", "Réplica", "Semilla", *(k[1] for k in self.keys)), *each])]
 
     def save_file(self):
-        path, kind = QFileDialog.getSaveFileName(self, "Guardar comparación", "Escenarios", "Excel (*.xlsx);;CSV (*.csv)")
+        path, kind = QFileDialog.getSaveFileName(self, "Guardar comparación", en_carpeta("Escenarios"), "Excel (*.xlsx);;CSV (*.csv)")
         if path:
             suffix = ".xlsx" if kind.startswith("Excel") else ".csv"
             if not path.lower().endswith(suffix):

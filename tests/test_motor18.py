@@ -302,7 +302,7 @@ def test_schema_roundtrip_and_migration():
     poner(p, "Prensa", "Uno", ("Falla", "uso", "e(4)hr", "U(10,20)"))
     poner(p, "Operario", "Uno")
     data = p.to_dict()
-    assert data["version_esquema"] == 18 and Project.from_dict(data) == p
+    assert data["version_esquema"] == 19 and Project.from_dict(data) == p
     previo = taller().to_dict()
     previo["version_esquema"] = 14
     for campo in ("turnos", "disponibilidad", "escenarios", "ciclos"):
@@ -419,8 +419,8 @@ def test_assignment_and_failures(window, example, notices):
     tab.failures.cellWidget(1, 1).setCurrentIndex(1)
     fallas = example.disponibilidad["locaciones"][example.locaciones[1]["id"]]["fallas"]
     assert fallas[1] == dict(nombre="Falla", base="uso", cada="N(100, 5) min", dura="U(10, 20) min")
-    tab.failures.item(1, 3).setText("un rato")
-    assert "por ejemplo 45 min" in notices.pop() and tab.failures.item(1, 3).text() == "U(10, 20) min"
+    tab.failures.item(1, 4).setText("un rato")
+    assert "por ejemplo 45 min" in notices.pop() and tab.failures.item(1, 4).text() == "U(10, 20) min"
     tab.failures.item(1, 0).setText("atasco")
     assert "Ya hay una falla" in notices.pop()
     tab.failures.selectRow(1)
