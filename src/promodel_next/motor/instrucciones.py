@@ -7,7 +7,7 @@
         INC Pesadas
     END ELSE INC Ligeras
 
-    WHILE Piezas < 4 DO INC Piezas          DO INC Piezas UNTIL Piezas = 4
+    WHILE Piezas < 4 DO INC Piezas          DO INC Piezas UNTIL Piezas = 4          DO INC Piezas WHILE Piezas < 4
 
 Las instrucciones se separan con punto y coma o salto de línea. { y } equivalen
 a BEGIN y END. El resultado es una lista plana de pasos con saltos, de modo que
@@ -157,6 +157,11 @@ class _Compilador:
         self.separadores()
         self.instruccion("DO")
         self.separadores()
+        if self.es("WHILE"):
+            prueba = self.leer_condicion("WHILE", "", "WHILE Piezas < 4")
+            self.pasos.append(("IF", prueba, len(self.pasos)+2))
+            self.pasos.append(("JUMP", None, inicio))
+            return
         if not self.es("UNTIL"):
             raise ErrorExpresion("Falta UNTIL y la condición para cerrar DO.")
         self.pasos.append(("IF", self.leer_condicion("UNTIL", "", "UNTIL Piezas = 4"), inicio))

@@ -15,7 +15,8 @@ HELP = (
     "<b>Condiciones:</b> <code>IF Peso &gt; 4 THEN WAIT 5 min ELSE WAIT 2 min</code>, con <code>AND OR NOT</code> "
     "y bloques <code>BEGIN ... END</code><br>"
     "También puedes usar <code>INC x</code>, <code>DEC x, 2</code>, <code>+ - * / ^ MOD</code>, "
-    "<code>ROUND TRUNC ABS SQRT MIN MAX</code>, <code>CLOCK()</code>, <code>CONTENTS(Locación)</code> "
+    "<code>ROUND TRUNC ABS SQRT MIN MAX</code>, <code>CLOCK()</code>, <code>CONTENTS(Locación)</code>, "
+    "<code>CAP FREECAP UNITS FREEUNITS RESQTY GETCOST GROUPQTY</code> "
     "y las distribuciones.")
 
 

@@ -141,8 +141,8 @@ def editar_arribo(project, indice, entidad, locacion, cantidad="1", primera_vez=
                   ocurrencias="INF", frecuencia="", logica=""):
     """Crea (indice None) o modifica un arribo. Devuelve True si hubo cambios."""
     cantidad = str(cantidad).strip()
-    if not re.fullmatch(r"[1-9][0-9]*", cantidad):
-        raise ValueError("Cantidad por arribo: usa un entero positivo.")
+    if not re.fullmatch(r"[1-9][0-9]*", cantidad) and not re.search(r"[^\W\d]", cantidad):
+        raise ValueError("Cantidad por arribo: usa un entero positivo, o una expresión como U(2, 5).")
     primera_vez = str(primera_vez).strip() or "0"
     if not re.fullmatch(r"[0-9]+(?:[.,][0-9]+)?", primera_vez):
         raise ValueError("Primera vez: usa un número mayor o igual que cero.")
@@ -155,7 +155,7 @@ def editar_arribo(project, indice, entidad, locacion, cantidad="1", primera_vez=
     row = {
         "entidad": nombre_en(project, "entidades", entidad, "Entidad"),
         "locacion": nombre_en(project, "locaciones", locacion, "Locación"),
-        "cantidad": cantidad,
+        "cantidad": _parentesis(cantidad, "Cantidad por arribo"),
         "primera_vez": primera_vez.replace(",", "."),
         "ocurrencias": ocurrencias,
         "frecuencia": _parentesis(frecuencia, "Frecuencia"),

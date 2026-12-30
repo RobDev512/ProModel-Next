@@ -190,10 +190,7 @@ class OverviewPage(QWidget):
 
         layout.addLayout(form)
 
-        self.warning = QLabel(
-            "Este modelo viene de ProModel y algunas propiedades "
-            "no se importaron. Revísalo para poder simularlo."
-        )
+        self.warning = QLabel("Este modelo viene de ProModel. Revisa la importación para poder simularlo.")
 
         self.warning.setWordWrap(True)
         self.warning.setStyleSheet(

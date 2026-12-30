@@ -13,6 +13,9 @@ SECCIONES = {
     "Tiempos Muertos por Reloj Recursos": "paros_recursos", "Asignaciones de Turno": "turnos",
     # Mapeo repite los caminos de la red y Archivos Externos, los nombres citados en otras tablas.
     "Mapeo": None, "Archivos Externos": None,
+    "Macros": "macros", "Subrutinas": "subrutinas", "Arreglos": "arreglos", "Distribución de Usuario": "distribuciones",
+    "Ciclos de Arribo": "ciclos", "Tablas de Funciones": "funciones",
+    "Tiempos Muertos por Uso Locaciones": "paros_uso_locaciones", "Tiempos Muertos por Uso Recursos": "paros_uso_recursos",
 }
 
 
@@ -69,6 +72,11 @@ def filas(lineas):
     return resultado
 
 
+def dimensiones(texto):
+    """[3, 5] de 3,5."""
+    return [int(n) for n in re.findall(r"\d+", texto)]
+
+
 def una(celda):
     """Texto de una celda que ocupa un solo renglón."""
     return next((p for p in celda if p), "")
@@ -89,7 +97,7 @@ def procesos(lineas, entidades, locaciones):
     for linea in cuerpo:
         if not linea.strip():
             continue
-        salida, destino = linea[sal:des].strip(), linea[des:reg].strip()
+        salida, destino = linea[sal:des].strip(), re.sub(r",\s*\d+$", "", linea[des:reg].strip())  # Loc4,1 lleva su prioridad.
         ruta = (salida in tipos or not salida) and destino in destinos and linea[sal-1:sal].strip() == ""
         antes = linea[:blk if ruta else len(linea)]
         if linea[:op].strip():
@@ -109,8 +117,9 @@ def procesos(lineas, entidades, locaciones):
             bloque = linea[blk:sal].strip() or (fila["rutas"][-1]["bloque"] if fila["rutas"] else "1")
             fila["rutas"].append(dict(bloque=bloque, salida=salida, destino=destino, regla=linea[reg:mov].strip(),
                                       movimiento=[linea[mov:].strip()] if linea[mov:].strip() else []))
+    transforma = re.compile(r"(?i)(?<!\w)(?:GROUP|UNGROUP|COMBINE|SPLIT|RENAME)(?!\w)")
     for fila in resultado:
-        if not fila["rutas"]:
+        if not fila["rutas"] and not transforma.search("\n".join(fila["operacion"])):
             raise ValueError(f"{fila['entidad']} en {fila['locacion']} no tiene ruta.")
         margen = min((len(l)-len(l.lstrip()) for l in fila["operacion"]), default=0)
         fila["operacion"] = "\n".join(l[margen:] for l in fila["operacion"])

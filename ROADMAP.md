@@ -34,10 +34,10 @@ Se hace por bloques. Se publica cuando estén todos.
    - [x] Velocidad, longitud y acumulación, con su dibujo y animación.
 5. Costos y fallas
    - [x] Costos de locaciones, recursos y entidades en Resultados.
-   - [x] Fallas por uso. Ya estaban en Turnos y fallas; falta importarlas.
+   - [x] Fallas por uso. Ya estaban en Turnos y fallas.
 6. ProModel
-   - [ ] Importar todo lo anterior y las fallas por uso.
-   - [ ] Exportar a MOD y comprobarlo en ProModel 2016. Es lo más incierto, porque el formato no está publicado.
+   - [x] Importar todo lo anterior y las fallas por uso.
+   - [x] Exportar a MOD y comprobarlo en ProModel 2016. Lo abre y lo simula; editarlo allá no es posible, porque solo deja cambiar lo que guardó él.
 7. Imagen
    - [ ] Variables en el lienzo durante la animación.
    - [ ] Acerca de con el logo centrado, más grande y girando en 3D, modelado en Blender.

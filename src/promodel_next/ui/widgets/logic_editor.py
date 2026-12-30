@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFontDatabase, QFontMetrics, QSyntaxHighlighter, QTextCharFormat
 from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QMenu, QPlainTextEdit, QPushButton, QVBoxLayout)
 
-from ...models.simbolos import DISTRIBUCIONES, FUNCIONES
+from ...models.simbolos import CONSULTAS, DISTRIBUCIONES, FUNCIONES
 from .distribution_picker import is_dark
 from .gallery import Selector
 
@@ -42,7 +42,7 @@ class Colors(QSyntaxHighlighter):
         self.rules = []
         for pattern, color, bold in ((words(STRUCTURE.split()), palette[0], True),
                                      (words(COMMANDS.split()), palette[1], True),
-                                     (words([*FUNCIONES, *DISTRIBUCIONES, *project.subrutinas, *project.distribuciones]) + r"(?=\s*\()", palette[2], False),
+                                     (words([*FUNCIONES, *CONSULTAS, *DISTRIBUCIONES, *project.subrutinas, *project.distribuciones]) + r"(?=\s*\()", palette[2], False),
                                      (words(names), palette[3], False),
                                      (words(list(project.recursos)), palette[4], False)):
             style = QTextCharFormat()

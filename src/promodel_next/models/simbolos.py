@@ -12,6 +12,9 @@ TIPOS = ("Entera", "Real")
 UNIDADES = ("d dia día días dias s seg segundo segundos m min minuto minutos h hr hora horas").split()
 DISTRIBUCIONES = ("E", "U", "TRI", "N", "GAMMA", "WEIBULL", "LOGN")
 FUNCIONES = ("ABS", "ROUND", "TRUNC", "SQRT", "MIN", "MAX", "CLOCK", "CONTENTS")
+# Consultas del estado del modelo. No son palabras reservadas: solo cuentan si llevan paréntesis.
+CONSULTAS = {"CAP": "locación", "FREECAP": "locación", "UNITS": "recurso", "FREEUNITS": "recurso", "RESQTY": "recurso",
+             "GETCOST": "", "GROUPQTY": "entidad"}
 ORDENES = ("WAIT", "USE", "GET", "FREE", "FOR", "INC", "DEC", "MOVE", "DIST", "MOD", "IF", "THEN", "ELSE",
            "BEGIN", "END", "AND", "OR", "NOT", "EXIT", "INF")
 RESERVADAS = {p.casefold() for p in (*UNIDADES, *DISTRIBUCIONES, *FUNCIONES, *ORDENES)}
@@ -19,7 +22,7 @@ RESERVADAS = {p.casefold() for p in (*UNIDADES, *DISTRIBUCIONES, *FUNCIONES, *OR
 NUEVAS = {p.casefold() for p in ("WHILE", "DO", "UNTIL", "RETURN", "INT", "REAL", "ACCUM", "GROUP", "UNGROUP", "COMBINE",
                                  "SPLIT", "CREATE", "RENAME", "JOIN", "LOAD", "UNLOAD", "SEND", "ORDER", "AS", "TO", "PERMANENT")}
 CAMPOS = (("procesos", "operacion"), ("procesos", "regla"), ("procesos", "movimiento"), ("arribos", "frecuencia"),
-          ("arribos", "logica"))
+          ("arribos", "cantidad"), ("arribos", "logica"))
 CATALOGOS = {"variables": "una variable", "atributos": "un atributo", "arreglos": "un arreglo", "subrutinas": "una subrutina",
              "macros": "una macro", "distribuciones": "una distribución"}
 

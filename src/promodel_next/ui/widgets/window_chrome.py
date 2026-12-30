@@ -1,6 +1,7 @@
 from PySide6.QtCore import Qt, QEvent, QRect, QRectF, QPointF
 from PySide6.QtGui import QCursor, QPainter, QPen, QColor
 from PySide6.QtWidgets import (
+    QApplication,
     QMainWindow,
     QWidget,
     QLabel,
@@ -504,9 +505,10 @@ class TitleBar(QWidget):
             )
         )
 
-        self.window.setWindowIcon(
-            brand_icon(mode)
-        )
+        icon = brand_icon(mode)
+        self.window.setWindowIcon(icon)
+        # Las demás ventanas, como la del manual, usan el icono de la aplicación.
+        QApplication.setWindowIcon(icon)
 
     def update_title(self, title):
 

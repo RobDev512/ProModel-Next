@@ -82,16 +82,44 @@ Lo que resta es del tamaño esperado entre corridas con números al azar distint
 | Entidad ALL | Una fila por cada entidad que pasa |
 | Variable local | Atributo |
 | Varias unidades | Una locación con la capacidad total |
+| `ROUTE 2` | `Bloque_ruta = 2` y rutas con `IF Bloque_ruta = 2` |
+| Ruta con cantidad 3, u otro bloque | `SPLIT 3 AS` o `CREATE 3 AS` en la operación |
+| Dos procesos de una entidad en la misma locación | Uno, con el atributo `Paso_proceso` |
+| Tabla de funciones | Subrutina con `RETURN` |
+| Atributo de locación | Arreglo con una casilla por locación |
+
+## ProModel 2016 con modelos exportados
+
+Corridas del 30 de diciembre de 2026: ocho horas, una réplica en ProModel y 40 aquí, con su desviación estándar.
+
+| Ejemplo | Salidas en ProModel | Salidas aquí | Tiempo en ProModel | Tiempo aquí |
+|---|---|---|---|---|
+| Embotelladora, transportadores | 314 | 314.4 ± 17.2 | 10.22 min | 10.33 ± 0.78 min |
+| Montacargas, red y recurso móvil | 72 | 71.0 ± 4.3 | 61.58 min | 46.37 ± 17.24 min |
+| HoraPico, ciclo de arribo | 148 | 143.6 ± 12.1 | 38.29 min | 37.33 ± 4.71 min |
+
+También terminaron sin errores Ensamble, TallerDeMuebles, EmpaqueEnCajas, CamionDeReparto, ClasificacionPorPeso y TurnosYFallas.
+
+E05 durante 400 horas, con su banda de inspección: 5,913 salidas en ProModel y 5,899 aquí.
+
+Pasos manuales:
+
+1. Abre Embotelladora, elige Archivo › Exportar a ProModel y guarda.
+2. Ábrelo en ProModel 2016 y presiona F10. Editar y Construir aparecen apagados.
+3. Importa ese mismo archivo aquí: da los mismos resultados que el original con el reloj en Exacto.
 
 ## Límites
 
-- No se leen arreglos, macros, subrutinas, distribuciones de usuario, costos, fallas por uso ni redes con tiempos. Un `.mod` que los tenga se rechaza; su `.txt` se importa y la revisión nombra lo que falta.
-- Una falla solo se importa si su lógica es un tiempo. La espera hasta la primera falla es igual a las demás. En un turno, todos sus días tienen el mismo horario.
-- Las prioridades y las redes donde no se puede rebasar se tratan como normales, con aviso en el segundo caso.
-- GROUP, JOIN, LOAD, SEND y las demás instrucciones que cambian de piezas siguen las reglas de la ayuda de ProModel, pero falta comparar corridas. ProModel cuenta como salidas las piezas que se combinan o se dividen; aquí están en «Unidas a otra».
-- La comparación con ProModel se hizo con un solo modelo.
-- Solo se reconoce la precisión del reloj de 0.001, en cualquiera de sus unidades. Con otra, la revisión avisa y no se redondea.
+- De 154 modelos de prueba, uno no se lee por su red de grúas y dos son submodelos sin entidades. De los demás, 32 usan algo sin equivalente: `MATCH`, `READ`, `OWNEDRESOURCE`, `ENTITY( )`, `GET` en el movimiento, `LOAD … IFF`, o las reglas UNTIL FULL, BACKUP, EMPTY, DEP y CONTINUE. La revisión señala la fila.
+- El texto de ProModel no dice qué locaciones son transportadores ni las medidas de las entidades.
+- Una falla solo se importa si su lógica es un tiempo. Las que cuentan entradas y los tiempos de preparación se omiten, con aviso. En un turno, todos sus días tienen el mismo horario.
+- Las prioridades y las redes donde no se puede rebasar se tratan como normales, con aviso.
+- Una red medida en tiempo se convierte a distancias, y todo lo que se mueve en ella va a 100 por minuto.
+- La cantidad al azar de un ciclo de arribo se cambia por su promedio.
+- La velocidad y el largo de una fila que no es transportador no se usan.
+- Se reconoce la precisión del reloj de 0.01 y 0.001, en cualquiera de sus unidades. Con otra, la revisión avisa y no se redondea.
 - Las figuras se reconocen solo si el modelo usa la biblioteca estándar, PROMOD.GLB, de ProModel 2016.
-- Los ejemplos que trae ProModel están guardados en versiones anteriores del formato y todavía no se pueden leer.
+- ProModel pierde las llegadas que no caben; aquí esperan afuera.
 - Beta, Poisson y otras distribuciones sin equivalente se deben cambiar a mano.
 - El tamaño normal de una locación es el mínimo. Los arribos y EXIT no cambian de tamaño.
+- No se exportan turnos, escenarios ni lo agregado con Decorar.

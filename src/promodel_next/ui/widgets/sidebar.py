@@ -1,5 +1,6 @@
 """Barra lateral: el nombre de la app, el botón que la contrae y las secciones."""
 from PySide6.QtCore import Qt, QSize, Signal
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QGridLayout, QLabel, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QVBoxLayout, QWidget
 
 from ... import APP_NAME, APP_VERSION
@@ -27,7 +28,8 @@ class SectionDelegate(QStyledItemDelegate):
             return
         full = QStyleOptionViewItem(option)
         self.initStyleOption(full, index)
-        icon, full.text = full.icon, ""
+        # Sin quitar también el icono, Qt intenta teñir el de la sección elegida en un espacio de tamaño cero.
+        icon, full.icon, full.text = QIcon(full.icon), QIcon(), ""
         full.features &= ~QStyleOptionViewItem.ViewItemFeature.HasDecoration
         style = option.widget.style()
         style.drawControl(QStyle.ControlElement.CE_ItemViewItem, full, painter, option.widget)

@@ -61,7 +61,7 @@ SCHEMA_VERSION, en models/project.py, sube cuando el archivo guarda algo que una
 
 ### Importar de ProModel
 
-mod_parser.py y texto.py entregan las mismas tablas; tablas.py las pasa al proyecto y logica.py traduce la lógica. revision.py convierte una copia y explica los cambios. El motor rechaza un modelo importado hasta que la persona acepta la revisión, porque U, L y ER tienen parámetros con otro significado en ProModel. Un valor desconocido del .mod detiene la lectura. Ver [FORMATO_MOD.md](FORMATO_MOD.md) e [IMPORTACION.md](IMPORTACION.md).
+mod_parser.py y texto.py entregan las mismas tablas; tablas.py y catalogos.py las pasan al proyecto y logica.py traduce la lógica. io/formato_mod.py describe el .mod para leer y escribir, y io/exportar_mod.py hace la traducción inversa. revision.py convierte una copia y explica los cambios. El motor rechaza un modelo importado hasta que la persona acepta la revisión, porque U, L y ER tienen parámetros con otro significado en ProModel. Un valor desconocido del .mod detiene la lectura. Ver [FORMATO_MOD.md](FORMATO_MOD.md) e [IMPORTACION.md](IMPORTACION.md).
 
 ### Interfaz
 

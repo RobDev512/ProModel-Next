@@ -1,5 +1,6 @@
 import hashlib
 import os
+import re
 import subprocess
 import sys
 from math import ceil, hypot, isfinite
@@ -30,6 +31,7 @@ from .carpetas import en_carpeta
 from .. import APP_NAME, APP_VERSION, APP_STATUS
 from ..models.project import Project
 from ..io.project_file import save_project, load_project
+from ..io.exportar_mod import exportar
 from ..io.importers.promodel import importar_promodel
 from ..io.manual import ejemplo
 
@@ -225,6 +227,11 @@ class MainWindow(FramelessMainWindow):
         self.review_action.setVisible(False)
         self.review_action.triggered.connect(self.review_import)
         archivo.addAction(self.review_action)
+        self.export_action = QAction("Exportar a ProModel…", self)
+        self.export_action.setShortcut(QKeySequence("Ctrl+E"))
+        self.export_action.setToolTip("Escribe el modelo como archivo .mod de ProModel 2016. Allá se abre y se simula, pero no se puede editar.")
+        self.export_action.triggered.connect(self.export_project)
+        archivo.addAction(self.export_action)
 
         self.recent_menu = archivo.addMenu("Proyectos recientes")
 
@@ -815,6 +822,38 @@ class MainWindow(FramelessMainWindow):
 
         self.review_import()
 
+    def export_project(self):
+        """Escribe el modelo abierto como .mod y dice qué cambia en ProModel."""
+        if self.project is None or not self.finish_cell_edit():
+            return
+        try:
+            page = self.simulation
+            for field in (page.duration, page.warm, page.count):
+                field.commit_text()
+            scale, total, warm = page.unit.currentData(), page.duration.value(), page.warm.value()
+            data, notes = exportar(self.project, (total*scale, min(warm, total-1)*scale, page.count.value()))
+        except ValueError as exc:
+            self.show_error("Todavía no se puede exportar", f"{exc}\n\nCorrige el modelo hasta que se pueda simular con F5 y vuelve a exportarlo.")
+            return
+        name = self.project_path.stem if self.project_path else self.project.nombre
+        path, _ = QFileDialog.getSaveFileName(self, "Exportar a ProModel", en_carpeta(re.sub(r'[<>:"/\\|?*]', " ", name).strip()+".mod"),
+                                              "Modelos de ProModel (*.mod)")
+        if not path:
+            return
+        path = Path(path)
+        if path.suffix.lower() != ".mod":
+            path = path.with_name(path.name+".mod")
+        self.remember_folder(path)
+        try:
+            path.write_bytes(data)
+        except OSError as exc:
+            self.show_error("No se pudo guardar el archivo", exc)
+            return
+        box = QMessageBox(QMessageBox.Icon.Information, "Exportar a ProModel", f"{path.name} está listo para ProModel 2016.", parent=self)
+        box.setInformativeText("\n\n".join(f"• {note}" for note in (
+            "ProModel lo abre y lo simula, pero no deja editarlo: solo permite cambiar los archivos que guardó él mismo.", *notes)))
+        box.exec()
+
     def change_clock(self, value):
         """La precisión del reloj pertenece al modelo: cambia los resultados y se guarda con él."""
         if self.project is not None and self.project.precision_reloj != value:
@@ -1303,6 +1342,7 @@ class MainWindow(FramelessMainWindow):
         ready = active and not self.project.importacion_parcial
         pending = active and not ready
         self.review_action.setVisible(pending)
+        self.export_action.setEnabled(self.project is not None and not pending)
         self.simulation.review.setVisible(pending)
         self.save_run.setEnabled(ready)
         self.run_action.setEnabled(ready)

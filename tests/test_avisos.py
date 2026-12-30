@@ -251,6 +251,22 @@ def test_sidebar_collapses_and_remembers(window):
     assert not any(bar.navigation.item(i).toolTip() for i in range(len(names)))
 
 
+def test_sidebar_paints_without_warnings(window):
+    from PySide6.QtCore import qInstallMessageHandler
+    said = []
+    before = qInstallMessageHandler(lambda kind, context, text: said.append(text))
+    try:
+        for collapsed in (True, False, True):
+            window.sidebar.set_collapsed(collapsed)
+            for row in range(window.navigation.count()):
+                window.navigation.setCurrentRow(row)
+                window.navigation.grab()
+    finally:
+        qInstallMessageHandler(before)
+        window.sidebar.set_collapsed(False)
+    assert not [t for t in said if "QPainter" in t]
+
+
 def test_collapsed_sidebar_draws_centered_icons(window):
     window.show()
     window.sidebar.set_collapsed(True)

@@ -4,7 +4,6 @@ import math
 import pytest
 
 from src.promodel_next.io.importers.mod_parser import clock_precision
-from src.promodel_next.io.importers.binary_reader import Reader
 from src.promodel_next.io.importers.revision import revisar
 from src.promodel_next.models.project import Project
 from src.promodel_next.models.reloj import OPCIONES, minutos, nombre
@@ -70,10 +69,8 @@ def test_schema():
 
 
 def test_reads_only_the_known_pattern():
-    def leer(a, b, unidad):
-        return clock_precision(Reader(b"".join(n.to_bytes(2, "little") for n in (0, a, b, unidad, 0))))
-    assert [leer(2, 4, n) for n in range(6)] == ["", "0.001 segundo", "0.001 minuto", "0.001 hora", "0.001 día", ""]
-    assert leer(3, 4, 2) == "" and clock_precision(Reader(b"")) == ""
+    assert [clock_precision(4, n) for n in range(6)] == ["", "0.001 segundo", "0.001 minuto", "0.001 hora", "0.001 día", ""]
+    assert clock_precision(3, 1) == "0.01 segundo" and clock_precision(9, 2) == "" and clock_precision(0, 0) == ""
 
 
 def test_review_tells_the_clock():

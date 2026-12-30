@@ -26,15 +26,20 @@ Siete ejemplos más, comparados con su exportación de texto. El orden del archi
 - Un recurso con el primer byte de su final en 1 regresa a su base.
 - Con horario semanal o por fechas, la cabecera guarda inicio y fin, cada uno con segundo, minuto, hora, día, mes, año, día de la semana y semana; de ahí sale la duración.
 
-## Limitaciones y criterios de rechazo
-El lector no interpreta toda la cabecera, unidades de duración implícitas, estadísticas, propiedades gráficas completas, reglas de rutas múltiples, lógica de arribos, recursos, turnos, escenarios, atributos ni otros bloques. Los JSON son de investigación, no ejecutables. No se genera ni modifica MOD. El lector rechaza firmas distintas, longitudes inválidas, referencias fuera de rango, patrones incompatibles y finales de locación ambiguos. Puede aceptar casos fuera de las muestras cuyos campos opacos difieran: una lectura exitosa no prueba compatibilidad total.
+## Descripción completa · 30 de diciembre de 2026
+
+`src/promodel_next/io/formato_mod.py` describe cada registro una sola vez, para leerlo y para escribirlo. Con ella se leyeron 153 de 154 archivos y, los de la versión 2016, se volvieron a escribir idénticos byte por byte hasta el final de los procesos. Lo que decía la primera investigación sobre patrones y tamaños queda sustituido por ese archivo.
+
+- Los primeros cuatro bytes son un número con la versión: 27.85 (2008), 42.66 (2010), 46.48 (2012), 54.19 (2014) y 57.92 (2016). Cambian pocos campos entre ellas.
+- Orden: cabecera, macros, archivos externos, arreglos, subrutinas, vistas, variables, atributos, tablas de funciones, ciclos, distribuciones, entidades, locaciones, arribos, redes, recursos y procesos.
+- Una banda es un gráfico de tipo 2 con marcas de transportador, acumulación y orientación, y sus textos de velocidad y largo.
+- En una red, un byte dice si mide velocidad y distancia, el siguiente si se puede rebasar, y el último si ProModel debe calcular los caminos. Exportar usa esa marca y no escribe la tabla de caminos.
+- En un bloque de rutas, el segundo byte de la primera ruta marca «entidad nueva».
+
+### Sello de los archivos
+
+Los 16 bytes que siguen a la versión son un sello de ProModel. Si no es el que espera, abre, simula e imprime el modelo, pero apaga Editar y Construir. Es una protección de ProModel y no se imita: los archivos exportados llevan ceros.
 
 ## Verificación reproducible
-`verify_mod.py` compara nombres/velocidades, nombres/capacidades, 6 campos de arribos y 6 campos de procesos con los JSON de referencia cuando existen. También valida el cambio esperado de cada R00–R15 y rechaza cabeceras inválidas y archivos truncados al byte 24.
 
-Resultado de esta ronda: 20/20 leídos; 4 actividades contrastadas con JSON, 16 variantes comprobadas. Los 54 registros de las actividades coinciden en los campos proyectados, no en la totalidad de las propiedades de ProModel.
-
-## Próximos pasos
-1. Probar muestras adicionales independientes, incluyendo locaciones con gráficos distintos, recursos, rutas múltiples y modelos sin arribos.
-2. Diseñar esquema canónico de proyecto con versión y validación. Separar importación parcial de modelos ejecutables.
-3. Integrar importación TXT validada en la aplicación antes de activar importación MOD general. Implementar motor propio y pruebas de eventos discretos.
+tests/test_exportar.py escribe y lee los ejemplos de la app, sin muestras privadas, y compara sus resultados. tests/test_importar_*.py usan además las muestras si están en tests/muestras.

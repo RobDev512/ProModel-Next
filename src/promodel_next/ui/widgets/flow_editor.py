@@ -204,8 +204,11 @@ class ArrivalDialog(FlowDialog):
         self.entidad = self.combo("Entidad", self.names("entidades"), entidad)
         self.locacion = self.combo("Locación", self.names("locaciones"), locacion)
         cantidad = row.get("cantidad", "1")
-        self.cantidad = Stepper(1, 9999, int(cantidad) if cantidad.isdigit() else 1, "", 1, "cantidad por arribo")
-        self.form.addRow("Cantidad", self.cantidad)
+        if cantidad.isdigit():
+            self.cantidad = Stepper(1, 9999, int(cantidad), "", 1, "cantidad por arribo")
+            self.form.addRow("Cantidad", self.cantidad)
+        else:  # Una expresión, casi siempre de un modelo importado.
+            self.cantidad = self.line("Cantidad", cantidad, "Por ejemplo 1 o U(2, 5)")
         self.primera_vez = self.line("Primera vez", row.get("primera_vez", "0"), "0")
         self.ocurrencias = self.line("Ocurrencias", row.get("ocurrencias", "INF"), "INF o entero positivo")
         self.frecuencia = self.line("Frecuencia", row.get("frecuencia", ""), "Por ejemplo e(5)min")
@@ -218,7 +221,7 @@ class ArrivalDialog(FlowDialog):
     def guardar_registro(self):
         return editar_arribo(
             self.project, self.indice, self.entidad.currentText(), self.locacion.currentText(),
-            str(self.cantidad.value()), self.primera_vez.text(), self.ocurrencias.text(),
+            str(self.cantidad.value()) if isinstance(self.cantidad, Stepper) else self.cantidad.text(), self.primera_vez.text(), self.ocurrencias.text(),
             self.frecuencia.text(), self.logica.text())
 
     def eliminar(self):

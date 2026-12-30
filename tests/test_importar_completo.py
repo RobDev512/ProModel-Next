@@ -454,9 +454,11 @@ def test_real_model_with_two_networks_in_hours_and_meters(tmp_path):
     assert [(m["red"], m["base"], m["regresa"]) for m in p.moviles.values()] == [("Net1", "N2", True), ("Net2", "N2", True)]
     assert "FREE ALL" in p.procesos[1]["operacion"]
     r = revisar(p)
-    assert not r.lista and "resource_generator" in r.problema and any("Distribución de Usuario" in a for a in r.avisos)
-    with pytest.raises(ImportErrorProModel, match="Imprimir Texto"):
-        importar_promodel(aislado("E08_DosRedes", tmp_path))
+    assert not r.lista and "OWNEDRESOURCE" in r.problema and "resource_generator" in r.proyecto.distribuciones
+    q = importar_promodel(aislado("E08_DosRedes", tmp_path))
+    a, b = contenido(q), contenido(p)
+    assert [[c.split() for c in f] for f in a.pop("procesos")] == [[c.split() for c in f] for f in b.pop("procesos")]
+    assert a == b and q.distribuciones == p.distribuciones
 
 
 def test_ten_replicas_do_not_move_the_reading(tmp_path):
@@ -486,7 +488,8 @@ def test_real_probabilities_and_inspection():
     rutas = x["rutas"]
     cada_quinta = sum(v for k, v in rutas.items() if "Inspect_Q → Inspect" in k)
     resto = sum(v for k, v in rutas.items() if "Inspect_Q → EXIT" in k)
-    assert abs(resto-4*cada_quinta) <= 4
+    # Inspect_Q es una banda: dos piezas que entran casi juntas ven el mismo contador. En ProModel, 400 horas dan 5,913 salidas.
+    assert cada_quinta/resto == pytest.approx(.25, abs=.01) and x["salidas"] == pytest.approx(5913, rel=.02)
     # El torno para cada 120 minutos exactos y termina antes su pieza. En ProModel: 122, 245 y 366.
     assert {f["nombre"]: f["fallas"] for f in x["paros"]} == {"Mill": 120, "Lathe": 200}
     regresan = sum(v for k, v in rutas.items() if "Inspect → Input_Queue" in k)

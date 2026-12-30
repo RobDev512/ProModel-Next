@@ -106,7 +106,7 @@ def test_grouping_and_logic_chapters_are_valid():
     guardar(p, "subrutinas", None, "Preparar", dict(parametros=[["a", "Real"], ["b", "Real"]], texto="WAIT a * b min"))
     written = re.findall(r"^\| (?:[^`|]+\| )?`([A-Z][^`]+)` \|", chapters["grupos"]+chapters["logica"], re.M)
     written += [t for t in re.findall(r"`([A-Z][^`]+)`", chapters["grupos"]) if " " in t and "→" not in t]
-    assert len(written) == 26
+    assert len(written) == 27
     for text in written:
         problem = revisar_textos(p, operacion=text)
         assert problem is None, (text, problem)
@@ -247,6 +247,11 @@ def test_pdf_reports_a_blocked_file(help_window, tmp_path, monkeypatch):
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(tmp_path/"no"/"existe.pdf"), ""))
     help_window.export()
     assert warned and "Revisa la carpeta" in warned[0]
+
+
+def test_manual_has_the_app_icon(window, help_window):
+    size = 32
+    assert help_window.windowIcon().pixmap(size).toImage() == window.windowIcon().pixmap(size).toImage()
 
 
 def test_manual_closes_with_the_app(window):

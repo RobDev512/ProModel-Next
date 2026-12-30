@@ -19,7 +19,7 @@ from copy import copy
 from dataclasses import dataclass, field
 from itertools import accumulate
 
-from ..models.simbolos import DISTRIBUCIONES, RESERVADAS, UNIDADES
+from ..models.simbolos import CONSULTAS, DISTRIBUCIONES, RESERVADAS, UNIDADES
 from .distribuciones import Distribucion
 
 FICHAS = re.compile(r'\s*(?:(\d+(?:\.\d+)?|\.\d+)|([^\W\d]\w*)|"([^"]*)"|(\*\*|<=|>=|<>|!=|==|[-+*/^(),<>=\[\]]))')
@@ -36,7 +36,7 @@ class ErrorEvaluacion(ValueError):
 
 class Contexto:
     """Lo que una expresión puede consultar mientras corre el modelo."""
-    __slots__ = ("variables", "atributos", "rng", "motor", "ocupadas", "arreglos", "asignar", "locales")
+    __slots__ = ("variables", "atributos", "rng", "motor", "ocupadas", "arreglos", "asignar", "locales", "consultar")
 
     def __init__(self, variables, motor, ocupadas):
         self.variables = variables
@@ -47,6 +47,7 @@ class Contexto:
         self.arreglos = ()
         self.asignar = None  # guarda un valor en una variable, un atributo o una casilla
         self.locales = 0  # casillas que necesita una pieza además de sus atributos
+        self.consultar = None  # responde CAP, FREEUNITS y las demás consultas del modelo
 
 
 class Simbolos:
@@ -57,6 +58,7 @@ class Simbolos:
         self.atributos = {n.casefold(): (i, d["tipo"] == "Entera", n) for i, (n, d) in enumerate(proyecto.atributos.items())}
         self.locaciones = {l["nombre"].casefold(): l["nombre"] for l in proyecto.locaciones}
         self.entidades = {e["nombre"].casefold(): e["nombre"] for e in proyecto.entidades}
+        self.recursos = {n.casefold(): n for n in proyecto.recursos}
         self.arreglos = {n.casefold(): (i, d["tipo"] == "Entera", n, d["dimensiones"]) for i, (n, d) in enumerate(proyecto.arreglos.items())}
         self.distribuciones = {n.casefold(): (n, d) for n, d in proyecto.distribuciones.items()}
         self.subrutinas = {n.casefold(): (n, d) for n, d in proyecto.subrutinas.items()}
@@ -424,6 +426,8 @@ class Lector:
             self.i += 1
             self.tomar(")")
             return lambda c: c.ocupadas[lugar]
+        if alto in CONSULTAS:
+            return self.consulta_modelo(alto)
         if alto == "CLOCK":
             self.constante, self.simple, self.consulta = False, False, True
             self.tomar("(")
@@ -447,6 +451,21 @@ class Lector:
         if alto in CALCULOS:
             return lambda c: calculo([a(c) for a in v])
         return lambda c: _sortear(alto, c, [a(c) for a in v])
+
+    def consulta_modelo(self, alto):
+        """CAP(Fila), FREECAP(Fila), UNITS(Operario), FREEUNITS(Operario), RESQTY(Operario), GETCOST(), GROUPQTY(Pieza)."""
+        self.constante, self.simple, self.consulta, self.propia = False, False, True, True
+        self.tomar("(")
+        clase, valor = self.ver()
+        nombre = None
+        if CONSULTAS[alto] and not (alto == "GROUPQTY" and (clase, valor) == ("signo", ")")):
+            tabla = dict(recurso=self.simbolos.recursos, entidad=self.simbolos.entidades).get(CONSULTAS[alto], self.simbolos.locaciones)
+            nombre = tabla.get(valor.casefold()) if clase in ("nombre", "texto") else None
+            if nombre is None:
+                raise ErrorExpresion(f"{alto} requiere el nombre de {'un' if CONSULTAS[alto] == 'recurso' else 'una'} {CONSULTAS[alto]} existente.")
+            self.i += 1
+        self.tomar(")")
+        return lambda c: c.consultar(alto, nombre)
 
     def leer_unidad(self):
         clase, valor = self.ver()

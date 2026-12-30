@@ -17,7 +17,7 @@ from src.promodel_next.ui.pages import import_review
 from src.promodel_next.ui.widgets.gallery import FIGURES
 
 CARPETA = Path(__file__).resolve().parent/"muestras"
-# E08 usa una distribución propia, que esta app no tiene: se revisa en test_importar_completo.py.
+# E08 usa FREE OWNEDRESOURCE, que esta app no tiene: se revisa en test_importar_completo.py.
 MUESTRAS = sorted(r for r in (*CARPETA.glob("*.mod"), *CARPETA.glob("*.TXT")) if not r.name.startswith("E08"))
 
 
@@ -44,6 +44,8 @@ def importado(**cambios):
     ("USE Op FOR W(2,3) min", "USE Op FOR WEIBULL(2, 3) min"),
     ("WAIT (e(2)+e(2)) min", "WAIT (E(2)+E(2)) min"),
     ("IF Peso(3) THEN", "IF Peso(3) THEN"),
+    ("U(a,2)", "U(a - 2, a + 2)"),
+    ("ER(Media+1,2) min", "GAMMA(2, (Media+1) / 2) min"),
     ("", ""),
 ])
 def test_translation(texto, esperado):
@@ -60,7 +62,7 @@ def test_lognormal_keeps_mean_and_deviation():
     assert _tiempo(texto+" min", 1)
 
 
-@pytest.mark.parametrize("texto", ["P(3)", "B(1,2,0,1)", "U(a,2)", "L(0,1)", "N(1)", "E(3"])
+@pytest.mark.parametrize("texto", ["P(3)", "B(1,2,0,1)", "L(a,2)", "L(0,1)", "N(1)", "E(3"])
 def test_translation_explains_what_it_cannot_do(texto):
     with pytest.raises(ValueError):
         traducir(texto)

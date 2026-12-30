@@ -41,11 +41,22 @@ Costos:
 - Resultados muestra el costo promedio de cada salida y tablas por locación y por recurso, con lo que costó el tiempo sin usar.
 - Ejemplo nuevo: Embotelladora.
 
+ProModel:
+
+- Importar lee archivos .mod de ProModel 2008 a 2016. De 154 modelos de prueba, incluidos los que trae ProModel, 153 se reconocen completos y 119 se pueden simular sin cambiar nada.
+- Se importan arreglos, macros, subrutinas, distribuciones de usuario, tablas de funciones, ciclos de arribo, costos, fallas por uso, transportadores, medidas, redes medidas en tiempo, bloques con ROUTE y rutas que entregan varias entidades.
+- Archivo › Exportar a ProModel escribe un .mod y dice qué cambia. ProModel 2016 lo abre y lo simula, pero no deja editarlo.
+- La cantidad por arribo admite una expresión, y hay funciones para preguntar por capacidad, recursos y costo: CAP, FREECAP, UNITS, FREEUNITS, RESQTY, GETCOST y GROUPQTY.
+- DO se puede cerrar también con WHILE. Varias rutas IF pueden llevar a la misma locación.
+
 El archivo .pmnext pasa al esquema 21. Los modelos anteriores se abren y dan los mismos resultados.
 
-Corrección:
+Correcciones:
 
+- En una red importada estaban cambiados los datos de rebasar y de medir en tiempo, y en un recurso móvil, sus velocidades vacío y con carga. Solo se notaba si eran distintos.
+- La precisión del reloj de un .mod se reconoce también cuando el modelo está en horas, días o segundos.
 - Al cambiar el nombre de una variable o un atributo, las reglas IF de las rutas conservaban el nombre anterior.
+- La ventana del manual muestra el icono de la app.
 
 ## [1.0.0] - 2026-12-24
 

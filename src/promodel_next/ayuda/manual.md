@@ -99,6 +99,7 @@ El recorrido tarda `(largo de la banda − largo de la entidad) ÷ velocidad`. E
 
 - Lo que escribes en **Operación** ocurre al entrar, antes de avanzar, y no deja pasar a la siguiente.
 - Con `MOVE` eliges el momento: lo que va antes se hace al principio y lo que va después, al final. Por ejemplo, `MOVE; USE Inspector FOR 1 min` revisa cada pieza al final de la banda.
+- Sin `MOVE`, una ruta con `IF` también se decide al entrar, igual que en ProModel.
 - `GROUP`, `COMBINE`, `SPLIT`, `CREATE`, `ACCUM`, `UNGROUP` y `UNLOAD` no se usan sobre una banda. Hazlo en la locación siguiente.
 - Un turno o una falla detiene la banda con todo lo que lleva.
 
@@ -111,7 +112,7 @@ Ejemplo: [Embotelladora](ejemplo:Embotelladora).
 
 | Columna | Significado | Ejemplo |
 |---|---|---|
-| Cantidad | Entidades que llegan juntas | `1` |
+| Cantidad | Entidades que llegan juntas. Admite una expresión | `1` o `U(2, 5)` |
 | Primera vez | Momento de la primera llegada. Es un tiempo fijo | `0` |
 | Ocurrencias | Cuántas veces se repite | `INF` |
 | Frecuencia | Tiempo entre una llegada y la siguiente | `E(5) min` |
@@ -291,6 +292,9 @@ Créalos en **Variables y lógica**. Los de tipo entero descartan los decimales.
 | Funciones | `ROUND(x) TRUNC(x) ABS(x) SQRT(x) MIN(a, b) MAX(a, b)` |
 | Reloj de la simulación | `CLOCK()` o `CLOCK(h)` |
 | Entidades en una locación | `CONTENTS(Fila)` o `CONTENTS("Fila 1")` |
+| Capacidad y lugares libres | `CAP(Fila)` y `FREECAP(Fila)` |
+| Unidades de un recurso, y las libres | `UNITS(Operario)` y `FREEUNITS(Operario)` |
+| Unidades que tiene la entidad, su costo y las que lleva dentro | `RESQTY(Operario)`, `GETCOST()` y `GROUPQTY(Pieza)` |
 
 ### Condiciones
 
@@ -319,6 +323,7 @@ Ejemplos: [PiezasConPeso](ejemplo:PiezasConPeso) y [ClasificacionPorPeso](ejempl
 |---|---|
 | `WHILE Piezas < 4 DO INC Piezas` | Repite mientras se cumpla |
 | `DO INC Piezas UNTIL Piezas = 4` | Repite hasta que se cumpla. Siempre se ejecuta al menos una vez |
+| `DO INC Piezas WHILE Piezas < 4` | Igual, pero repite mientras se cumpla |
 | `WAIT UNTIL Listas >= 4` | Se detiene hasta que se cumpla |
 | `INT Vueltas = 0` | Crea una variable local, que solo existe durante esa operación. `REAL` admite decimales |
 
@@ -536,7 +541,15 @@ Buscar versiones nuevas es lo único que usa internet. La app pregunta a GitHub 
 
 ### Importar de ProModel
 
-**Archivo › Importar ProModel** lee modelos `.mod` y exportaciones `.txt` de ProModel 2016. Recupera entidades, locaciones, arribos, procesos con todas sus rutas, recursos, redes, variables, atributos, fallas por reloj y turnos. De un `.mod` también toma la duración, las réplicas, la precisión del reloj, la posición de cada locación y su figura, que cambia por la más parecida de esta app. El archivo original no se modifica.
+**Archivo › Importar ProModel** lee modelos `.mod` de ProModel 2008 a 2016 y las exportaciones `.txt` de ProModel 2016. El archivo original no se modifica.
+
+| Se importa | Del `.mod` | Del `.txt` |
+|---|---|---|
+| Entidades, locaciones, arribos, procesos, recursos, redes, variables y atributos | Sí | Sí |
+| Arreglos, macros, subrutinas, distribuciones de usuario y ciclos de arribo | Sí | Sí |
+| Costos, fallas por reloj y por uso, y turnos | Sí | Sí |
+| Transportadores y medidas de las entidades | Sí | No los escribe |
+| Duración, réplicas, reloj, posiciones y figuras | Sí | No los escribe |
 
 - Si tu modelo usa turnos, deja su archivo `.pmcal` o `.sft` en la misma carpeta.
 - Si un `.mod` no se puede leer, expórtalo desde ProModel con **Archivo › Imprimir Texto › A un archivo de Texto** y abre ese `.txt`. Si tiene el mismo nombre y está en la misma carpeta, la app lo usa sola.
@@ -552,6 +565,22 @@ Antes de simular, la app muestra una revisión:
 Con **Después** el modelo queda abierto para consultarlo y editarlo. Vuelve cuando quieras con **Archivo › Revisar importación**.
 
 > Los resultados no serán idénticos a los de ProModel, porque cada programa genera sus números al azar de otra manera. Compara promedios de varias réplicas.
+
+Algunas cosas se escriben aquí de otra forma, y la revisión lo dice. `ROUTE 2` guarda el número del bloque en el atributo `Bloque_ruta` y las rutas lo revisan con `IF`. Una ruta que entrega varias entidades usa `CREATE` o `SPLIT` en la operación. Una tabla de funciones es una subrutina con los mismos valores.
+
+Hay instrucciones que no tienen equivalente, como `MATCH`, `READ`, las grúas y las reglas `UNTIL FULL`, `BACKUP`, `EMPTY`, `DEP` y `CONTINUE`. En ese caso la revisión señala la fila.
+
+### Exportar a ProModel
+
+**Archivo › Exportar a ProModel** escribe el modelo como `.mod` de ProModel 2016, con la duración, el calentamiento y las réplicas de **Simulación**. El modelo debe poder simularse aquí.
+
+Al terminar, la app muestra lo que cambia. Lo más común:
+
+- ProModel **abre y simula** el archivo, pero **no deja editarlo**: solo permite cambiar los que guardó él mismo. Haz los cambios aquí y vuelve a exportar.
+- Los nombres van sin espacios ni acentos.
+- ProModel pierde las llegadas que no caben en la primera locación. Aquí esperan afuera. Con capacidad `INF` los dos dan lo mismo.
+- Los turnos, los escenarios y lo que agregaste con **Decorar** no se exportan.
+- La versión de estudiantes abre hasta 20 locaciones, 8 tipos de entidad, 8 tipos de recurso y 5 atributos.
 
 <!-- id: problemas -->
 ## Problemas frecuentes
@@ -589,6 +618,7 @@ Ejemplo: [Interbloqueo](ejemplo:Interbloqueo).
 | Ctrl+N | Nuevo modelo |
 | Ctrl+O | Abrir modelo |
 | Ctrl+I | Importar de ProModel |
+| Ctrl+E | Exportar a ProModel |
 | Ctrl+S | Guardar |
 | Ctrl+Shift+S | Guardar como |
 | Ctrl+W | Cerrar modelo |
@@ -635,8 +665,6 @@ Todos los resultados son con 480 minutos, sin calentamiento, semilla 42 y una r�
 <!-- id: limites -->
 ## Lo que todavía no hace
 
-- Guardar en el formato de ProModel.
-- Importar de ProModel arreglos, macros, subrutinas, distribuciones de usuario, costos y fallas por uso.
 - Reglas distintas de FIFO, prioridades y varias unidades por locación.
 - Días festivos o turnos que cambian cada semana.
 

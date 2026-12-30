@@ -132,6 +132,13 @@ def _entero(texto, infinito=False):
     return int(texto)
 
 
+def _por_llegar(texto, base, simbolos):
+    """Cuántas piezas llegan juntas: un entero o una expresión que se calcula en cada arribo."""
+    if re.fullmatch(r"\s*[\d.]*\s*", texto):
+        return _entero(texto)
+    return Lector(texto, simbolos, _unidad, base, atributos=False).leer()
+
+
 def programa(op, base, nombres, unidades, simbolos=None):
     def crear_hoja(ambito):
         return lambda linea: hoja(linea, ambito, crear_hoja)
@@ -299,7 +306,7 @@ def _preparar(p):
             raise ValueError(f"{clave}: una fila sin destino no lleva más rutas.")
         if tipo in PEDIDAS and destino == "EXIT":
             raise ValueError(f"{clave}: {tipo} lleva a una locación, no a EXIT.")
-        if any(x[1] == destino for x in grupo):
+        if tipo not in ("IF", "ELSE") and any(x[1] == destino for x in grupo):
             raise ValueError(f"{clave}: destino repetido {destino}.")
         antes, mov, despues = separar(r["movimiento"])
         antes, despues = (leer(f"Movimiento de {clave[0]} en {clave[1]}", programa_arribo, t, base, simbolos, "movimiento")
@@ -367,7 +374,7 @@ def _preparar(p):
             pila.extend(r[:2] for r in rutas[nodo] if r[1] not in ("EXIT", "") and r[6][0] not in ("JOIN", "LOAD"))
             pila.extend((*relevos.get(nodo, ()), *nuevos.get(nodo, ())))
         fuentes.append((_tiempo(a["primera_vez"] or "0", base, constante=True)[0],
-                         _entero(a["ocurrencias"], True), _entero(a["cantidad"]),
+                         _entero(a["ocurrencias"], True), leer(f"Cantidad del arribo de {lugar}", _por_llegar, a["cantidad"], base, simbolos),
                          Ciclo(p, ciclos.citado(a["frecuencia"])) if ciclos.citado(a["frecuencia"]) else
                          leer(f"Frecuencia del arribo de {lugar}", tiempo, a["frecuencia"], base, simbolos,
                               positivo=True, atributos=False), logica))
@@ -389,7 +396,9 @@ def _preparar(p):
                 continue
             destino = r[:2]
             anteriores[destino].add(k)
-            if not r[2][0] and not _avanza(r[4]):
+            # Con IF, la condición puede cambiar y sacarla de ahí. Si no, la corrida se detiene al llegar a su límite de eventos.
+            elige = len(rutas[k]) > 1 and r[6][0] in ("IF", "ELSE")
+            if not r[2][0] and not _avanza(r[4]) and not elige:
                 instantaneas[k].append(destino)
                 grado[destino] += 1
         for destino in relevos.get(k, ()):
@@ -544,7 +553,25 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                                     for d in proyecto.arreglos.values()]
     novedades = 0  # Crece con cada cambio que puede cumplir un WAIT UNTIL.
 
+    actual = None  # Pieza que hace el cálculo.
+
+    def consultar(funcion, nombre):
+        if funcion in ("CAP", "FREECAP"):
+            total = capacidad[nombre] if capacidad[nombre] != math.inf else 999_999
+            return total if funcion == "CAP" else max(0, total-ocupadas[nombre]-reservas[nombre])
+        if funcion in ("UNITS", "FREEUNITS"):
+            g = recursos[nombre]
+            return g.unidades if funcion == "UNITS" else max(0, g.unidades-g.ocupadas-g.fuera)
+        if funcion == "RESQTY":
+            return asignados.get(actual, {}).get(nombre, 0)
+        if funcion == "GETCOST":
+            return gastos.get(actual, 0.0)
+        return sum(nombre in (None, m[0]) for m in (*grupos.get(actual, ()), *cargas.get(actual, ())))
+    contexto.consultar = consultar
+
     def calcular(expresion, metodo, nombre, uid, *datos):
+        nonlocal actual
+        actual = uid
         contexto.rng = motor.flujo(nombre)
         contexto.atributos = atributos.get(uid)
         try:
@@ -643,6 +670,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     ultima_salida = {}  # Minuto en que cada locación se quedó vacía.
     turnos = {}  # Siguiente ruta de cada grupo TURN.
     juntas = {}  # Piezas que esperan en cada ACCUM.
+    elegidas = {}  # Piezas en una banda con la ruta IF que ya eligieron.
     sin_ruta = {}  # Piezas que todavía no cumplen ninguna condición IF.
     hasta = {}  # Piezas en un WAIT UNTIL: dónde siguen y su condición.
     grupos = {}  # Pieza que resultó de un GROUP: las que lleva dentro.
@@ -657,8 +685,12 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     traslados = dict.fromkeys(capacidad, 0)
     conteos = {f"{i+1} · {r['entidad']} · {r['locacion']} → {r['destino']}": 0
                for i, r in enumerate(proyecto.procesos)}
-    nombres = {(r["entidad"], r["locacion"], r["destino"]): k
-               for r, k in zip(proyecto.procesos, conteos)}
+    # Dos rutas pueden llevar al mismo lugar: cada una se reconoce por sí misma, no por su destino.
+    turno, nombres = {}, {}
+    for r, k in zip(proyecto.procesos, conteos):
+        clave = r["entidad"], r["locacion"]
+        nombres[id(rutas[clave][turno.setdefault(clave, 0)])] = k
+        turno[clave] += 1
 
     # Cada traslado por red se conoce completo al salir: sus tramos se suman sin eventos extra.
     recorridos = {k: r for r, k in ((recorrido(proyecto, f), k) for f, k in zip(proyecto.procesos, conteos)) if r}
@@ -755,7 +787,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
 
     def preparar(datos, ruta, listo):
         """El recurso llega en `listo`; después recoge la pieza y salen."""
-        valor = acompanados[nombres[datos[1], datos[0], ruta[1]]][0]
+        valor = acompanados[nombres[id(ruta)]][0]
         carga = flotas[valor].datos["recoger"] if valor in flotas else 0
         motor.en(listo - motor.reloj + carga, "cargar", (datos, ruta), prioridad=-1)
 
@@ -1090,8 +1122,13 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 if prev < n:
                     raise ValueError(f"{destino}: FREE {n} {valor} sin suficientes unidades asignadas.")
                 devolver(uid, valor, n)
-        if cinta and mover(cinta, uid, datos, len(pasos)):
-            return  # Sin MOVE, avanza después de su operación.
+        if cinta:
+            # Sin MOVE, avanza después de su operación. Como en ProModel, su condición de salida se revisa antes de avanzar.
+            cumplen = que_cumplen(rutas[entidad, destino], entidad, destino, uid)
+            if mover(cinta, uid, datos, len(pasos)):
+                if cumplen:
+                    elegidas[uid] = cumplen
+                return
         motor.en(0, "fin", datos, prioridad=-1)
 
     def mover(cinta, uid, datos, pc):
@@ -1150,7 +1187,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
 
     def transferir(origen, entrada, inicio, uid, ruta):
         destino, (tipo, _, antes, _) = ruta[1], ruta[6]
-        nombre = nombres[entrada, origen, destino]
+        nombre = nombres[id(ruta)]
         if tipo == "TURN":
             grupo = rutas[entrada, origen]
             turnos[entrada, origen] = (grupo.index(ruta)+1) % len(grupo)
@@ -1185,7 +1222,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     def partir(origen, entrada, inicio, uid, ruta, transporte=None):
         nonlocal en_transito
         salida, destino, _, _, viaje, _, (_, _, _, despues) = ruta
-        nombre = nombres[entrada, origen, destino]
+        nombre = nombres[id(ruta)]
         final = (despues, f"movimiento:{entrada}:{origen}") if despues else None
         conteos[nombre] += 1
         traslados[origen] += 1
@@ -1279,7 +1316,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             return
         if evento.tipo == "cargar":
             (origen, entidad, inicio, uid), ruta = evento.datos
-            partir(origen, entidad, inicio, uid, ruta, acompanados[nombres[entidad, origen, ruta[1]]][0])
+            partir(origen, entidad, inicio, uid, ruta, acompanados[nombres[id(ruta)]][0])
             yield from admitir(origen)
             return
         if evento.tipo == "ciclo":
@@ -1295,6 +1332,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             i, restantes = evento.datos
             a = proyecto.arribos[i]
             _, _, cantidad, frecuencia, logica = fuentes[i]
+            if not isinstance(cantidad, int):
+                cantidad = min(MAX_PIEZAS, max(0, math.trunc(calcular(cantidad, "evaluar", f"arribo:{i}", None))))
             nuevas = numerar(cantidad)
             generadas += cantidad
             contar_sistema()
@@ -1337,6 +1376,13 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             return
         yield from encaminar(evento.datos)
 
+    def que_cumplen(grupo, entidad, origen, uid):
+        """Rutas IF cuya condición se cumple ahora, o la de ELSE."""
+        if grupo[0][6][0] != "IF":
+            return []
+        cumplen = [r for r in grupo if r[6][1] and calcular(r[6][1], "evaluar", f"ruta:{entidad}:{origen}", uid)]
+        return cumplen or [r for r in grupo if r[6][0] == "ELSE"]
+
     def encaminar(datos):
         """Elige la ruta de una pieza que terminó su operación."""
         origen, entidad, inicio, uid = datos
@@ -1368,8 +1414,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         elif tipo == "LU":  # El que lleva más tiempo desocupado.
             grupo = sorted(grupo, key=lambda r: ultima_salida.get(r[1], -1.0))
         elif tipo:
-            cumplen = [r for r in grupo if r[6][1] and calcular(r[6][1], "evaluar", f"ruta:{entidad}:{origen}", uid)]
-            grupo = cumplen or [r for r in grupo if r[6][0] == "ELSE"]
+            grupo = elegidas.pop(uid, None) or que_cumplen(grupo, entidad, origen, uid)
             if not grupo:
                 sin_ruta[uid] = datos
                 return
@@ -1383,7 +1428,9 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 transferir(origen, entidad, inicio, uid, ruta)
                 yield from admitir(origen)
                 return
-        opciones = {r[1]: r for r in grupo}
+        opciones = {}
+        for r in grupo:
+            opciones.setdefault(r[1], r)
         pendientes[uid] = (origen, entidad, inicio, origen, opciones)
         for destino in opciones:
             colas[destino][uid] = None

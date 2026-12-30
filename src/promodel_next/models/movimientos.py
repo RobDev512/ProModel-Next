@@ -5,7 +5,7 @@
 """
 import re
 
-LOGICA = re.compile(r"\s*(?:(?:INC|DEC|IF)\b|[^\W\d]\w*\s*=)", re.I)
+LOGICA = re.compile(r"\s*(?:(?:INC|DEC|IF)\b|[^\W\d]\w*\s*(?:\[[^\]\n]*\]\s*)?=)", re.I)
 
 
 def separar(texto):

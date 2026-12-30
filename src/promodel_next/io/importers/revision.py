@@ -99,7 +99,13 @@ def _distribuciones(texto):
             try:
                 a, b = map(_numero, partes)
             except ValueError:
-                raise ValueError(f"No se puede convertir «{texto[m.start():fin]}» porque no usa números. Escríbela con {nuevo}( ).") from None
+                if nombre == "L":
+                    raise ValueError(f"No se puede convertir «{texto[m.start():fin]}» porque no usa números. Escríbela con {nuevo}( ).") from None
+                a, b = (p if re.fullmatch(r"[\w.]+(?:\([^()]*\)|\[[^\]]*\])?", p) else f"({p})" for p in partes)
+                partes = [f"{a} - {b}", f"{a} + {b}"] if nombre == "U" else [b, f"{a} / {b}"]
+                salida.append(f"{nuevo}({', '.join(partes)})")
+                i = fin
+                continue
             if nombre == "U":
                 partes = [a-b, a+b]
             elif a <= 0 or b <= 0:
@@ -229,7 +235,18 @@ def revisar(original, unidad="", duracion=""):
     if convertidas:
         r.cambios.append("Reglas de ruta: " + "; ".join(f"«{a}» se escribe «{b}»" for a, b in convertidas.items()) + ".")
 
-    for tabla, campos in (("arribos", ("primera_vez", "frecuencia", "logica")), ("procesos", ("operacion", "movimiento"))):
+    for clase, clave in (("subrutinas", "texto"), ("macros", None)):
+        for nombre, dato in getattr(p, clase).items():
+            registro, campo = (dato, clave) if clave else (p.macros, nombre)
+            try:
+                nuevo = traducir(registro[campo])
+            except ValueError as error:
+                r.problema = r.problema or f"{nombre}: {error}"
+                continue
+            if nuevo != registro[campo]:
+                r.cambios.append(f"{nombre}: sus distribuciones se escriben como en esta app.")
+                registro[campo] = nuevo
+    for tabla, campos in (("arribos", ("primera_vez", "cantidad", "frecuencia", "logica")), ("procesos", ("operacion", "movimiento", "regla"))):
         for fila in getattr(p, tabla):
             for campo in campos:
                 try:
@@ -255,7 +272,7 @@ def revisar(original, unidad="", duracion=""):
                     except ValueError as error:
                         r.problema = r.problema or f"{falla['nombre']}: {error}"
     for a in p.arribos:
-        if a["ocurrencias"].strip() == "1" and not a["frecuencia"].strip():
+        if a["ocurrencias"].strip() == "1" and re.fullmatch(r"\s*0*\.?0*\s*", a["frecuencia"]):
             a["frecuencia"] = "1 min"
             r.cambios.append(f"{a['entidad']} en {a['locacion']}: frecuencia de 1 min. No influye, porque llega una sola vez.")
 
