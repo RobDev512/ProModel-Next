@@ -1,0 +1,181 @@
+{
+    "formato": "promodel-next",
+    "version_esquema": 20,
+    "proyecto": {
+        "nombre": "Taller de muebles",
+        "descripcion": "Demuestra arreglos, subrutinas, macros y distribuciones de usuario. El tipo de mueble decide cuánto tarda y cuánto vale.",
+        "unidades_tiempo": "Minutos",
+        "unidades_distancia": "Pies",
+        "duracion": "480",
+        "unidad_duracion": "Minutos",
+        "entidades": [
+            {
+                "nombre": "Mueble",
+                "velocidad": "",
+                "estadisticas": "",
+                "costos": "",
+                "id": "20df81fab9814bc3857f38cee1de996d"
+            }
+        ],
+        "locaciones": [
+            {
+                "nombre": "Taller",
+                "capacidad": "3",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "e7a0e4d8874b4f98abb47b4b4ca116a4"
+            }
+        ],
+        "arribos": [
+            {
+                "entidad": "Mueble",
+                "locacion": "Taller",
+                "cantidad": "1",
+                "primera_vez": "0",
+                "ocurrencias": "INF",
+                "frecuencia": "E(9) min",
+                "logica": "Tipo = Demanda()",
+                "id": "65d883b2c98c461ab5b6aafe5d60ad9d"
+            }
+        ],
+        "procesos": [
+            {
+                "entidad": "Mueble",
+                "locacion": "Taller",
+                "operacion": "Trabajar(Duracion[Tipo], 2)\nINC Hechos[Tipo]\nVentas = Ventas + Precio(Tipo)",
+                "bloque": "1",
+                "salida": "Mueble",
+                "destino": "EXIT",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "44c44023af104e01a2d471b052631d69"
+            }
+        ],
+        "origen": "nativo",
+        "archivo_origen": "",
+        "importacion_parcial": false,
+        "graficos": {},
+        "figuras": {
+            "20df81fab9814bc3857f38cee1de996d": "table",
+            "e7a0e4d8874b4f98abb47b4b4ca116a4": "saw"
+        },
+        "posiciones_graficas": {
+            "location:e7a0e4d8874b4f98abb47b4b4ca116a4": [
+                0,
+                0
+            ],
+            "arrival:65d883b2c98c461ab5b6aafe5d60ad9d": [
+                -300,
+                10
+            ],
+            "exit:0": [
+                360,
+                10
+            ]
+        },
+        "recursos": {
+            "Carpintero": 2
+        },
+        "variables": {
+            "Ventas": {
+                "tipo": "Real",
+                "inicial": 0
+            }
+        },
+        "atributos": {
+            "Tipo": {
+                "tipo": "Entera",
+                "inicial": 0
+            }
+        },
+        "decoraciones": [],
+        "redes": {},
+        "moviles": {},
+        "turnos": {},
+        "disponibilidad": {
+            "inicio": [
+                0,
+                480
+            ],
+            "locaciones": {},
+            "recursos": {}
+        },
+        "escenarios": {
+            "parametros": [],
+            "casos": {}
+        },
+        "ciclos": {},
+        "precision_reloj": "",
+        "arreglos": {
+            "Duracion": {
+                "tipo": "Real",
+                "dimensiones": [
+                    3
+                ],
+                "inicial": [
+                    8,
+                    12,
+                    20
+                ]
+            },
+            "Hechos": {
+                "tipo": "Entera",
+                "dimensiones": [
+                    3
+                ],
+                "inicial": [
+                    0
+                ]
+            }
+        },
+        "subrutinas": {
+            "Trabajar": {
+                "parametros": [
+                    [
+                        "Tiempo",
+                        "Real"
+                    ],
+                    [
+                        "Pasos",
+                        "Entera"
+                    ]
+                ],
+                "texto": "WHILE Pasos > 0 DO BEGIN\n    USE Carpintero FOR Tiempo / 2 min\n    DEC Pasos\nEND"
+            },
+            "Precio": {
+                "parametros": [
+                    [
+                        "Clase",
+                        "Entera"
+                    ]
+                ],
+                "texto": "IF Clase = 3 THEN RETURN Precio_base * 4\nRETURN Precio_base * Clase"
+            }
+        },
+        "macros": {
+            "Precio_base": "150"
+        },
+        "distribuciones": {
+            "Demanda": {
+                "tipo": "Discreta",
+                "acumulada": false,
+                "puntos": [
+                    [
+                        50,
+                        1
+                    ],
+                    [
+                        30,
+                        2
+                    ],
+                    [
+                        20,
+                        3
+                    ]
+                ]
+            }
+        }
+    }
+}

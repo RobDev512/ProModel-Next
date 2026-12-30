@@ -1,0 +1,187 @@
+{
+    "formato": "promodel-next",
+    "version_esquema": 20,
+    "proyecto": {
+        "nombre": "Camión de reparto",
+        "descripcion": "Demuestra WAIT UNTIL, LOAD y UNLOAD. Dos camiones esperan a que haya seis pedidos, los cargan, los entregan y regresan.",
+        "unidades_tiempo": "Minutos",
+        "unidades_distancia": "Pies",
+        "duracion": "480",
+        "unidad_duracion": "Minutos",
+        "entidades": [
+            {
+                "nombre": "Camion",
+                "velocidad": "",
+                "estadisticas": "",
+                "costos": "",
+                "id": "0d193c1373fc464cb55f102961877073"
+            },
+            {
+                "nombre": "Pedido",
+                "velocidad": "",
+                "estadisticas": "",
+                "costos": "",
+                "id": "ac949ebe628b4698aa87f417451c3bc2"
+            }
+        ],
+        "locaciones": [
+            {
+                "nombre": "Bodega",
+                "capacidad": "INF",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "ba4ad44e2c9e473c928361a5d7637f07"
+            },
+            {
+                "nombre": "Patio",
+                "capacidad": "2",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "6ed55dffd29a459c9a3d87ca0e785d44"
+            },
+            {
+                "nombre": "Tienda",
+                "capacidad": "2",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "0766a1497af741cbaa3a3108463ff4fd"
+            }
+        ],
+        "arribos": [
+            {
+                "entidad": "Camion",
+                "locacion": "Patio",
+                "cantidad": "1",
+                "primera_vez": "0",
+                "ocurrencias": "2",
+                "frecuencia": "1 min",
+                "logica": "",
+                "id": "638f6fad73ad46fcb96ddf7c89aab3d5"
+            },
+            {
+                "entidad": "Pedido",
+                "locacion": "Bodega",
+                "cantidad": "1",
+                "primera_vez": "0",
+                "ocurrencias": "INF",
+                "frecuencia": "E(4) min",
+                "logica": "",
+                "id": "f0a7d745392949829719010e5e19d9c9"
+            }
+        ],
+        "procesos": [
+            {
+                "entidad": "Pedido",
+                "locacion": "Bodega",
+                "operacion": "",
+                "bloque": "1",
+                "salida": "Pedido",
+                "destino": "Patio",
+                "regla": "LOAD 1",
+                "movimiento": "",
+                "id": "337b26ae702a45f684cc92a50a8a5bcd"
+            },
+            {
+                "entidad": "Camion",
+                "locacion": "Patio",
+                "operacion": "WAIT UNTIL CONTENTS(Bodega) >= 6\nLOAD 6\nWAIT 5 min",
+                "bloque": "1",
+                "salida": "Camion",
+                "destino": "Tienda",
+                "regla": "FIRST 1",
+                "movimiento": "MOVE FOR U(15, 25) min",
+                "id": "e5ddeeadf5b448a79147fa6a4ecf660f"
+            },
+            {
+                "entidad": "Camion",
+                "locacion": "Tienda",
+                "operacion": "UNLOAD\nWAIT 4 min",
+                "bloque": "1",
+                "salida": "Camion",
+                "destino": "Patio",
+                "regla": "FIRST 1",
+                "movimiento": "MOVE FOR U(12, 20) min",
+                "id": "2beff8a229764ad5885acb5edaf8e5f5"
+            },
+            {
+                "entidad": "Pedido",
+                "locacion": "Tienda",
+                "operacion": "WAIT 2 min",
+                "bloque": "1",
+                "salida": "Pedido",
+                "destino": "EXIT",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "e52d95ad6acc426797a3b29c3d92b409"
+            }
+        ],
+        "origen": "nativo",
+        "archivo_origen": "",
+        "importacion_parcial": false,
+        "graficos": {},
+        "figuras": {
+            "0d193c1373fc464cb55f102961877073": "truck",
+            "ac949ebe628b4698aa87f417451c3bc2": "box",
+            "6ed55dffd29a459c9a3d87ca0e785d44": "dock",
+            "ba4ad44e2c9e473c928361a5d7637f07": "warehouse",
+            "0766a1497af741cbaa3a3108463ff4fd": "counter"
+        },
+        "posiciones_graficas": {
+            "location:ba4ad44e2c9e473c928361a5d7637f07": [
+                0,
+                -150
+            ],
+            "location:6ed55dffd29a459c9a3d87ca0e785d44": [
+                400,
+                0
+            ],
+            "location:0766a1497af741cbaa3a3108463ff4fd": [
+                800,
+                0
+            ],
+            "arrival:638f6fad73ad46fcb96ddf7c89aab3d5": [
+                0,
+                60
+            ],
+            "arrival:f0a7d745392949829719010e5e19d9c9": [
+                -300,
+                -140
+            ],
+            "exit:0": [
+                1160,
+                10
+            ]
+        },
+        "recursos": {},
+        "variables": {},
+        "atributos": {},
+        "decoraciones": [],
+        "redes": {},
+        "moviles": {},
+        "turnos": {},
+        "disponibilidad": {
+            "inicio": [
+                0,
+                480
+            ],
+            "locaciones": {},
+            "recursos": {}
+        },
+        "escenarios": {
+            "parametros": [],
+            "casos": {}
+        },
+        "ciclos": {},
+        "precision_reloj": "",
+        "arreglos": {},
+        "subrutinas": {},
+        "macros": {},
+        "distribuciones": {}
+    }
+}

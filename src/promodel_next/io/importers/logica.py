@@ -77,6 +77,6 @@ def regla(texto, primera, sola):
     nombre = {"LONGEST": "LU", "LONGEST UNOCCUPIED": "LU"}.get(nombre, nombre)
     if nombre in ("FIRST", "ALT") or sola and nombre in ORDENADAS:
         return "FIRST 1" if primera else "ALT"
-    if nombre in (*ORDENADAS, "ELSE"):
+    if nombre in (*ORDENADAS, "ELSE", "JOIN", "LOAD", "SEND"):
         return nombre
     raise ValueError(f"la regla de ruta «{texto}» no está disponible. Usa FIRST 1 y ALT, PROB, TURN, RANDOM, MOST, LU o IF.")

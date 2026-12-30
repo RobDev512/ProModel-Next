@@ -91,7 +91,8 @@ def test_routing_rules(original, esperado):
 
 def test_routing_rules_with_one_route_or_without_equivalent():
     assert regla("TURN 1", True, True) == "FIRST 1" and regla("FIRST 1", False, False) == "ALT" and regla("", True, True) == ""
-    for texto_ in ("FIRST 3", "JOIN 1", "BECAUSE 1"):
+    assert [regla(r, True, True) for r in ("JOIN 1", "LOAD 1", "SEND")] == ["JOIN", "LOAD", "SEND"]
+    for texto_ in ("FIRST 3", "JOIN 2", "CONTINUE 1", "BECAUSE 1"):
         with pytest.raises(ValueError):
             regla(texto_, True, False)
 

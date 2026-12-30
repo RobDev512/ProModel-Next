@@ -1,5 +1,6 @@
 """Indicadores por entidad y tres vistas horizontales del mismo experimento."""
 import csv
+from itertools import product
 from statistics import mean
 from PySide6.QtCore import Qt, QRectF
 from ...motor.interbloqueos import describir_pieza
@@ -36,6 +37,18 @@ def miles(v):
         return f"{int(v):,}" if str(v).isdecimal() else f"{float(v):,.2f}"
     except ValueError:
         return str(v)
+
+
+def transforma(rows):
+    """Si el modelo junta, divide o crea piezas."""
+    return any(r["creadas"] or r["unidas"] for r in rows)
+
+
+def casillas(row):
+    """Nombre, posición y valor final de cada casilla de los arreglos."""
+    for name, (dims, values) in row["arreglos"].items():
+        for place, value in zip(product(*(range(1, n+1) for n in dims)), values):
+            yield name, "["+", ".join(map(str, place))+"]", value
 
 
 class Bars(QWidget):
@@ -209,6 +222,11 @@ class Report(QScrollArea):
 
     def detail(self):
         yield from self.data
+        if transforma(self.rows):
+            yield ("Réplica","Entidad","Creadas en el modelo","Unidas a otra")
+            for i,r in enumerate(self.rows,1):
+                for name,e in r["entidades"].items():
+                    yield (i,name,e["creadas"],e["unidas"])
         yield ("Locación","Ocupación media","Final promedio","Utilización","Viaje total (min)","Traslados")
         for loc in self.rows[0]["ocupacion_media"]:
             util = fmt(100*mean(r["utilizacion"][loc] for r in self.rows))+" %" if loc in self.rows[0]["utilizacion"] else "Sin límite"
@@ -251,6 +269,10 @@ class Report(QScrollArea):
             for i,r in enumerate(self.rows,1):
                 for name,v in r["variables"].items():
                     yield (i,name,*(f"{v[k]:.6g}" for k in ("media","minimo","maximo","final")),v["cambios"])
+        if self.rows[0].get("arreglos"):
+            yield ("Réplica","Arreglo","Casilla","Valor final")
+            for i,r in enumerate(self.rows,1):
+                yield from ((i,n,c,f"{v:.10g}") for n,c,v in casillas(r))
         if any(r["interbloqueos"]["casos"] for r in self.rows):
             yield ("Réplica","Interbloqueo","Minuto","Pieza","Locación","Retiene","Espera","Espera desde (min)")
             for i,r in enumerate(self.rows,1):
@@ -274,8 +296,9 @@ class Report(QScrollArea):
         each = lambda f: [line for i, r in enumerate(rows, 1) for line in f(i, r)]
         sheets.append(("Réplicas", [("Réplica", "Semilla", "Generadas", "Salidas", "Externas", "En tránsito", "Medidas", "Tiempo medio (min)")] + each(
             lambda i, r: [(i, job.seed+i-1, r["generadas"], r["salidas"], r["externas"], r["en_transito"], r["salidas_medidas"], minutes(r["tiempo_medio"]))])))
-        sheets.append(("Entidades", [("Réplica", "Entidad", "Generadas", "Salidas", "Medidas", "Tiempo medio (min)", "Tiempo en operación (min)")] + each(
-            lambda i, r: [(i, n, e["generadas"], e["salidas"], e["medidas"], *(e[k]/e["medidas"] if e["medidas"] else None for k in ("tiempo", "operacion"))) for n, e in r["entidades"].items()])))
+        sheets.append(("Entidades", [("Réplica", "Entidad", "Generadas", "Salidas", "Medidas", "Tiempo medio (min)", "Tiempo en operación (min)", "Creadas en el modelo", "Unidas a otra")] + each(
+            lambda i, r: [(i, n, e["generadas"], e["salidas"], e["medidas"], *(e[k]/e["medidas"] if e["medidas"] else None for k in ("tiempo", "operacion")),
+                           e["creadas"], e["unidas"]) for n, e in r["entidades"].items()])))
         sheets.append(("Locaciones", [("Réplica", "Locación", "Contenido medio", "Contenido final", "Utilización", "Traslados", "Viaje total (min)")] + each(
             lambda i, r: [(i, n, float(v), r["ocupacion_final"][n], percent(r["utilizacion"][n]) if n in r["utilizacion"] else "Sin límite",
                            r["traslados"][n], float(r["minutos_traslado"][n])) for n, v in r["ocupacion_media"].items()])))
@@ -295,6 +318,9 @@ class Report(QScrollArea):
         if rows[0]["variables"]:
             sheets.append(("Variables", [("Réplica", "Variable", "Media", "Mínimo", "Máximo", "Final", "Cambios")] + each(
                 lambda i, r: [(i, n, *(float(v[k]) for k in ("media", "minimo", "maximo", "final")), v["cambios"]) for n, v in r["variables"].items()])))
+        if rows[0]["arreglos"]:
+            sheets.append(("Arreglos", [("Réplica", "Arreglo", "Casilla", "Valor final")] + each(
+                lambda i, r: [(i, n, c, float(v)) for n, c, v in casillas(r)])))
         if any(r["interbloqueos"]["casos"] for r in rows):
             sheets.append(("Interbloqueos", [("Réplica", "Caso", "Minuto", "Pieza", "Locación", "Retiene", "Espera", "Desde (min)")] + each(
                 lambda i, r: [(i, n, float(c["minuto"]), f"{p['entidad']} {p['pieza']}", p["locacion"], *describir_pieza(p), float(p["desde"]))

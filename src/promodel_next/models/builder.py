@@ -3,7 +3,7 @@ import re
 from uuid import uuid4
 from .project import CAMPOS_TABLAS
 from .redes import quitar_locacion
-from .simbolos import renombrar_locacion
+from .simbolos import cita_entidad, renombrar_entidad, renombrar_locacion
 from .escenarios import limpiar
 
 REFERENCIAS = {
@@ -67,6 +67,8 @@ def editar(project, tabla, indice, nombre, capacidad="1", **campos):
                 registro[campo] = nombre
             if tabla == "locaciones":
                 renombrar_locacion(project, anterior, nombre)
+            else:
+                renombrar_entidad(project, anterior, nombre)
         rows[indice] = row
     return True
 
@@ -75,6 +77,8 @@ def eliminar(project, tabla, indice):
     rows = getattr(project, tabla)
     if any(referencias(project, tabla, rows[indice]["nombre"])):
         raise ValueError("Este elemento está en uso en arribos o procesos.")
+    if tabla == "entidades" and (citas := cita_entidad(project, rows[indice]["nombre"])):
+        raise ValueError(f"Este elemento se usa en la lógica de: {'; '.join(citas[:3])}.")
     if tabla == "locaciones":
         quitar_locacion(project, rows[indice]["id"])
         project.disponibilidad["locaciones"].pop(rows[indice]["id"], None)
@@ -169,12 +173,14 @@ def editar_proceso(project, indice, entidad, locacion, destino, operacion="",
                    regla=REGLA_PREDETERMINADA, salida=None, movimiento="", bloque="1"):
     """Crea (indice None) o modifica una ruta de proceso. Devuelve True si hubo cambios.
 
-    destino es una locación o EXIT. salida es la entidad que sale; por omisión,
+    destino es una locación, EXIT o vacío si la operación la transforma (GROUP ... AS, SPLIT ... AS). salida es la entidad que sale; por omisión,
     la misma que entra.
     """
     entidad = nombre_en(project, "entidades", entidad, "Entidad")
     destino = (destino or "").strip()
-    if destino.upper() == "EXIT":
+    if not destino:
+        regla, salida, movimiento = REGLA_PREDETERMINADA, entidad, ""  # Sin salida: la pieza cambia de nombre o se une a otra.
+    elif destino.upper() == "EXIT":
         destino = "EXIT"
     else:
         destino = nombre_en(project, "locaciones", destino, "Destino")

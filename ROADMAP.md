@@ -25,11 +25,11 @@ Se hace por bloques. Se publica cuando estén todos.
    - [x] Notificación de Windows con la app cerrada. Se elige al instalar, se cambia desde Ayuda y la desinstalación la retira.
    - [x] Botón cuadrado para contraer y expandir la barra lateral.
 2. Entidades
-   - [ ] Agrupar y separar.
+   - [x] Agrupar, separar, combinar, dividir, ensamblar, cargar y pedir.
 3. Lógica
-   - [ ] Subrutinas y macros.
-   - [ ] Ciclos WHILE y espera con WAIT UNTIL.
-   - [ ] Arreglos y distribuciones de usuario.
+   - [x] Subrutinas y macros.
+   - [x] Ciclos WHILE y espera con WAIT UNTIL.
+   - [x] Arreglos y distribuciones de usuario.
 4. Transportadores
    - [ ] Velocidad, longitud y acumulación, con su dibujo y animación.
 5. Costos y fallas

@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QWidget, QLabel, QLineEdit, QPushButton, QVBoxLay
     QHBoxLayout, QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox)
 from ..widgets.controls import Stepper
 from ...models import escenarios, moviles
+from ...models.simbolos import textos
 
 
 class CellEditor(QStyledItemDelegate):
@@ -22,8 +23,8 @@ class CellEditor(QStyledItemDelegate):
 def update_resource(project, old, name, units):
     refs = []
     if old:
-        pattern = re.compile(r"((?:^|[;\n{]|(?<!\w)(?:then|else|begin)(?!\w))\s*(?:use|get|free)\s+(?:\d+\s+)?)"+re.escape(old)+r"(?=[\s;}]|$)", re.I)
-        refs = [r for r in project.procesos if pattern.search(r["operacion"])]
+        pattern = re.compile(r"((?:^|[;\n{]|(?<!\w)(?:then|else|begin|do)(?!\w))\s*(?:use|get|free)\s+(?:\d+\s+)?)"+re.escape(old)+r"(?=[\s;}]|$)", re.I)
+        refs = [(row, key) for _, row, key in textos(project) if key != "logica" and pattern.search(row[key])]
     if name is None and (refs or moviles.citas(project, old)):
         raise ValueError("El recurso está asignado. Cambia primero la operación o el movimiento en Procesos.")
     values = dict(project.recursos)
@@ -42,8 +43,8 @@ def update_resource(project, old, name, units):
         project.moviles = {name if k == old else k: v for k, v in project.moviles.items() if k != old or name is not None}
         available = project.disponibilidad["recursos"]
         project.disponibilidad["recursos"] = {name if k == old else k: v for k, v in available.items() if k != old or name is not None}
-    for row in refs:
-        row["operacion"] = pattern.sub(lambda m: m[1]+name, row["operacion"])
+    for row, key in refs:
+        row[key] = pattern.sub(lambda m: m[1]+name, row[key])
     if old and name is not None:
         values = {name if k == old else k: units if k == old else v
                   for k, v in project.recursos.items()}

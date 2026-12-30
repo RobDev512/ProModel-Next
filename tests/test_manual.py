@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 from src.promodel_next.io import manual
 from src.promodel_next.io.project_file import load_project
 from src.promodel_next.models.project import Project
-from src.promodel_next.motor.simulador import programa, simular, _tiempo, _unidad
+from src.promodel_next.motor.simulador import _tiempo, _unidad, programa, revisar_textos, simular
 from src.promodel_next.motor.expresiones import Simbolos
 from src.promodel_next.ui.manual import SECCIONES, ManualWindow, imagen, write_pdf
 
@@ -34,7 +34,7 @@ def test_every_section_has_a_chapter(window):
 
 def test_images_exist_in_both_themes():
     names = re.findall(r"\]\((img/[^)]+)\)", TEXTO)
-    assert len(names) == 8
+    assert len(names) == 9
     for name in names:
         assert not imagen(name, False).isNull() and not imagen(name, True).isNull()
         assert imagen(name, False) != imagen(name, True)
@@ -77,7 +77,7 @@ def test_written_times_and_instructions_are_valid():
         assert _tiempo(text, 1)
     p = first_model("1")
     p.recursos = {"Operario": 2}
-    p.variables = {n: dict(tipo="Entera", inicial=0) for n in ("Total", "Pesadas", "Ligeras")}
+    p.variables = {n: dict(tipo="Entera", inicial=0) for n in ("Total", "Pesadas", "Ligeras", "Listas")}
     p.atributos = {"Peso": dict(tipo="Real", inicial=0)}
     chapters = {c[0]: c[2] for c in CAPITULOS}
     table = chapters["procesos"].split("### Operación")[1].split("###")[0]
@@ -85,9 +85,31 @@ def test_written_times_and_instructions_are_valid():
     names = {"operario": "Operario"}
     lines = [*re.findall(r"^\| `([^`]+)` \|", table, re.M), code, "WAIT Peso * 0.8 min", "Total = Total + 1", "DEC Total, 2",
              "WAIT CLOCK(h) + CONTENTS(Fila)"]
-    assert len(lines) == 13
+    assert len(lines) == 14
     for line in lines:
         assert programa(line, 1, names, p.recursos, Simbolos(p)), line
+
+
+def test_grouping_and_logic_chapters_are_valid():
+    """Todo lo que esos capítulos dicen que se escribe, se puede escribir."""
+    from src.promodel_next.models.simbolos import guardar
+    chapters = {c[0]: c[2] for c in CAPITULOS}
+    p = load_project(manual.ejemplo("TallerDeMuebles"))
+    plain = dict(velocidad="", estadisticas="", costos="")
+    p.entidades += [dict(nombre=n, id="", **plain) for n in ("Caja", "Mesa", "Tabla", "Nota", "Lista", "Rueda", "Pieza")]
+    p.locaciones += [dict(p.locaciones[0], nombre=n) for n in ("Anden", "Almacen")]
+    for n in ("Piezas", "Listas", "Peso", "Total"):
+        p.variables[n] = dict(tipo="Real", inicial=0)
+    del p.subrutinas["Trabajar"]
+    guardar(p, "arreglos", None, "Tiempo", dict(tipo="Real", dimensiones=[3], inicial=[1]))
+    guardar(p, "macros", None, "Ciclo", "N(5, 1) min")
+    guardar(p, "subrutinas", None, "Preparar", dict(parametros=[["a", "Real"], ["b", "Real"]], texto="WAIT a * b min"))
+    written = re.findall(r"^\| (?:[^`|]+\| )?`([A-Z][^`]+)` \|", chapters["grupos"]+chapters["logica"], re.M)
+    written += [t for t in re.findall(r"`([A-Z][^`]+)`", chapters["grupos"]) if " " in t and "→" not in t]
+    assert len(written) == 26
+    for text in written:
+        problem = revisar_textos(p, operacion=text)
+        assert problem is None, (text, problem)
 
 
 def test_shortcuts_exist(window):

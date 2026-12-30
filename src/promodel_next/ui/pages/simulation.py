@@ -16,7 +16,7 @@ from .playback import Activity, next_time, FRAME_MS, FrameClock, Trace, Replay, 
 from PySide6.QtWidgets import QMessageBox, QFileDialog, QFrame
 from .dashboard import Dashboard
 from ..textos import contar
-from .report import conteo, media, texto
+from .report import casillas, conteo, media, texto, transforma
 from .visual_controls import Switch
 from ..widgets.gallery import Selector
 from ...models.reloj import OPCIONES, nombre as nombre_reloj
@@ -31,6 +31,9 @@ def title(text):
     label = QLabel(text)
     label.setStyleSheet("font-size: 24px; font-weight: 700;")
     return label
+
+
+MAX_CELLS = 500
 
 
 class Replicas:
@@ -634,7 +637,7 @@ class ResultsPage(QWidget):
     def check(self, project):
         if self.source is not None and (project is None or any(
                 getattr(project, k) != getattr(self.source, k)
-                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "variables", "atributos", "redes", "moviles", "turnos", "disponibilidad", "ciclos", "precision_reloj", "unidades_tiempo", "nombre"))):
+                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "variables", "atributos", "redes", "moviles", "turnos", "disponibilidad", "ciclos", "arreglos", "subrutinas", "macros", "distribuciones", "precision_reloj", "unidades_tiempo", "nombre"))):
             self.clear()
             self.caption.setText("El modelo cambió. Vuelve a ejecutar con F5.")
 
@@ -717,13 +720,15 @@ class ResultsPage(QWidget):
             locations.append((loc, number(mean(r["ocupacion_media"][loc] for r in rows)),
                               number(mean(r["ocupacion_final"][loc] for r in rows)), bar))
         self.table("Locaciones", ["Locación", "Ocupación media", "Final promedio", "Utilización"], locations)
-        entities = []
+        entities, turned = [], transforma(rows)
         for name in rows[0]["entidades"]:
             data = [r["entidades"][name] for r in rows]
             entities.append((name, *(texto(conteo(x[k] for x in data)) for k in ("generadas", "salidas", "medidas")),
-                             *(number(media(x[k]/x["medidas"] if x["medidas"] else None for x in data)) for k in ("tiempo", "operacion"))))
+                             *(number(media(x[k]/x["medidas"] if x["medidas"] else None for x in data)) for k in ("tiempo", "operacion")),
+                             *(texto(conteo(x[k] for x in data)) for k in ("creadas", "unidas") if turned)))
         self.table("Entidades" + (" · promedio por réplica" if len(rows) > 1 else ""),
-                   ["Entidad", "Generadas", "Total salidas", "Medidas", "Media (min)", "En operación (min)"], entities)
+                   ["Entidad", "Generadas", "Total salidas", "Medidas", "Media (min)", "En operación (min)",
+                    *(("Creadas en el modelo", "Unidas a otra") if turned else ())], entities)
         self.table("Réplicas", ["Semilla", "Generadas", "Salidas", "Externas al fin", "En tránsito", "Medidas", "Media (min)"],
                    [(job.seed+i, r["generadas"], r["salidas"], r["externas"], r["en_transito"], r["salidas_medidas"],
                      number(r["tiempo_medio"])) for i, r in enumerate(rows)])
@@ -744,7 +749,8 @@ class ResultsPage(QWidget):
                for r in job.project.procesos):
             self.table("Rutas · traslados iniciados", ["Ruta", "Total", "Media por réplica"],
                        [(k, sum(row["rutas"][k] for row in rows),
-                         number(mean(row["rutas"][k] for row in rows))) for k in rows[0]["rutas"]])
+                         number(mean(row["rutas"][k] for row in rows)))
+                        for k, r in zip(rows[0]["rutas"], job.project.procesos) if r["destino"]])
         if job.project.recursos:
             self.table("Recursos por réplica · capturas y liberaciones en unidades, espera por solicitud atendida",
                        ["Réplica","Recurso","Unidades","Capturas","Liberaciones","Libres al fin","En cola al fin","Espera (min)","Utilización"],
@@ -773,6 +779,11 @@ class ResultsPage(QWidget):
                        ["Réplica", "Variable", "Media", "Mínimo", "Máximo", "Final", "Cambios"],
                        [(i, n, *(f"{v[k]:.6g}" for k in ("media", "minimo", "maximo", "final")), v["cambios"])
                         for i, r in enumerate(rows, 1) for n, v in r["variables"].items()])
+        if job.project.arreglos:
+            data = [(i, *line) for i, r in enumerate(rows, 1) for line in casillas(r)]
+            shown = f" · primeras {MAX_CELLS} casillas; Exportar las guarda todas" if len(data) > MAX_CELLS else ""
+            self.table("Arreglos por réplica · valor final"+shown, ["Réplica", "Arreglo", "Casilla", "Valor final"],
+                       [(i, n, c, f"{v:.10g}") for i, n, c, v in data[:MAX_CELLS]])
         self.show_jams(rows)
         self.dashboard.arrange()
         self.buttons[2].setEnabled(job.trace is not None)

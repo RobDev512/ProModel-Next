@@ -1,0 +1,159 @@
+{
+    "formato": "promodel-next",
+    "version_esquema": 20,
+    "proyecto": {
+        "nombre": "Empaque en cajas",
+        "descripcion": "Demuestra GROUP y UNGROUP. Doce piezas viajan juntas en una caja y al llegar se separan. Cada pieza conserva su hora de llegada.",
+        "unidades_tiempo": "Minutos",
+        "unidades_distancia": "Pies",
+        "duracion": "480",
+        "unidad_duracion": "Minutos",
+        "entidades": [
+            {
+                "nombre": "Pieza",
+                "velocidad": "",
+                "estadisticas": "",
+                "costos": "",
+                "id": "8814255dac564907a929568ff3c6e6fd"
+            },
+            {
+                "nombre": "Caja",
+                "velocidad": "",
+                "estadisticas": "",
+                "costos": "",
+                "id": "f205b52938e74ab9b520dda6a1eae2fa"
+            }
+        ],
+        "locaciones": [
+            {
+                "nombre": "Empaque",
+                "capacidad": "24",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "165fa208e78d42f1b7819be8578253cc"
+            },
+            {
+                "nombre": "Anden",
+                "capacidad": "36",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "075e096c6263449598bc50b3f73ddab2"
+            }
+        ],
+        "arribos": [
+            {
+                "entidad": "Pieza",
+                "locacion": "Empaque",
+                "cantidad": "1",
+                "primera_vez": "0",
+                "ocurrencias": "INF",
+                "frecuencia": "E(2) min",
+                "logica": "",
+                "id": "357a5151e1714122a3508d93256eb1da"
+            }
+        ],
+        "procesos": [
+            {
+                "entidad": "Pieza",
+                "locacion": "Empaque",
+                "operacion": "GROUP 12 AS Caja",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "200a123bebf44bd09d0e2083640d7184"
+            },
+            {
+                "entidad": "Caja",
+                "locacion": "Empaque",
+                "operacion": "WAIT 3 min",
+                "bloque": "1",
+                "salida": "Caja",
+                "destino": "Anden",
+                "regla": "FIRST 1",
+                "movimiento": "MOVE FOR 5 min",
+                "id": "64c2f83f65504ea7956b0ce55ecb041b"
+            },
+            {
+                "entidad": "Caja",
+                "locacion": "Anden",
+                "operacion": "WAIT 1 min\nUNGROUP",
+                "bloque": "1",
+                "salida": "Caja",
+                "destino": "",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "b0cd54d5eeb243b3a3f2c05f66fb3ed4"
+            },
+            {
+                "entidad": "Pieza",
+                "locacion": "Anden",
+                "operacion": "WAIT 30 seg",
+                "bloque": "1",
+                "salida": "Pieza",
+                "destino": "EXIT",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "e6f49ac79f7e4b94b15985ddcffb706f"
+            }
+        ],
+        "origen": "nativo",
+        "archivo_origen": "",
+        "importacion_parcial": false,
+        "graficos": {},
+        "figuras": {
+            "8814255dac564907a929568ff3c6e6fd": "gear",
+            "f205b52938e74ab9b520dda6a1eae2fa": "box",
+            "165fa208e78d42f1b7819be8578253cc": "station",
+            "075e096c6263449598bc50b3f73ddab2": "dock"
+        },
+        "posiciones_graficas": {
+            "location:165fa208e78d42f1b7819be8578253cc": [
+                0,
+                0
+            ],
+            "location:075e096c6263449598bc50b3f73ddab2": [
+                400,
+                0
+            ],
+            "arrival:357a5151e1714122a3508d93256eb1da": [
+                -300,
+                10
+            ],
+            "exit:0": [
+                760,
+                10
+            ]
+        },
+        "recursos": {},
+        "variables": {},
+        "atributos": {},
+        "decoraciones": [],
+        "redes": {},
+        "moviles": {},
+        "turnos": {},
+        "disponibilidad": {
+            "inicio": [
+                0,
+                480
+            ],
+            "locaciones": {},
+            "recursos": {}
+        },
+        "escenarios": {
+            "parametros": [],
+            "casos": {}
+        },
+        "ciclos": {},
+        "precision_reloj": "",
+        "arreglos": {},
+        "subrutinas": {},
+        "macros": {},
+        "distribuciones": {}
+    }
+}

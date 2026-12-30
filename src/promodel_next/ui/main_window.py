@@ -283,7 +283,7 @@ class MainWindow(FramelessMainWindow):
             ("Recursos", 6),
             ("Redes de caminos", 7),
             ("Turnos y fallas", 8),
-            ("Variables y atributos", 9),
+            ("Variables y lógica", 9),
         ]
 
         for text, index in modules:
@@ -488,7 +488,7 @@ class MainWindow(FramelessMainWindow):
             "Recursos",
             "Redes de caminos",
             "Turnos y fallas",
-            "Variables y atributos",
+            "Variables y lógica",
             "Simulación",
             "Resultados",
             "Escenarios",
@@ -551,7 +551,7 @@ class MainWindow(FramelessMainWindow):
         self.shifts.changed.connect(self.on_catalog_changed)
         self.stack.addWidget(self.shifts)
         from .pages.symbols import SymbolsPage
-        self.symbols = SymbolsPage(titulo("Variables y atributos"))
+        self.symbols = SymbolsPage(titulo("Variables y lógica"))
         self.symbols.changed.connect(self.on_catalog_changed)
         self.stack.addWidget(self.symbols)
 

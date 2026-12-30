@@ -15,6 +15,7 @@ from .controls import Stepper, square_button
 
 # Separación entre un campo de tiempo y su botón ƒx (Motor 12.1).
 FX_GAP = 7
+NO_EXIT = "Sin salida"  # La operación junta, divide o cambia de nombre a la pieza.
 
 
 def entidad_sugerida(project, locacion):
@@ -209,7 +210,7 @@ class ArrivalDialog(FlowDialog):
         self.ocurrencias = self.line("Ocurrencias", row.get("ocurrencias", "INF"), "INF o entero positivo")
         self.frecuencia = self.line("Frecuencia", row.get("frecuencia", ""), "Por ejemplo e(5)min")
         self.logica = self.line("Lógica", row.get("logica", ""), "Peso = U(2, 5); INC Total")
-        self.logica.setToolTip("Asignaciones que se ejecutan al llegar cada pieza. Declara los nombres en Variables y atributos.")
+        self.logica.setToolTip("Asignaciones que se ejecutan al llegar cada pieza. Declara los nombres en Variables y lógica.")
         self.frecuencia.setToolTip('Tiempo entre arribos, o CICLO "Nombre" para seguir un ciclo de arribo.')
         self.watch(frecuencia=self.frecuencia, logica=self.logica)
         self.frecuencia.setFocus()
@@ -242,19 +243,20 @@ class ProcessDialog(FlowDialog):
             self.sync_resource(self.operacion.text())
             self.recurso.currentIndexChanged.connect(self.use_resource)
             self.operacion.textChanged.connect(self.sync_resource)
-        self.destino = self.combo("Hacia", locaciones + ["EXIT"], row.get("destino") or destino or "EXIT")
+        self.destino = self.combo("Hacia", [*locaciones, "EXIT", NO_EXIT], NO_EXIT if row and not row["destino"] else row.get("destino") or destino or "EXIT")
+        self.destino.setToolTip("Sin salida: la operación junta, divide o cambia de nombre a la pieza, por ejemplo GROUP 4 AS Caja. Sigue el proceso de la nueva entidad.")
         self.salida = self.combo("Sale como", self.names("entidades"), row.get("salida") or entidad)
         self.regla = self.line("Regla", row.get("regla", REGLA_PREDETERMINADA), REGLA_PREDETERMINADA)
         shortcuts = QHBoxLayout()
         from PySide6.QtWidgets import QPushButton, QInputDialog
-        for text in ("FIRST 1","ALT","PROB","TURN","IF","ELSE"):
+        for text in ("FIRST 1","ALT","PROB","TURN","IF","ELSE","JOIN"):
             btn = QPushButton(text)
             btn.setAutoDefault(False)
             btn.clicked.connect(lambda _, t=text: self.set_rule(t))
             shortcuts.addWidget(btn)
         self.form.addRow("",shortcuts)
         self.movimiento = self.line("Movimiento", row.get("movimiento", ""), "MOVE FOR 2 min")
-        self.regla.setToolTip("FIRST 1 y luego ALT por disponibilidad, o PROB 70% y PROB 30%.\nTURN reparte por turnos; RANDOM, al azar; MOST, al que tenga más lugar; LU, al que lleva más tiempo vacío.\nIF Peso > 4 elige con una condición y ELSE cierra el grupo.")
+        self.regla.setToolTip("FIRST 1 y luego ALT por disponibilidad, o PROB 70% y PROB 30%.\nTURN reparte por turnos; RANDOM, al azar; MOST, al que tenga más lugar; LU, al que lleva más tiempo vacío.\nIF Peso > 4 elige con una condición y ELSE cierra el grupo.\nJOIN, LOAD y SEND esperan aquí hasta que otra pieza las pida con esa instrucción.")
         self.movimiento.setToolTip("Reserva el destino mientras viaja. Ejemplos: 30 seg, MOVE FOR e(2)min, MOVE DIST 150 (velocidad por minuto), MOVE ON Pasillo (red de caminos), MOVE WITH Montacargas THEN FREE (recurso móvil).\nAdmite asignaciones antes o después: INC Total; MOVE FOR 2 min.")
         self.bloque = row.get("bloque", "1")
         self.entidad.currentTextChanged.connect(self.follow_entity)
@@ -309,7 +311,7 @@ class ProcessDialog(FlowDialog):
     def guardar_registro(self):
         return editar_proceso(
             self.project, self.indice, self.entidad.currentText(), self.locacion.currentText(),
-            self.destino.currentText(), self.operacion.text(), self.regla.text(),
+            "" if self.destino.currentText() == NO_EXIT else self.destino.currentText(), self.operacion.text(), self.regla.text(),
             self.salida.currentText(), self.movimiento.text(), self.bloque)
 
     def eliminar(self):

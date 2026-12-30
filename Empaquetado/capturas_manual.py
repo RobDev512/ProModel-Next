@@ -24,6 +24,7 @@ from src.promodel_next.io.manual import CARPETA, ejemplo
 from src.promodel_next.io.project_file import load_project
 from src.promodel_next.ui import main_window
 from src.promodel_next.ui.pages.cycles import CyclesDialog
+from src.promodel_next.ui.pages.logic_catalogs import DistributionDialog
 
 ANCHO, ALTO = 1200, 800
 
@@ -71,6 +72,11 @@ def capturar(app, tema):
     dialogo = CyclesDialog(w, w.project)
     dialogo.show()
     guardar("ciclos", dialogo)
+    dialogo.close()
+    abrir("TallerDeMuebles", 10)
+    dialogo = DistributionDialog(w, w.project, "Demanda")
+    dialogo.show()
+    guardar("distribucion", dialogo)
     dialogo.close()
     abrir("ClasificacionPorPeso", 6)
     guardar("procesos")

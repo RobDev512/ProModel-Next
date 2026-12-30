@@ -113,6 +113,12 @@ class Flota:
     def propias(self, pieza):
         return [i for i, u in enumerate(self.unidades) if u.pieza == pieza]
 
+    def pasar(self, pieza, otra):
+        """Las unidades de una pieza que se une a otra quedan con esa otra."""
+        for u in self.unidades:
+            if u.pieza == pieza:
+                u.pieza = otra
+
     def acercar(self, t, pieza, nodo):
         """La pieza ya tenía la unidad; va por ella si quedó en otro nodo."""
         i = self.propias(pieza)[0]

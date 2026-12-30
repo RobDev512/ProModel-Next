@@ -1,11 +1,12 @@
-"""Variables globales y atributos de cada pieza (Motor 14)."""
+"""Variables y lógica: variables, atributos, arreglos, subrutinas, macros y distribuciones."""
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
-    QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+    QPushButton, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ...models.simbolos import TIPOS, actualizar, numero, usos
 from ..widgets.gallery import Selector
+from .logic_catalogs import TABS, LogicTab
 from .resources import CellEditor
 
 HELP = (
@@ -110,7 +111,7 @@ class Catalog(QWidget):
         try:
             actualizar(self.project, self.kind, old, name, kind, 0 if name is None else numero(text, kind))
         except ValueError as error:
-            QMessageBox.warning(self, "Variables y atributos", str(error))
+            QMessageBox.warning(self, "Variables y lógica", str(error))
             self.load(self.project)
             return False
         self.changed.emit()
@@ -154,6 +155,25 @@ class SymbolsPage(QWidget):
         layout.setContentsMargins(24, 24, 24, 24)
         layout.setSpacing(14)
         layout.addWidget(title)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.buttons = []
+        for i, label in enumerate(("Variables y atributos", "Arreglos", "Subrutinas", "Macros", "Distribuciones")):
+            button = QPushButton(label)
+            button.setCheckable(True)
+            button.setStyleSheet("QPushButton:checked {background:#245695;color:white;}")
+            button.clicked.connect(lambda _, i=i: self.switch(i))
+            self.buttons.append(button)
+            row.addWidget(button)
+        row.addStretch()
+        layout.addLayout(row)
+        self.views = QStackedWidget()
+        layout.addWidget(self.views, 1)
+        first = QWidget()
+        self.views.addWidget(first)
+        layout = QVBoxLayout(first)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(14)
         self.help = QLabel(HELP)
         self.help.setWordWrap(True)
         self.help.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -165,8 +185,20 @@ class SymbolsPage(QWidget):
         for catalog in (self.variables, self.attributes):
             catalog.changed.connect(self.changed)
             layout.addWidget(catalog, 1)
+        self.tabs = {kind: LogicTab(kind) for kind in TABS}
+        for tab in self.tabs.values():
+            tab.changed.connect(self.changed)
+            self.views.addWidget(tab)
+        self.switch(0)
+
+    def switch(self, index):
+        self.views.setCurrentIndex(index)
+        for i, button in enumerate(self.buttons):
+            button.setChecked(i == index)
 
     def set_project(self, project):
         self.setEnabled(project is not None)
         self.variables.load(project)
         self.attributes.load(project)
+        for tab in self.tabs.values():
+            tab.load(project)

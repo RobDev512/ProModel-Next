@@ -94,7 +94,7 @@ def test_version():
 def test_menus_need_a_model(quiet):
     """Construir y Configuración permitían entrar a secciones vacías."""
     names = {a.text() for a in quiet.model_actions}
-    assert {"Lienzo gráfico", "Información del modelo", "Variables y atributos", "Configuración"} <= names
+    assert {"Lienzo gráfico", "Información del modelo", "Variables y lógica", "Configuración"} <= names
     assert len(quiet.model_actions) == 12 and all(a.isEnabled() for a in quiet.model_actions)
     quiet.set_project(None)
     for action in quiet.model_actions:

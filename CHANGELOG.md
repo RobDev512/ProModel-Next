@@ -14,6 +14,27 @@ Avisos y ventana:
 - Con la app cerrada, Windows revisa una vez al día y muestra una notificación por versión. Es una tarea programada de la persona, sin permisos de administrador: se elige al instalar, se cambia en Ayuda y la desinstalación la retira.
 - Un botón cuadrado junto al título, o Ctrl+B, contrae la barra lateral y deja solo los iconos. La app recuerda cómo la dejaste.
 
+Juntar, separar y pedir entidades:
+
+- GROUP y UNGROUP, COMBINE, SPLIT, CREATE y RENAME. Con un nombre nuevo, la entidad empieza el proceso de ese nombre en la misma locación.
+- JOIN, LOAD con UNLOAD, SEND y ORDER, con las reglas de ruta JOIN, LOAD y SEND para las entidades que esperan a que las pidan.
+- Una ruta puede quedar «Sin salida» si la operación transforma a la entidad.
+- Resultados cuenta las entidades creadas en el modelo y las unidas a otra.
+
+Lógica:
+
+- Ciclos WHILE y DO UNTIL, espera con WAIT UNTIL, variables locales con INT y REAL, y RETURN.
+- Arreglos, subrutinas, macros y distribuciones de usuario. La sección Variables y atributos ahora se llama Variables y lógica y tiene una pestaña para cada uno.
+- ACCUM admite una expresión como cantidad.
+- El editor amplio tiene un menú Más con plantillas para todo lo nuevo.
+- Cuatro ejemplos: EmpaqueEnCajas, Ensamble, CamionDeReparto y TallerDeMuebles.
+
+El archivo .pmnext pasa al esquema 20. Los modelos anteriores se abren y dan los mismos resultados.
+
+Corrección:
+
+- Al cambiar el nombre de una variable o un atributo, las reglas IF de las rutas conservaban el nombre anterior.
+
 ## [1.0.0] - 2026-12-24
 
 Primera versión oficial. Los resultados de la simulación son los mismos que en beta.2. Ver [notas de la versión](docs/versions/v1.0.0.md).

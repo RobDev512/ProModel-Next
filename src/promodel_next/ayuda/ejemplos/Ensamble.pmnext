@@ -1,0 +1,170 @@
+{
+    "formato": "promodel-next",
+    "version_esquema": 20,
+    "proyecto": {
+        "nombre": "Ensamble de autos",
+        "descripcion": "Demuestra JOIN y RENAME. Cada chasis pide cuatro ruedas, que esperan en el almacén, y sale convertido en auto.",
+        "unidades_tiempo": "Minutos",
+        "unidades_distancia": "Pies",
+        "duracion": "480",
+        "unidad_duracion": "Minutos",
+        "entidades": [
+            {
+                "nombre": "Chasis",
+                "velocidad": "",
+                "estadisticas": "",
+                "costos": "",
+                "id": "975783a66115449b83addaa42ac62735"
+            },
+            {
+                "nombre": "Rueda",
+                "velocidad": "",
+                "estadisticas": "",
+                "costos": "",
+                "id": "25710f2e1c854164a56b3c0370927b22"
+            },
+            {
+                "nombre": "Auto",
+                "velocidad": "",
+                "estadisticas": "",
+                "costos": "",
+                "id": "49ede759a42d434894c1cd0e03d05198"
+            }
+        ],
+        "locaciones": [
+            {
+                "nombre": "Almacen",
+                "capacidad": "INF",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "70b1d9658bdb4c96a049e91ae7b38c27"
+            },
+            {
+                "nombre": "Linea",
+                "capacidad": "1",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "450859d4c64a48cba14c073e149b0d6b"
+            }
+        ],
+        "arribos": [
+            {
+                "entidad": "Chasis",
+                "locacion": "Linea",
+                "cantidad": "1",
+                "primera_vez": "0",
+                "ocurrencias": "INF",
+                "frecuencia": "E(12) min",
+                "logica": "",
+                "id": "ce86c9f5e7944dc5a64c5174266792dd"
+            },
+            {
+                "entidad": "Rueda",
+                "locacion": "Almacen",
+                "cantidad": "8",
+                "primera_vez": "0",
+                "ocurrencias": "INF",
+                "frecuencia": "20 min",
+                "logica": "",
+                "id": "4d7b4b09492b4aecbe8ca9480ca56616"
+            }
+        ],
+        "procesos": [
+            {
+                "entidad": "Rueda",
+                "locacion": "Almacen",
+                "operacion": "",
+                "bloque": "1",
+                "salida": "Rueda",
+                "destino": "Linea",
+                "regla": "JOIN 1",
+                "movimiento": "MOVE FOR 1 min",
+                "id": "40c73d51087540fdb5f8eb4ade91cad1"
+            },
+            {
+                "entidad": "Chasis",
+                "locacion": "Linea",
+                "operacion": "JOIN 4 Rueda\nWAIT TRI(4, 6, 9) min\nRENAME AS Auto",
+                "bloque": "1",
+                "salida": "Chasis",
+                "destino": "",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "e2424dc39036434cafb811c7d4a938d7"
+            },
+            {
+                "entidad": "Auto",
+                "locacion": "Linea",
+                "operacion": "WAIT 1 min",
+                "bloque": "1",
+                "salida": "Auto",
+                "destino": "EXIT",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "5888d7adbd1440179b2497ddbd84007f"
+            }
+        ],
+        "origen": "nativo",
+        "archivo_origen": "",
+        "importacion_parcial": false,
+        "graficos": {},
+        "figuras": {
+            "975783a66115449b83addaa42ac62735": "station",
+            "25710f2e1c854164a56b3c0370927b22": "wheel",
+            "49ede759a42d434894c1cd0e03d05198": "car",
+            "70b1d9658bdb4c96a049e91ae7b38c27": "warehouse",
+            "450859d4c64a48cba14c073e149b0d6b": "robot"
+        },
+        "posiciones_graficas": {
+            "location:70b1d9658bdb4c96a049e91ae7b38c27": [
+                0,
+                -150
+            ],
+            "location:450859d4c64a48cba14c073e149b0d6b": [
+                400,
+                0
+            ],
+            "arrival:ce86c9f5e7944dc5a64c5174266792dd": [
+                0,
+                60
+            ],
+            "arrival:4d7b4b09492b4aecbe8ca9480ca56616": [
+                -300,
+                -140
+            ],
+            "exit:0": [
+                760,
+                10
+            ]
+        },
+        "recursos": {},
+        "variables": {},
+        "atributos": {},
+        "decoraciones": [],
+        "redes": {},
+        "moviles": {},
+        "turnos": {},
+        "disponibilidad": {
+            "inicio": [
+                0,
+                480
+            ],
+            "locaciones": {},
+            "recursos": {}
+        },
+        "escenarios": {
+            "parametros": [],
+            "casos": {}
+        },
+        "ciclos": {},
+        "precision_reloj": "",
+        "arreglos": {},
+        "subrutinas": {},
+        "macros": {},
+        "distribuciones": {}
+    }
+}

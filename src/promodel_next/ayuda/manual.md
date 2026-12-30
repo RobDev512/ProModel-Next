@@ -118,6 +118,8 @@ Cada fila de **Procesos** dice qué hace una entidad en una locación y a dónde
 | `INC Total` | Suma 1 a una variable |
 | `IF Peso > 4 THEN WAIT 5 min` | Hace algo solo si se cumple la condición |
 | `ACCUM 4` | Espera hasta juntar cuatro entidades iguales y siguen todas |
+| `WAIT UNTIL Listas >= 4` | Espera hasta que se cumpla la condición |
+| `GROUP`, `JOIN`, `LOAD`… | Juntan, separan o piden entidades. Ver el capítulo siguiente |
 
 Separa varias instrucciones con punto y coma, o escribe una por línea en el editor amplio.
 
@@ -155,6 +157,55 @@ Ejemplos: [PrensasALT](ejemplo:PrensasALT), [PrensasPROB](ejemplo:PrensasPROB) y
 La entidad aparta su lugar en el destino antes de salir.
 
 También puedes cambiar variables en el camino: `INC Salen; MOVE FOR 2 min; INC Llegan`. Lo que va antes de `MOVE` ocurre al salir, y lo que va después, al llegar.
+
+<!-- id: grupos -->
+## Juntar, separar y ensamblar
+
+Algunas instrucciones cambian cuántas entidades hay. En el editor amplio están en **Más**.
+
+| Instrucción | Qué hace |
+|---|---|
+| `GROUP 12 AS Caja` | Junta doce entidades en una caja. Después se pueden separar |
+| `UNGROUP` | Abre el grupo. Cada entidad conserva sus atributos y su hora de llegada |
+| `COMBINE 2 AS Mesa` | Une dos para siempre |
+| `SPLIT 3 AS Tabla` | Divide una entidad en tres |
+| `CREATE 1 AS Nota` | Crea otra entidad y la original continúa |
+| `RENAME AS Lista` | Cambia de nombre |
+
+La regla es la misma en todas: **con un nombre nuevo, la entidad empieza el proceso de ese nombre en la misma locación**. Si no escribes `AS`, sigue con la instrucción siguiente.
+
+Un empaque se escribe así:
+
+| Entidad | Locación | Operación | Destino |
+|---|---|---|---|
+| Pieza | Empaque | `GROUP 12 AS Caja` | Sin salida |
+| Caja | Empaque | `WAIT 3 min` | Andén |
+| Caja | Andén | `UNGROUP` | Sin salida |
+| Pieza | Andén | `WAIT 30 seg` | `EXIT` |
+
+Elige **Sin salida** en **Hacia** cuando la entidad termina ahí porque pasó a ser otra.
+
+### Pedir entidades de otra locación
+
+La entidad que espera lleva la regla `JOIN`, `LOAD` o `SEND` en su ruta. No se mueve hasta que otra la pide.
+
+| Quien pide escribe | Regla de quien espera | Qué pasa |
+|---|---|---|
+| `JOIN 4 Rueda` | `JOIN` | Llegan cuatro ruedas y se integran para siempre |
+| `LOAD 6` | `LOAD` | Suben seis entidades. `UNLOAD` las baja más adelante |
+| `SEND 2 Pieza TO Anden` | `SEND` | Salen dos piezas hacia el andén. Quien las envía no espera |
+
+`ORDER 5 Pieza TO Almacen` crea cinco piezas nuevas en esa locación, como un pedido a un proveedor. Con `LOAD 6 PERMANENT` la carga ya no se puede bajar.
+
+### Qué debes saber
+
+- La capacidad de la locación debe alcanzar para juntar el grupo. Al cerrarse, el grupo ocupa un solo lugar.
+- Lo que sale de `UNGROUP`, `UNLOAD`, `SPLIT` y `CREATE` no espera lugar: la locación puede pasar de su capacidad y no recibe más hasta que se vacíe.
+- Lo que resulta de `GROUP` y `COMBINE` cuenta su tiempo desde la llegada de la primera entidad, y lleva los atributos de la última.
+- Los recursos que tenía una entidad pasan a quien la une con `COMBINE` o `JOIN`. Libéralos antes de `GROUP`, `LOAD` y `SPLIT`.
+- En **Resultados › Tablas**, *Creadas en el modelo* y *Unidas a otra* cuentan estos cambios.
+
+Ejemplos: [EmpaqueEnCajas](ejemplo:EmpaqueEnCajas), [Ensamble](ejemplo:Ensamble) y [CamionDeReparto](ejemplo:CamionDeReparto).
 
 <!-- id: tiempos -->
 ## Tiempos y distribuciones
@@ -198,7 +249,7 @@ Ejemplos: [OperarioCompartido](ejemplo:OperarioCompartido) y [Cuadrilla](ejemplo
 - Una **variable** tiene un solo valor para todo el modelo. Sirve para contar o acumular.
 - Un **atributo** pertenece a cada entidad y viaja con ella. Sirve para su peso, su tipo o su hora de llegada.
 
-Créalos en **Variables y atributos**. Los de tipo entero descartan los decimales.
+Créalos en **Variables y lógica**. Los de tipo entero descartan los decimales.
 
 | Uso | Ejemplo |
 |---|---|
@@ -227,6 +278,42 @@ Compara con `=`, `<>`, `<`, `>`, `<=` y `>=`. Combina con `AND`, `OR` y `NOT`. L
 El botón del editor amplio, junto a **ƒx**, muestra el texto con colores, revisa la sintaxis mientras escribes y ofrece plantillas.
 
 Ejemplos: [PiezasConPeso](ejemplo:PiezasConPeso) y [ClasificacionPorPeso](ejemplo:ClasificacionPorPeso).
+
+<!-- id: logica -->
+## Repetir y reutilizar lógica
+
+### Repetir
+
+| Instrucción | Qué hace |
+|---|---|
+| `WHILE Piezas < 4 DO INC Piezas` | Repite mientras se cumpla |
+| `DO INC Piezas UNTIL Piezas = 4` | Repite hasta que se cumpla. Siempre se ejecuta al menos una vez |
+| `WAIT UNTIL Listas >= 4` | Se detiene hasta que se cumpla |
+| `INT Vueltas = 0` | Crea una variable local, que solo existe durante esa operación. `REAL` admite decimales |
+
+Para repetir varias instrucciones, ponlas entre `BEGIN` y `END`. Si un ciclo se repite sin fin y sin que pase el tiempo, la app detiene la corrida y te avisa.
+
+> `WAIT UNTIL` se revisa cada vez que algo ocurre en el modelo. Una condición que solo depende del reloj puede cumplirse un poco tarde.
+
+### Arreglos, subrutinas, macros y distribuciones
+
+Se crean en **Variables y lógica**, cada uno en su pestaña.
+
+| Tipo | Para qué sirve | Cómo se usa |
+|---|---|---|
+| Arreglo | Una lista o tabla de valores. Se cuenta desde 1 | `WAIT Tiempo[Tipo] min` |
+| Subrutina | Instrucciones que se repiten en varios procesos | `Preparar(5, Peso)` |
+| Subrutina con `RETURN` | Un cálculo que se repite | `Total = Precio(Peso) * 2` |
+| Macro | Un texto que cambias en un solo lugar | `WAIT Ciclo` |
+| Distribución | Tus propios datos en porcentajes | `Piezas = Demanda()` |
+
+![Una distribución con tus propios porcentajes](img/distribucion.png)
+
+- Una subrutina que se usa dentro de una expresión solo calcula: no puede esperar ni tomar recursos.
+- Una distribución **discreta** da uno de tus valores. Una **continua** da cualquier número entre un valor y el siguiente, y su primer renglón lleva 0 % y el valor mínimo.
+- Los valores de un arreglo y los renglones de una distribución se pueden pegar desde Excel.
+
+Ejemplo: [TallerDeMuebles](ejemplo:TallerDeMuebles).
 
 <!-- id: redes -->
 ## Redes de caminos y recursos móviles
@@ -429,7 +516,9 @@ Con **Después** el modelo queda abierto para consultarlo y editarlo. Vuelve cua
 | «Ciclo sin camino a EXIT» | Las entidades dan vueltas sin salir. Agrega una ruta a `EXIT` |
 | «Las probabilidades deben sumar 100%» | Revisa los `PROB` de esa locación |
 | «Tiempo no admitido» | Usa punto decimal y una unidad: `2.5 min` |
-| «No existe. Decláralo en Variables y atributos» | El nombre está mal escrito o falta crearlo |
+| «No existe. Decláralo en Variables y lógica» | El nombre está mal escrito o falta crearlo |
+| «Ninguna ruta lleva… con la regla JOIN» | Alguien pide entidades y falta la ruta que las hace esperar. Agrégala en **Procesos** |
+| «Falta el destino» | Solo puede quedar **Sin salida** una entidad que se agrupa, se divide o cambia de nombre |
 | «Faltan instrucciones FREE» | Una entidad quiere salir con un recurso tomado |
 | «Falta revisarlo para simular» | El modelo viene de ProModel. Usa **Archivo › Revisar importación** |
 | No hay salidas | Revisa el horario del turno y que la duración alcance |
@@ -490,16 +579,19 @@ Todos los resultados son con 480 minutos, sin calentamiento, semilla 42 y una r�
 | [TurnosYFallas](ejemplo:TurnosYFallas) | Turnos, descansos y fallas | 80 | 70 | 28.35 min |
 | [Escenarios](ejemplo:Escenarios) | Comparación de alternativas | 80 | 68 | 32.95 min |
 | [HoraPico](ejemplo:HoraPico) | Ciclos de arribo y series | 138 | 134 | 38.40 min |
+| [EmpaqueEnCajas](ejemplo:EmpaqueEnCajas) | Agrupar y separar | 226 | 216 | 21.74 min |
+| [Ensamble](ejemplo:Ensamble) | Ensamblar con `JOIN` | 237 | 36 | 10.66 min |
+| [CamionDeReparto](ejemplo:CamionDeReparto) | Cargar, descargar y esperar una condición | 116 | 102 | 43.58 min |
+| [TallerDeMuebles](ejemplo:TallerDeMuebles) | Arreglos, subrutinas, macros y distribuciones | 49 | 49 | 13.83 min |
 
 <!-- id: limites -->
 ## Lo que todavía no hace
 
-- Transportadores, subrutinas, y agrupar o separar entidades.
+- Transportadores.
 - Costos.
 - Guardar en el formato de ProModel.
 - Importar de ProModel arreglos, macros, subrutinas, distribuciones de usuario, costos y fallas por uso.
 - Reglas distintas de FIFO, prioridades y varias unidades por locación.
-- Repetir instrucciones con `WHILE` o esperar con `WAIT UNTIL`.
 - Días festivos o turnos que cambian cada semana.
 
 ### Licencia

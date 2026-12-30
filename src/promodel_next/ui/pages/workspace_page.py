@@ -2077,7 +2077,7 @@ class WorkspacePage(QWidget):
 
             if source is None or target is None:
 
-                omitted += 1
+                omitted += bool(destination)  # Sin destino, la pieza se transforma ahí mismo: no hay flecha.
                 continue
 
             key = (source, target)

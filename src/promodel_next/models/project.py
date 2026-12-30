@@ -8,7 +8,7 @@ from .escenarios import vacios as escenarios_vacios
 
 
 FORMAT_NAME = "promodel-next"
-SCHEMA_VERSION = 19
+SCHEMA_VERSION = 20
 
 
 CAMPOS_TABLAS = {
@@ -73,6 +73,11 @@ class Project:
     ciclos: dict[str, dict] = field(default_factory=dict)
     precision_reloj: str = ""
 
+    arreglos: dict[str, dict] = field(default_factory=dict)
+    subrutinas: dict[str, dict] = field(default_factory=dict)
+    macros: dict[str, str] = field(default_factory=dict)
+    distribuciones: dict[str, dict] = field(default_factory=dict)
+
     def validar_recursos(self):
         if not isinstance(self.recursos, dict):
             raise ValueError("Catálogo de recursos inválido.")
@@ -87,6 +92,8 @@ class Project:
                 raise ValueError("Cada recurso requiere entre 1 y 9999 unidades.")
         from .simbolos import validar
         validar(self.variables, self.atributos, self.recursos, self.redes)
+        from .logica import validar as validar_logica
+        validar_logica(self)
 
     def asignar_ids(self):
         """Completar registros nuevos o importados, conservando identidades existentes."""
@@ -289,7 +296,7 @@ class Project:
 
         version = data.get("version_esquema")
 
-        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, SCHEMA_VERSION):
+        if type(version) is not int or version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, SCHEMA_VERSION):
             raise ValueError(
                 f"Version de esquema no compatible: {version}"
             )
@@ -301,6 +308,11 @@ class Project:
 
         esperados = {campo.name for campo in fields(cls)}
 
+        if version < 20:
+            for clase in ("arreglos", "subrutinas", "macros", "distribuciones"):
+                if contenido.get(clase, {}) != {}:
+                    raise ValueError("Lógica avanzada en versión anterior")
+                contenido = dict(contenido, **{clase: {}})
         if version < 18:
             if contenido.get("precision_reloj", "") != "":
                 raise ValueError("Precisión del reloj en versión anterior")

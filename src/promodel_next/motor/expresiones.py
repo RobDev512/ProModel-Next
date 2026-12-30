@@ -7,18 +7,22 @@ a funciones de Python. No usa eval: un modelo ajeno no puede ejecutar código.
     ROUND(x) TRUNC(x) ABS(x) SQRT(x) MIN(a, b) MAX(a, b)
     CLOCK() CLOCK(h) CONTENTS(Fila) CONTENTS("Fila 1")
     E(media) U(a, b) TRI(a, m, b) N(m, s) GAMMA(k, t) WEIBULL(k, t) LOGN(m, s)
+    Tabla[2] Tabla[i, j]   Costo(Peso, 3)   Demanda()      arreglo, subrutina y distribución de usuario
 
 Las condiciones añaden = <> < <= > >= y AND, OR, NOT:  Peso > 4 AND NOT Tipo = 2
 """
 import math
 import random
 import re
+from bisect import bisect_right
+from copy import copy
 from dataclasses import dataclass, field
+from itertools import accumulate
 
 from ..models.simbolos import DISTRIBUCIONES, RESERVADAS, UNIDADES
 from .distribuciones import Distribucion
 
-FICHAS = re.compile(r'\s*(?:(\d+(?:\.\d+)?|\.\d+)|([^\W\d]\w*)|"([^"]*)"|(\*\*|<=|>=|<>|!=|==|[-+*/^(),<>=]))')
+FICHAS = re.compile(r'\s*(?:(\d+(?:\.\d+)?|\.\d+)|([^\W\d]\w*)|"([^"]*)"|(\*\*|<=|>=|<>|!=|==|[-+*/^(),<>=\[\]]))')
 MAX_TEXTO, MAX_NIVEL = 1000, 60
 
 
@@ -32,7 +36,7 @@ class ErrorEvaluacion(ValueError):
 
 class Contexto:
     """Lo que una expresión puede consultar mientras corre el modelo."""
-    __slots__ = ("variables", "atributos", "rng", "motor", "ocupadas")
+    __slots__ = ("variables", "atributos", "rng", "motor", "ocupadas", "arreglos", "asignar", "locales")
 
     def __init__(self, variables, motor, ocupadas):
         self.variables = variables
@@ -40,6 +44,9 @@ class Contexto:
         self.rng = None
         self.motor = motor
         self.ocupadas = ocupadas
+        self.arreglos = ()
+        self.asignar = None  # guarda un valor en una variable, un atributo o una casilla
+        self.locales = 0  # casillas que necesita una pieza además de sus atributos
 
 
 class Simbolos:
@@ -49,6 +56,29 @@ class Simbolos:
         self.variables = {n.casefold(): (i, d["tipo"] == "Entera", n) for i, (n, d) in enumerate(proyecto.variables.items())}
         self.atributos = {n.casefold(): (i, d["tipo"] == "Entera", n) for i, (n, d) in enumerate(proyecto.atributos.items())}
         self.locaciones = {l["nombre"].casefold(): l["nombre"] for l in proyecto.locaciones}
+        self.entidades = {e["nombre"].casefold(): e["nombre"] for e in proyecto.entidades}
+        self.arreglos = {n.casefold(): (i, d["tipo"] == "Entera", n, d["dimensiones"]) for i, (n, d) in enumerate(proyecto.arreglos.items())}
+        self.distribuciones = {n.casefold(): (n, d) for n, d in proyecto.distribuciones.items()}
+        self.subrutinas = {n.casefold(): (n, d) for n, d in proyecto.subrutinas.items()}
+        self.propios = len(self.atributos)  # los que siguen son variables locales
+        self.raiz = self
+        self.locales = [self.propios]  # siguiente casilla libre; la comparten todos los ámbitos
+        self.abiertas = []  # subrutinas que se están leyendo, para detectar que una se llame a sí misma
+        self.funciones = {}
+
+    def ambito(self):
+        """Copia donde se pueden declarar nombres locales sin afectar al resto del modelo."""
+        otro = copy(self)
+        otro.atributos = dict(self.atributos)
+        return otro
+
+    def declarar(self, nombre, entera):
+        clave = nombre.casefold()
+        if any(clave in c for c in (self.variables, self.atributos, self.arreglos, self.subrutinas, self.distribuciones)):
+            raise ErrorExpresion(f"«{nombre}» ya existe. Usa otro nombre para la variable local.")
+        self.atributos[clave] = (self.locales[0], entera, nombre)
+        self.locales[0] += 1
+        return self.atributos[clave]
 
 
 @dataclass(frozen=True)
@@ -60,6 +90,7 @@ class Expresion:
     constante: bool = field(default=False, compare=False)
     simple: bool = field(default=False, compare=False)
     consulta: bool = field(default=False, compare=False)
+    propia: bool = field(default=False, compare=False)  # puede dar otro valor en otra pieza u otro momento
 
     def evaluar(self, contexto):
         try:
@@ -127,6 +158,37 @@ COMPARACIONES = {
     "<=": lambda a, b: a < b or _igual(a, b),
     ">=": lambda a, b: a > b or _igual(a, b),
 }
+
+
+def tabla_usuario(nombre, d):
+    """Función que sortea una distribución de usuario."""
+    partes, valores = [f[0]/100 for f in d["puntos"]], [f[1] for f in d["puntos"]]
+    if not d["acumulada"]:
+        partes = list(accumulate(partes))
+    partes[-1] = 1.0
+    if d["tipo"] == "Discreta":
+        return lambda rng: valores[min(bisect_right(partes, rng.random()), len(valores)-1)]
+
+    def continua(rng):
+        u = rng.random()
+        i = max(1, min(bisect_right(partes, u), len(partes)-1))
+        ancho = partes[i]-partes[i-1]
+        return valores[i-1]+(valores[i]-valores[i-1])*((u-partes[i-1])/ancho if ancho else 0)
+    return continua
+
+
+def casilla(nombre, dims, indices, contexto):
+    """Posición de una casilla. Los índices empiezan en 1."""
+    lugar = 0
+    for n, leer in zip(dims, indices):
+        v = leer(contexto)
+        i = round(v)
+        if not _igual(v, i) or not 1 <= i <= n:
+            raise ErrorEvaluacion(f"{nombre} tiene casillas de 1 a {n} y se pidió la {v:g}.")
+        lugar = lugar*n+i-1
+    return lugar
+
+
 ARGUMENTOS = dict(E=1, U=2, TRI=3, N=2, GAMMA=2, WEIBULL=2, LOGN=2)
 
 
@@ -135,6 +197,7 @@ class Lector:
         self.texto = texto.strip()
         self.simbolos, self.unidad, self.base, self.con_atributos = simbolos, unidad, base, atributos
         self.constante, self.simple, self.consulta, self.nivel, self.i = True, True, False, 0, 0
+        self.propia = False
         self.logico = False  # el último operando leído es una comparación
         if not self.texto:
             raise ErrorExpresion("Falta una expresión.")
@@ -300,6 +363,11 @@ class Lector:
         if clase != "nombre":
             raise ErrorExpresion(f"La expresión «{self.texto}» está incompleta o mal escrita.")
         alto, clave = valor.upper(), valor.casefold()
+        if clave in self.simbolos.arreglos:
+            i, _, nombre, dims = self.simbolos.arreglos[clave]
+            indices = self.indices(nombre, dims)
+            self.constante, self.simple, self.consulta, self.logico = False, False, True, False
+            return lambda c: c.arreglos[i][casilla(nombre, dims, indices, c)]
         if self.ver() == ("signo", "("):
             return self.funcion(valor, alto)
         self.simple = False
@@ -310,14 +378,42 @@ class Lector:
         if clave in self.simbolos.atributos:
             if not self.con_atributos:
                 raise ErrorExpresion(f"«{valor}» es un atributo y pertenece a cada pieza. Aquí usa una variable.")
-            self.constante, self.consulta = False, True
+            self.constante, self.consulta, self.propia = False, True, True
             i = self.simbolos.atributos[clave][0]
             return lambda c: c.atributos[i]
         if clave in RESERVADAS:
             raise ErrorExpresion(f"Falta un valor antes de «{valor}» en «{self.texto}».")
-        raise ErrorExpresion(f"«{valor}» no existe. Decláralo en Variables y atributos.")
+        raise ErrorExpresion(f"«{valor}» no existe. Decláralo en Variables y lógica.")
+
+    def indices(self, nombre, dims):
+        if self.ver() != ("signo", "["):
+            raise ErrorExpresion(f"{nombre} es un arreglo: indica la casilla, por ejemplo {nombre}[{', '.join('1' for _ in dims)}].")
+        self.i += 1
+        lista = [self.suma()]
+        self.numerico()
+        while self.ver() == ("signo", ","):
+            self.i += 1
+            lista.append(self.suma())
+            self.numerico()
+        self.tomar("]")
+        if len(lista) != len(dims):
+            raise ErrorExpresion(f"{nombre} tiene {len(dims)} dimensión(es) y se escribieron {len(lista)} índice(s).")
+        return tuple(lista)
 
     def funcion(self, nombre, alto):
+        clave = nombre.casefold()
+        if clave in self.simbolos.distribuciones:
+            sortear = tabla_usuario(*self.simbolos.distribuciones[clave])
+            if self.argumentos():
+                raise ErrorExpresion(f"{nombre} es una distribución de usuario y se escribe sin parámetros: {nombre}().")
+            self.constante = self.simple = self.logico = False
+            self.propia = True
+            return lambda c: sortear(c.rng)
+        if clave in self.simbolos.subrutinas:
+            from .rutinas import funcion
+            v = self.argumentos()
+            self.constante, self.simple, self.consulta, self.logico, self.propia = False, False, True, False, True
+            return funcion(clave, v, self.simbolos, self.unidad, self.base)
         if alto == "CONTENTS":
             self.constante, self.simple, self.consulta = False, False, True
             self.tomar("(")
@@ -340,7 +436,7 @@ class Lector:
             self.simple = False
             minimo, maximo, calculo = CALCULOS[alto]
         elif alto in DISTRIBUCIONES:
-            self.constante = False
+            self.constante, self.propia = False, True
             minimo = maximo = ARGUMENTOS[alto]
         else:
             raise ErrorExpresion(f"La función «{nombre}» no existe.")
@@ -373,7 +469,7 @@ class Lector:
         if not condicion:
             self.numerico()
         expresion = Expresion(" ".join(v for _, v in self.fichas).casefold(), factor, self.texto, funcion,
-                              self.constante, self.simple, self.consulta)
+                              self.constante, self.simple, self.consulta, self.propia)
         if not self.consulta:
             # Sin nombres del modelo se puede probar ya, antes de iniciar la corrida.
             prueba = Contexto((), None, {})

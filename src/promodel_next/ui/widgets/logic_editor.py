@@ -3,14 +3,28 @@ import re
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFontDatabase, QFontMetrics, QSyntaxHighlighter, QTextCharFormat
-from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout)
+from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QMenu, QPlainTextEdit, QPushButton, QVBoxLayout)
 
 from ...models.simbolos import DISTRIBUCIONES, FUNCIONES
 from .distribution_picker import is_dark
 from .gallery import Selector
 
-STRUCTURE = "IF THEN ELSE BEGIN END AND OR NOT MOD"
-COMMANDS = "WAIT USE GET FREE FOR INC DEC ACCUM"
+STRUCTURE = "IF THEN ELSE BEGIN END AND OR NOT MOD WHILE DO UNTIL RETURN"
+COMMANDS = ("WAIT USE GET FREE FOR INC DEC ACCUM GROUP UNGROUP COMBINE SPLIT CREATE RENAME JOIN LOAD UNLOAD SEND ORDER AS TO "
+            "PERMANENT INT REAL")
+# Menú Más: título, plantilla y parte que se debe completar.
+MORE = (
+    ("Juntar y separar", (
+        ("Agrupar en otra entidad", "GROUP 4 AS entidad", "entidad"), ("Deshacer el grupo", "UNGROUP", ""),
+        ("Combinar para siempre", "COMBINE 2 AS entidad", "entidad"), ("Dividir en piezas", "SPLIT 3 AS entidad", "entidad"),
+        ("Crear piezas adicionales", "CREATE 1 AS entidad", "entidad"), ("Cambiar de nombre", "RENAME AS entidad", "entidad"))),
+    ("Pedir piezas", (
+        ("Ensamblar con otra entidad", "JOIN 1 entidad", "entidad"), ("Cargar piezas", "LOAD 6", "6"), ("Descargar", "UNLOAD", ""),
+        ("Enviar piezas que esperan", "SEND 1 entidad TO locación", "entidad"), ("Pedir piezas nuevas", "ORDER 1 entidad TO locación", "entidad"))),
+    ("Esperar y repetir", (
+        ("Esperar una condición", "WAIT UNTIL condición", "condición"), ("Repetir mientras", "WHILE condición DO BEGIN\n    \nEND", "condición"),
+        ("Repetir hasta", "DO BEGIN\n    \nEND UNTIL condición", "condición"), ("Variable local", "INT Vueltas = 0", "Vueltas"))),
+)
 INDENT = "    "
 
 
@@ -23,11 +37,11 @@ class Colors(QSyntaxHighlighter):
         super().__init__(document)
         palette = (("#c4b5fd", "#7dd3fc", "#5eead4", "#fcd34d", "#fdba74") if dark
                    else ("#6d28d9", "#0369a1", "#0f766e", "#a16207", "#c2410c"))
-        names = [*project.variables, *project.atributos]
+        names = [*project.variables, *project.atributos, *project.arreglos, *project.macros]
         self.rules = []
         for pattern, color, bold in ((words(STRUCTURE.split()), palette[0], True),
                                      (words(COMMANDS.split()), palette[1], True),
-                                     (words([*FUNCIONES, *DISTRIBUCIONES]) + r"(?=\s*\()", palette[2], False),
+                                     (words([*FUNCIONES, *DISTRIBUCIONES, *project.subrutinas, *project.distribuciones]) + r"(?=\s*\()", palette[2], False),
                                      (words(names), palette[3], False),
                                      (words(list(project.recursos)), palette[4], False)):
             style = QTextCharFormat()
@@ -68,15 +82,15 @@ class LogicEditor(QDialog):
         super().__init__(parent)
         self.project, self.arrival = project, arrival
         self.setWindowTitle("Lógica del arribo" if arrival else "Operación")
-        self.resize(700, 480)
-        self.setMinimumSize(520, 360)
+        self.resize(860, 520)
+        self.setMinimumSize(780, 380)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 16, 18, 16)
         layout.setSpacing(10)
-        hint = QLabel("Asignaciones que se ejecutan al llegar cada pieza, sin consumir tiempo." if arrival else
-                      "Instrucciones que ejecuta cada pieza en la locación, en orden.")
+        hint = QLabel(self.hint())
         hint.setWordWrap(True)
         layout.addWidget(hint)
+        self.header(layout)
 
         bar = QHBoxLayout()
         bar.setSpacing(6)
@@ -96,10 +110,31 @@ class LogicEditor(QDialog):
             button.clicked.connect(lambda _=False, c=code, f=focus: self.insert_template(c, f))
             self.templates[title] = button
             bar.addWidget(button)
+        self.more = QPushButton("Más")
+        self.more.setAutoDefault(False)
+        self.more.setObjectName("templateButton")
+        self.more.setStyleSheet("QPushButton#templateButton {padding:7px 11px;}")
+        menu = QMenu(self.more)
+        for section, items in MORE:
+            if arrival and section != "Esperar y repetir":
+                continue
+            sub = menu.addMenu(section) if not arrival else menu
+            for title, code, focus in items:
+                if arrival and code.startswith("WAIT"):
+                    continue
+                action = sub.addAction(title)
+                action.setToolTip(code)
+                action.triggered.connect(lambda _=False, c=code, f=focus: self.insert_template(c, f))
+        self.more.setMenu(menu)
+        bar.addWidget(self.more)
         bar.addStretch()
         self.names = Selector()
         self.names.setMinimumWidth(170)
         self.names.addItems(["Insertar nombre", *project.variables, *project.atributos,
+                             *(f"{n}[{', '.join('1' for _ in d['dimensiones'])}]" for n, d in project.arreglos.items()),
+                             *(f"{n}({', '.join(p for p, _ in d['parametros'])})" for n, d in project.subrutinas.items()),
+                             *project.macros, *(f"{n}()" for n in project.distribuciones),
+                             *([] if arrival else (self.quoted(e["nombre"]) for e in project.entidades)),
                              *([] if arrival else project.recursos),
                              *(self.contents(l["nombre"]) for l in project.locaciones), "CLOCK()"])
         self.names.currentIndexChanged.connect(self.insert_name)
@@ -141,10 +176,21 @@ class LogicEditor(QDialog):
         layout.addLayout(buttons)
         self.editor.textChanged.connect(self.check)
         # Una instrucción por línea, salvo que la persona ya haya dado formato o use bloques.
-        self.editor.setPlainText(text if "\n" in text or re.search(words(["IF"]), text, re.I)
+        self.editor.setPlainText(text if "\n" in text or re.search(words(["IF", "WHILE", "DO"]), text, re.I)
                                  else re.sub(r"\s*;\s*", "\n", text).strip())
         self.check()
         self.editor.setFocus()
+
+    def header(self, layout):
+        """Una ficha derivada agrega aquí sus campos."""
+
+    def hint(self):
+        return ("Asignaciones que se ejecutan al llegar cada pieza, sin consumir tiempo." if self.arrival else
+                "Instrucciones que ejecuta cada pieza en la locación, en orden.")
+
+    @staticmethod
+    def quoted(name):
+        return name if re.fullmatch(r"[^\W\d]\w*", name) else f'"{name}"'
 
     @staticmethod
     def contents(name):

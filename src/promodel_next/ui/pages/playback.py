@@ -207,7 +207,7 @@ class Stage(QWidget):
         if ("exit", 0) in job.coords:
             x, y = job.coords["exit", 0]
             self.cards["EXIT"] = (QRectF(x, y, 150, 80), {}, inf, None)
-        self.paths.update((r["locacion"], r["destino"]) for r in p.procesos)
+        self.paths.update((r["locacion"], r["destino"]) for r in p.procesos if r["destino"])
         self.slots = {key: slots_for(spec, (r.width(), r.height()), bool(icon and not icon.isNull()))
                       for key, (r, spec, _, icon) in self.cards.items()}
         self.bounds = QRectF()
@@ -226,6 +226,8 @@ class Stage(QWidget):
         # Recorridos por red, y pares de locaciones que ya no necesitan la línea directa.
         self.roads, self.carried, direct = {}, set(), set()
         for row in p.procesos:
+            if not row["destino"]:
+                continue
             pair = row["locacion"], row["destino"]
             with_ = acompanante(row["movimiento"])
             if with_ and not with_[1]:
@@ -337,7 +339,7 @@ class Stage(QWidget):
                 break
             if uid in self.travel or i in self.trace.departures:
                 continue
-            if i in self.timed_arrivals:
+            if i in self.timed_arrivals or src == "" or dst == "":
                 continue
             if uid in paths and paths[uid][0][0] != age/span:
                 continue
@@ -358,10 +360,12 @@ class Stage(QWidget):
             if self.travel.pop(uid, None) is not None:
                 self.timed_arrivals.add(i)
             self.timed_arrivals.discard(i-128)
-            self.contents[src].pop(uid, None)
+            # Un lugar vacío es ninguna parte: la pieza apareció o se unió a otra sin moverse.
+            if src != "":
+                self.contents[src].pop(uid, None)
             if dst == "EXIT":
                 self.exits += 1
-            else:
+            elif dst != "":
                 self.contents[dst][uid] = entity
         self.index = index
         now = perf_counter()
@@ -459,6 +463,8 @@ class Stage(QWidget):
             q.drawPath(self.route(src,dst,None,False))
         flashes = self.flashes()
         moving = self.trace.moves[self.index] if self.fraction and self.index < len(self.trace.moves) else None
+        if moving and "" in moving[2:4]:
+            moving = None
         for key, (rect, spec, cap, icon) in self.cards.items():
             q.save()
             q.translate(rect.topLeft())

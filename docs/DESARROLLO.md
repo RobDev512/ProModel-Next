@@ -50,6 +50,8 @@ SCHEMA_VERSION, en models/project.py, sube cuando el archivo guarda algo que una
 ### Motor
 
 - simulador.py ejecuta los eventos. La misma semilla da siempre el mismo resultado; cada réplica suma 1.
+- piezas.py lee las instrucciones que juntan, separan o piden piezas y sigue qué lleva dentro cada una. Toda corrida cumple: generadas + creadas = salidas + unidas + las que siguen dentro.
+- rutinas.py lee asignaciones, variables locales y subrutinas. Una local es una casilla más en los atributos de la pieza. models/logica.py valida los catálogos y sustituye las macros antes de compilar.
 - instrucciones.py convierte la operación en pasos y expresiones.py la calcula sin usar eval.
 - interbloqueos.py marca solo bloqueos permanentes. Descarta rápido los que se van a resolver y, si duda, hace el análisis completo.
 - flota.py mueve los recursos por la red. paros.py detiene locaciones y recursos por turnos y fallas.

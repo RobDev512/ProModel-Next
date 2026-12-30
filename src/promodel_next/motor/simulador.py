@@ -1,5 +1,6 @@
 """Simulación FIFO de rutas alternativas y traslados. La unidad interna es el minuto."""
 from collections import deque, OrderedDict
+from copy import copy
 import math
 import re
 
@@ -15,7 +16,10 @@ from .flota import Flota
 from .paros import Paros
 from .series import Serie
 from ..models import ciclos
-from .expresiones import Contexto, ErrorEvaluacion, ErrorExpresion, Expresion, Lector, Simbolos, Variable
+from .expresiones import Contexto, ErrorEvaluacion, ErrorExpresion, Expresion, Lector, Simbolos, Variable, casilla
+from .piezas import MAX_PIEZAS, PEDIDAS, TRANSFORMAN, cambios, cantidad, comprobar_pedidas, transformacion
+from .rutinas import LIMITE_PASOS, SIN_AVANCE, cerrar, comun
+from ..models.logica import expandir, expandir_texto
 
 
 # Reglas que ordenan los destinos de otra forma y toman el primero con lugar.
@@ -94,31 +98,16 @@ def _avanza(t):
     return t[0] > 0 or isinstance(t[1], (Distribucion, Expresion))
 
 
-def asignacion(linea, base, simbolos):
-    """Lee `x = expresión`, `INC x`, `INC x, n`, `DEC x`. Devuelve None si no es una asignación."""
-    igual = re.fullmatch(r"([^\W\d]\w*)\s*=\s*(.+)", linea)
-    paso = None if igual else re.fullmatch(r"(INC|DEC)\s+([^\W\d]\w*)(?:\s*,\s*(.+))?", linea, re.I)
-    if not igual and not paso:
-        return None
-    nombre = igual[1] if igual else paso[2]
-    clave = nombre.casefold()
-    if clave in simbolos.variables:
-        destino = ("V", *simbolos.variables[clave][:2])
-    elif clave in simbolos.atributos:
-        destino = ("A", *simbolos.atributos[clave][:2])
-    else:
-        raise ErrorExpresion(f"«{nombre}» no existe. Decláralo en Variables y atributos.")
-    texto = igual[2] if igual else f"{nombre} {'+' if paso[1].upper() == 'INC' else '-'} ({paso[3] or 1})"
-    return "SET", (destino, Lector(texto, simbolos, _unidad, base).leer()), 0
-
-
 def programa_arribo(texto, base, simbolos, lugar="arribo"):
-    def hoja(linea):
-        paso = asignacion(linea, base, simbolos)
-        if paso is None:
-            raise ValueError(f"Lógica de {lugar} no admitida: {linea}. Usa asignaciones, por ejemplo Peso = U(2, 5); INC Total.")
-        return [paso]
-    return compilar(texto, hoja, simbolos, _unidad, base)
+    def crear_hoja(ambito):
+        def hoja(linea):
+            pasos = comun(linea, base, ambito, _unidad, crear_hoja)
+            if pasos is None:
+                raise ValueError(f"Lógica de {lugar} no admitida: {linea}. Usa asignaciones, por ejemplo Peso = U(2, 5); INC Total.")
+            return pasos
+        return hoja
+    ambito = simbolos.ambito()
+    return cerrar(compilar(texto, crear_hoja(ambito), ambito, _unidad, base))
 
 
 def muestra_tiempo(parametros, rng):
@@ -142,20 +131,29 @@ def _entero(texto, infinito=False):
 
 
 def programa(op, base, nombres, unidades, simbolos=None):
-    def hoja(linea):
+    def crear_hoja(ambito):
+        return lambda linea: hoja(linea, ambito, crear_hoja)
+
+    def hoja(linea, simbolos, crear_hoja):
+        hasta = re.fullmatch(r"wait\s+until(?!\w)\s*(.*)", linea, re.I | re.S) if simbolos else None
+        if hasta:
+            if not hasta[1].strip():
+                raise ErrorExpresion("WAIT UNTIL necesita una condición, por ejemplo WAIT UNTIL Listas >= 4.")
+            return [("UNTIL", Lector(hasta[1], simbolos, _unidad, base).leer(condicion=True), 0)]
         espera = re.fullmatch(r"wait\s+(.+)", linea, re.I)
         if espera:
             return [("WAIT", tiempo(espera[1], base, simbolos), 0)]
-        paso = asignacion(linea, base, simbolos) if simbolos else None
-        if paso:
-            return [paso]
+        pasos = comun(linea, base, simbolos, _unidad, crear_hoja) if simbolos else None
+        if pasos is not None:
+            return pasos
         if re.fullmatch(r"free\s+all", linea, re.I):
             return [("FREE", None, 0)]
-        junta = re.fullmatch(r"accum\s+(\d{1,6})", linea, re.I)
-        if junta:
-            if int(junta[1]) < 1:
-                raise ValueError("ACCUM necesita un número de piezas mayor que cero.")
-            return [("ACCUM", int(junta[1]), 0)]
+        junta = re.fullmatch(r"accum\s+(.+)", linea, re.I)
+        if junta and (simbolos or junta[1].isdigit()):
+            return [("ACCUM", cantidad(junta[1], base, simbolos, _unidad, "ACCUM"), 0)]
+        paso = transformacion(linea, base, simbolos, _unidad) if simbolos else None
+        if paso:
+            return [paso]
         cmd = re.fullmatch(r"(GET|FREE|USE)\s+(?:(\d{1,4})\s+)?(\w+)(?:\s+FOR\s+(.+))?", linea, re.I)
         if not cmd or (cmd[1].upper()=="USE") != bool(cmd[4]):
             raise ValueError(f"Operación no admitida: {linea}. Usa GET Operario; WAIT 5 min; FREE Operario.")
@@ -168,7 +166,8 @@ def programa(op, base, nombres, unidades, simbolos=None):
         if verbo == "USE":
             return [("GET",nombre,n),("WAIT",tiempo(cmd[4],base,simbolos),0),("FREE",nombre,n)]
         return [(verbo,nombre,n)]
-    pasos = compilar(op or "WAIT 0", hoja, simbolos, _unidad, base)
+    ambito = simbolos.ambito() if simbolos else None
+    pasos = cerrar(compilar(op or "WAIT 0", crear_hoja(ambito), ambito, _unidad, base))
     if not pasos:
         raise ValueError("Operación vacía")
     return pasos
@@ -225,11 +224,23 @@ def leer_paros(p):
 
 
 def _compilar(p):
+    return _preparar(p)[:3]
+
+
+def _preparar(p):
+    p = expandir(p)
     p.validar_recursos()
     leer_paros(p)
     nombres = {n.casefold(): n for n in p.recursos}
     base = _unidad(p.unidades_tiempo)
     simbolos = Simbolos(p)
+
+    programas = {}  # Dos filas con el mismo texto comparten su programa.
+
+    def leer_operacion(op):
+        if op not in programas:
+            programas[op] = programa(op, base, nombres, p.recursos, simbolos)
+        return programas[op]
 
     def leer(lugar, funcion, *datos, **opciones):
         try:
@@ -254,7 +265,8 @@ def _compilar(p):
         if r["bloque"] not in ("", "1"):
             raise ValueError(f"{clave}: solo se admite el bloque 1.")
         regla = " ".join(r["regla"].split()).upper() or "FIRST 1"
-        tipo = regla if regla in (*ORDENADAS, "ELSE") else "IF" if re.match(r"IF\b", regla) else ""
+        pedida = re.fullmatch(rf"({'|'.join(PEDIDAS)})(?:\s+1)?", regla)
+        tipo = pedida[1] if pedida else regla if regla in (*ORDENADAS, "ELSE") else "IF" if re.match(r"IF\b", regla) else ""
         condicion = None
         grupo = rutas.setdefault(clave, [])
         prob = re.fullmatch(r"PROB\s+(\d+(?:\.\d+)?)\s*%", regla)
@@ -262,7 +274,7 @@ def _compilar(p):
         if prob:
             if not 0 < peso <= 100 or (grupo and grupo[0][3] is None):
                 raise ValueError(f"{clave}: usa PROB 70% y PROB 30% sin mezclar reglas.")
-        elif tipo in ORDENADAS:
+        elif tipo in (*ORDENADAS, *PEDIDAS):
             if grupo and grupo[0][6][0] != tipo:
                 raise ValueError(f"{clave}: con {tipo}, todas las rutas llevan {tipo}.")
         elif tipo:
@@ -273,8 +285,15 @@ def _compilar(p):
             if tipo == "IF":
                 condicion = leer(f"Regla de {clave[0]} en {clave[1]}", lambda: Lector(
                     r["regla"].strip()[2:], simbolos, _unidad, base).leer(condicion=True))
+        elif not destino:
+            if grupo:
+                raise ValueError(f"{clave}: una fila sin destino no lleva más rutas.")
         elif regla != ("ALT" if grupo else "FIRST 1") or (grupo and (grupo[0][3] is not None or grupo[0][6][0])):
-            raise ValueError(f"{clave}: inicia con FIRST 1 y continúa con ALT, o usa PROB nn%, {', '.join(ORDENADAS)} o IF en todas sus rutas.")
+            raise ValueError(f"{clave}: inicia con FIRST 1 y continúa con ALT, o usa PROB nn%, {', '.join((*ORDENADAS, *PEDIDAS))} o IF en todas sus rutas.")
+        if grupo and not grupo[0][1]:
+            raise ValueError(f"{clave}: una fila sin destino no lleva más rutas.")
+        if tipo in PEDIDAS and destino == "EXIT":
+            raise ValueError(f"{clave}: {tipo} lleva a una locación, no a EXIT.")
         if any(x[1] == destino for x in grupo):
             raise ValueError(f"{clave}: destino repetido {destino}.")
         antes, mov, despues = separar(r["movimiento"])
@@ -296,19 +315,21 @@ def _compilar(p):
             viaje = leer(f"Movimiento de {clave[0]} en {clave[1]}", tiempo,
                          re.sub(r"^MOVE(?:\s+FOR)?\s+", "", mov, flags=re.I) or "0", base, simbolos)
         if (clave[0] not in entidades or salida not in entidades or clave[1] not in capacidades
-                or destino not in capacidades and destino != "EXIT"):
+                or destino not in capacidades and destino not in ("EXIT", "")):
             raise ValueError(f"Referencia de ruta inválida: {clave}")
         op = r["operacion"].strip()
-        pasos = leer(f"Operación de {clave[0]} en {clave[1]}", programa, op, base, nombres, p.recursos, simbolos)
+        pasos = leer(f"Operación de {clave[0]} en {clave[1]}", leer_operacion, op)
         for cmd, valor, _ in pasos:
             if cmd == "GET" and valor in p.moviles:
                 usados.setdefault(valor, set()).add(movilidad.acceso(p, valor, clave[1]))
-            if cmd == "ACCUM" and valor > capacidades[clave[1]]:
-                raise ValueError(f"{clave[1]}: ACCUM {valor} nunca se junta con capacidad {capacidades[clave[1]]}.")
+            if cmd in ("ACCUM", "GROUP", "COMBINE") and isinstance(valor, int) and valor > capacidades[clave[1]]:
+                raise ValueError(f"{clave[1]}: {cmd} {valor} nunca se junta con capacidad {capacidades[clave[1]]}.")
         if grupo:
             if op and pasos != grupo[0][5]:
                 raise ValueError(f"{clave}: indica la operación común en la primera fila.")
             pasos = grupo[0][5]
+        if not destino and not any(cmd in TRANSFORMAN for cmd, _, _ in pasos):
+            raise ValueError(f"{clave[0]} en {clave[1]}: falta el destino. Solo puede quedar vacío si la operación transforma la pieza, por ejemplo GROUP 4 AS Caja.")
         avanza = any(_avanza(v) for cmd,v,n in pasos if cmd=="WAIT")
         grupo.append((salida, destino, (avanza,False), peso, viaje, pasos, (tipo, condicion, antes, despues)))
     movilidad.comprobar(p, usados)
@@ -319,7 +340,10 @@ def _compilar(p):
         elif not grupo[0][6][0] and any(x[1] == "EXIT" for x in grupo[:-1]):
             raise ValueError(f"{clave}: EXIT solo puede cerrar las alternativas.")
 
+    comprobar_pedidas(rutas)
     completas = set()
+    especiales = any(cmd in (*TRANSFORMAN, "CREATE", "UNLOAD", "SEND", "ORDER") for g in rutas.values() for cmd, _, _ in g[0][5])
+    relevos, nuevos = cambios(rutas, {(a["entidad"], a["locacion"]) for a in p.arribos}) if especiales else ({}, {})
     for a in p.arribos:
         clave = a["entidad"], a["locacion"]
         lugar = f"{a['entidad']} en {a['locacion']}"
@@ -334,7 +358,8 @@ def _compilar(p):
             if nodo not in rutas:
                 raise ValueError(f"Hay una ruta incompleta en {nodo}")
             completas.add(nodo)
-            pila.extend(r[:2] for r in rutas[nodo] if r[1] != "EXIT")
+            pila.extend(r[:2] for r in rutas[nodo] if r[1] not in ("EXIT", "") and r[6][0] not in ("JOIN", "LOAD"))
+            pila.extend((*relevos.get(nodo, ()), *nuevos.get(nodo, ())))
         fuentes.append((_tiempo(a["primera_vez"] or "0", base, constante=True)[0],
                          _entero(a["ocurrencias"], True), _entero(a["cantidad"]),
                          Ciclo(p, ciclos.citado(a["frecuencia"])) if ciclos.citado(a["frecuencia"]) else
@@ -348,13 +373,23 @@ def _compilar(p):
     grado = dict.fromkeys(completas, 0)
     finales = set()
     for k in completas:
+        if any(cmd == "LOAD" for cmd, _, _ in rutas[k][0][5]):
+            finales.add(k)  # Un transporte puede dar vueltas siempre: lo que sale es su carga.
         for r in rutas[k]:
-            if r[1] == "EXIT":
+            if r[1] == "EXIT" or r[6][0] in ("JOIN", "LOAD"):
                 finales.add(k)
+                continue
+            if not r[1]:
                 continue
             destino = r[:2]
             anteriores[destino].add(k)
             if not r[2][0] and not _avanza(r[4]):
+                instantaneas[k].append(destino)
+                grado[destino] += 1
+        for destino in relevos.get(k, ()):
+            anteriores[destino].add(k)
+        for destino in (*relevos.get(k, ()), *nuevos.get(k, ())):
+            if not rutas[k][0][2][0]:
                 instantaneas[k].append(destino)
                 grado[destino] += 1
     pila = list(finales)
@@ -372,13 +407,34 @@ def _compilar(p):
                 pila.append(k)
     if any(grado.values()):
         raise ValueError("Ciclo sin avance de tiempo. Agrega una espera o un traslado positivo.")
-    return capacidades, rutas, fuentes
+    return capacidades, rutas, fuentes, simbolos
+
+
+def revisar_subrutina(proyecto, nombre, datos):
+    """Primer problema de una subrutina en edición, o None. Se revisa como instrucción."""
+    from ..models.logica import validar as validar_logica
+    try:
+        copia = copy(proyecto)
+        copia.subrutinas = {k: v for k, v in proyecto.subrutinas.items() if k.casefold() != nombre.casefold()} | {nombre: datos}
+        validar_logica(copia)
+        copia = expandir(copia)
+        llamada = f"{nombre}({', '.join('1' for _ in datos['parametros'])})"
+        if datos["texto"].strip():
+            programa(llamada, _unidad(copia.unidades_tiempo), {n.casefold(): n for n in copia.recursos}, copia.recursos, Simbolos(copia))
+    except ValueError as error:
+        return re.sub(rf"^Subrutina {re.escape(nombre)}: ", "", str(error))
+    return None
 
 
 def revisar_textos(proyecto, operacion="", movimiento="", frecuencia=None, logica=""):
     """Primer problema de sintaxis en los textos de un formulario, o None."""
-    base, simbolos = _unidad(proyecto.unidades_tiempo), Simbolos(proyecto)
     try:
+        macros = proyecto.macros
+        if macros:  # Las subrutinas también pueden usarlas.
+            proyecto = copy(proyecto)
+            proyecto.subrutinas = {n: dict(d, texto=expandir_texto(macros, d["texto"])) for n, d in proyecto.subrutinas.items()}
+        base, simbolos = _unidad(proyecto.unidades_tiempo), Simbolos(proyecto)
+        operacion, movimiento, frecuencia, logica = (t and expandir_texto(macros, t) for t in (operacion, movimiento, frecuencia, logica))
         antes, movimiento, despues = separar(movimiento)
         for texto in (antes, despues):
             programa_arribo(texto, base, simbolos, "movimiento")
@@ -434,9 +490,10 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         raise ValueError("Se requiere 0 <= calentamiento < minutos.")
     if type(limite) is not int or limite < 1:
         raise ValueError("El límite debe ser entero positivo.")
-    capacidad, rutas, fuentes = _compilar(proyecto)
+    proyecto = expandir(proyecto)
+    capacidad, rutas, fuentes, simbolos = _preparar(proyecto)
     motor = Motor(semilla, minutos_reloj(proyecto.precision_reloj))
-    por_tipo = {e["nombre"]: dict(generadas=0, salidas=0, medidas=0, tiempo=0.0, operacion=0.0)
+    por_tipo = {e["nombre"]: dict(generadas=0, salidas=0, medidas=0, tiempo=0.0, operacion=0.0, creadas=0, unidas=0)
                 for e in proyecto.entidades}
 
     def comprobar():
@@ -448,13 +505,19 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     ultimo = dict.fromkeys(capacidad, 0.0)
     colas = {l: OrderedDict() for l in capacidad}
     generadas = salidas = medidas = 0
+    creadas = unidas = 0  # Piezas que aparecen o desaparecen dentro del modelo.
+    siguiente = 0  # Número de la próxima pieza.
     tiempo_total = 0.0
 
     variables = [Variable(d, calentamiento) for d in proyecto.variables.values()]
-    iniciales = [d["inicial"] for d in proyecto.atributos.values()]
+    iniciales = [d["inicial"] for d in proyecto.atributos.values()]+[0]*(simbolos.locales[0]-simbolos.propios)
     atributos = {}
     trabajado = {}  # Minutos en operación de cada pieza, sin esperas ni bloqueos.
     contexto = Contexto(variables, motor, ocupadas)
+    contexto.locales = len(iniciales)
+    contexto.arreglos = arreglos = [list(d["inicial"])*(math.prod(d["dimensiones"]) if len(d["inicial"]) == 1 else 1)
+                                    for d in proyecto.arreglos.values()]
+    novedades = 0  # Crece con cada cambio que puede cumplir un WAIT UNTIL.
 
     def calcular(expresion, metodo, nombre, uid, *datos):
         contexto.rng = motor.flujo(nombre)
@@ -483,23 +546,50 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         return pc if cmd == "IF" and calcular(prueba, "evaluar", nombre, uid) else destino
 
     def asignar(paso, nombre, uid):
-        (clase, indice, entera), expresion = paso
+        destino, expresion = paso
         valor = calcular(expresion, "evaluar", nombre, uid)
+        if destino[0] == "R":
+            try:
+                poner(destino, valor)
+            except ErrorEvaluacion as error:
+                raise ValueError(f"Minuto {motor.reloj:.2f}, {nombre.partition(':')[2].replace(':', ' en ')}: {error}") from None
+        else:
+            poner(destino, valor)
+
+    def poner(destino, valor):
+        nonlocal novedades
+        clase, indice, entera = destino[:3]
+        novedades += 1
         if entera:
             valor = math.trunc(valor)
-        if clase == "V":
+        if clase == "R":
+            c = destino[3]
+            arreglos[indice][casilla(c.nombre, c.dims, c.indices, contexto)] = valor
+        elif clase == "V":
             variables[indice].poner(motor.reloj, valor)
             if series:
                 valores[indice].poner(motor.reloj, valor)
         else:
-            atributos[uid][indice] = valor
+            contexto.atributos[indice] = valor
+    contexto.asignar = poner
+
+    def cuantas(valor, orden, flujo, uid):
+        """Cantidad de piezas de una instrucción."""
+        if not isinstance(valor, int):
+            valor = math.trunc(calcular(valor, "evaluar", flujo, uid))
+        if not (orden in ("CREATE", "ORDER", "SEND", "UNLOAD") and valor == 0) and not 1 <= valor <= MAX_PIEZAS:
+            raise ValueError(f"Minuto {motor.reloj:.2f}, {flujo.partition(':')[2].replace(':', ' en ')}: {orden} recibió {valor} y necesita al menos una pieza.")
+        return valor
 
     def correr(logica, flujo, uid):
         """Asignaciones sin espera: al llegar al modelo, al salir de una locación o al terminar un traslado."""
-        pc = 0
+        pc = vueltas = 0
         while pc < len(logica):
             paso = logica[pc]
             pc += 1
+            vueltas += 1
+            if vueltas > LIMITE_PASOS:
+                raise ValueError(f"{flujo.partition(':')[2].replace(':', ' en ')}: {SIN_AVANCE}")
             if paso[0] == "SET":
                 asignar(paso[1], flujo, uid)
             else:
@@ -507,6 +597,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
 
     def cambiar(l, delta):
         area[l] += ocupadas[l] * max(0, motor.reloj - max(ultimo[l], calentamiento))
+        nonlocal novedades
+        novedades += 1
         ultimo[l] = motor.reloj
         ocupadas[l] += delta
         if not ocupadas[l]:
@@ -527,6 +619,14 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     turnos = {}  # Siguiente ruta de cada grupo TURN.
     juntas = {}  # Piezas que esperan en cada ACCUM.
     sin_ruta = {}  # Piezas que todavía no cumplen ninguna condición IF.
+    hasta = {}  # Piezas en un WAIT UNTIL: dónde siguen y su condición.
+    grupos = {}  # Pieza que resultó de un GROUP: las que lleva dentro.
+    cargas = {}  # Pieza que hizo LOAD: las que lleva encima.
+    esperando = {}  # (regla, destino, entidad): piezas que esperan a que las pidan.
+    solicitudes = {}  # (regla, destino, entidad): pedidos sin completar.
+    citas = {}  # Pieza que va a unirse o a subir a otra.
+    desocupadas = deque()  # Locaciones con lugar nuevo fuera de un traslado.
+    por_mandar = deque()  # Piezas liberadas por SEND.
     en_transito = 0
     viajes = dict.fromkeys(capacidad, 0.0)
     traslados = dict.fromkeys(capacidad, 0)
@@ -619,12 +719,212 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         conceder(esperando, indice, valor, cantidad)
         registrar_grupo(valor)
 
+    # Piezas que se juntan, separan o crean -------------------------------
+    def contar_sistema():
+        if series:
+            en_sistema.poner(motor.reloj, generadas+creadas-unidas-salidas)
+
+    def avisar(uid, origen, destino, entidad):
+        """Una pieza aparece o desaparece sin moverse. El lugar vacío es ninguna parte."""
+        if registrar is not None:
+            registrar(motor.reloj, uid, origen, destino, entidad)
+
+    def numerar(cantidad=1):
+        nonlocal siguiente
+        if siguiente+cantidad > limite:
+            raise LimiteEventos("Se excedió el límite de entidades.")
+        siguiente += cantidad
+        return range(siguiente-cantidad, siguiente)
+
+    def nacer(entidad, lugar, origen=None):
+        """Pieza nueva dentro de una locación, con los atributos de `origen`."""
+        nonlocal creadas
+        uid = numerar()[0]
+        creadas += 1
+        por_tipo[entidad]["creadas"] += 1
+        if iniciales:
+            atributos[uid] = list(atributos[origen] if origen in atributos else iniciales)
+        avisar(uid, "", lugar, entidad)
+        return uid
+
+    def unir_a(uid, entidad, lugar, conserva=False):
+        """La pieza deja de existir por separado. Con `conserva` puede volver después."""
+        nonlocal unidas
+        unidas += 1
+        por_tipo[entidad]["unidas"] += 1
+        avisar(uid, lugar, "", entidad)
+        if not conserva:
+            atributos.pop(uid, None)
+            trabajado.pop(uid, None)
+            grupos.pop(uid, None)
+            cargas.pop(uid, None)
+
+    def heredar(viejo, nuevo):
+        """Los recursos de una pieza que se une pasan a la que queda."""
+        propios = asignados.pop(viejo, None)
+        if propios:
+            suyos = asignados.setdefault(nuevo, {})
+            for nombre, n in propios.items():
+                suyos[nombre] = suyos.get(nombre, 0)+n
+                if nombre in flotas:
+                    flotas[nombre].pasar(viejo, nuevo)
+
+    def volver(lugar, miembros):
+        """Las piezas que salen de un grupo o de una carga empiezan el proceso de su entidad en esa locación."""
+        nonlocal creadas
+        creadas += len(miembros)
+        for entidad, inicio, uid in miembros:
+            por_tipo[entidad]["creadas"] += 1
+            avisar(uid, "", lugar, entidad)
+            motor.en(0, "continuar", ((lugar, entidad, inicio, uid), 0), prioridad=-1)
+
+    def juntar(cmd, datos, nuevo, miembros):
+        """La última pieza en llegar completa el grupo. Devuelve los datos de la pieza que sigue."""
+        lugar, entidad, _, uid = datos
+        primera = min(miembros, key=lambda m: m[2])
+        inicio = primera[2]
+        if cmd == "GROUP":
+            queda = nacer(nuevo or entidad, lugar, uid)
+            for _, suya, llegada, otra in miembros:
+                unir_a(otra, suya, lugar, conserva=True)
+            grupos[queda] = [m[1:] for m in miembros]
+        else:
+            queda, operado = uid, trabajado.get(primera[3], 0.0)
+            for _, suya, _, otra in miembros:
+                if otra != uid:
+                    unir_a(otra, suya, lugar)
+                    heredar(otra, uid)
+            trabajado[queda] = operado
+            renombrar(queda, lugar, entidad, nuevo)
+        cambiar(lugar, 1-len(miembros))
+        desocupadas.append(lugar)
+        contar_sistema()
+        return lugar, nuevo or entidad, inicio, queda
+
+    def renombrar(uid, lugar, entidad, nuevo):
+        if nuevo and nuevo != entidad:
+            avisar(uid, lugar, "", entidad)
+            avisar(uid, "", lugar, nuevo)
+
+    def surtir(tipo, destino, entidad):
+        """Entrega las piezas que esperan a quien las pidió, en orden."""
+        clave = tipo, destino, entidad
+        cola, pedidos = esperando.get(clave), solicitudes.get(clave)
+        while cola and pedidos:
+            pedido = pedidos[0]
+            uid, (datos, ruta) = next(iter(cola.items()))
+            for otras in esperando.values():
+                otras.pop(uid, None)
+            pedido["faltan"] -= 1
+            if not pedido["faltan"]:
+                pedidos.popleft()
+            if tipo == "SEND":
+                por_mandar.append((datos, [ruta]))
+                continue
+            citas[uid] = pedido
+            transferir(*datos, ruta)
+            desocupadas.append(datos[0])
+
+    def pedir(tipo, destino, entidad, cantidad, **quien):
+        if cantidad:
+            solicitudes.setdefault((tipo, destino, entidad), deque()).append(dict(faltan=cantidad, vienen=cantidad, **quien))
+            surtir(tipo, destino, entidad)
+
+    def acudir(uid, entidad, inicio, lugar):
+        """Llegó una pieza que alguien pidió con JOIN o LOAD."""
+        pedido = citas.pop(uid)
+        base = pedido["datos"]
+        sube = pedido["orden"] == "LOAD" and not pedido["fija"]
+        unir_a(uid, entidad, lugar, conserva=sube)
+        if sube:
+            cargas.setdefault(base[3], []).append((entidad, inicio, uid))
+        else:
+            heredar(uid, base[3])
+        contar_sistema()
+        pedido["vienen"] -= 1
+        if not pedido["vienen"]:
+            motor.en(0, "continuar", (base, pedido["pc"]), prioridad=-1)
+
+    def transformar(paso, datos, pc):
+        """Ejecuta una instrucción de `transformacion`. Devuelve (datos, pc) para seguir, o None si la pieza espera o dejó de existir."""
+        cmd, valor, n = paso
+        lugar, entidad, inicio, uid = datos
+        flujo = f"logica:{entidad}:{lugar}"
+        if cmd == "RENAME":
+            renombrar(uid, lugar, entidad, n)
+            return ((lugar, n, inicio, uid), 0) if n != entidad else (datos, pc)
+        if cmd == "UNGROUP":
+            miembros = grupos.pop(uid, None)
+            if miembros is None:
+                return datos, pc
+            if uid in cargas:
+                raise ValueError(f"{entidad} en {lugar}: usa UNLOAD antes de UNGROUP.")
+            heredar(uid, miembros[0][2])
+            unir_a(uid, entidad, lugar)
+            cambiar(lugar, len(miembros)-1)
+            volver(lugar, miembros[::-1] if n else miembros)
+            contar_sistema()
+            return None
+        if cmd == "UNLOAD":
+            llevo = cargas.get(uid, [])
+            cuantos = len(llevo) if valor is None else min(len(llevo), cuantas(valor, cmd, flujo, uid))
+            if cuantos:
+                bajan, cargas[uid] = llevo[:cuantos], llevo[cuantos:]
+                if not cargas[uid]:
+                    del cargas[uid]
+                cambiar(lugar, cuantos)
+                volver(lugar, bajan)
+                contar_sistema()
+            return datos, pc
+        if cmd in ("SEND", "ORDER"):
+            total, otra = cuantas(valor[0], cmd, flujo, uid), valor[1]
+            if cmd == "SEND":
+                pedir("SEND", n, otra, total)
+                return datos, pc
+            nonlocal creadas
+            creadas += total
+            por_tipo[otra]["creadas"] += total
+            for nueva in numerar(total):
+                if iniciales:
+                    atributos[nueva] = list(iniciales)
+                pendientes[nueva] = (None, otra, motor.reloj, "", None)
+                colas[n or lugar][nueva] = None
+            contar_sistema()
+            desocupadas.append(n or lugar)
+            return datos, pc
+        if cmd in ("JOIN", "LOAD"):
+            pedir(cmd, lugar, n if cmd == "JOIN" else None, cuantas(valor, cmd, flujo, uid),
+                  orden=cmd, fija=bool(n), datos=datos, pc=pc)
+            return None
+        total = cuantas(valor, cmd, flujo, uid)
+        nuevo = n if n and n != entidad else None
+        desde = 0 if nuevo else pc  # Con otro nombre empieza el proceso de ese nombre; si no, sigue donde iba.
+        if cmd == "SPLIT":
+            if asignados.get(uid):
+                raise ValueError(f"{entidad} en {lugar}: libera los recursos antes de SPLIT.")
+            if uid in grupos or uid in cargas:
+                raise ValueError(f"{entidad} en {lugar}: SPLIT no puede dividir un grupo ni una carga. Usa UNGROUP o UNLOAD.")
+            renombrar(uid, lugar, entidad, nuevo)
+        for _ in range(total-(cmd == "SPLIT")):
+            otra = nacer(n or entidad, lugar, uid)
+            if cmd == "SPLIT":
+                trabajado[otra] = trabajado.get(uid, 0.0)
+            motor.en(0, "continuar", ((lugar, n or entidad, inicio if cmd == "SPLIT" else motor.reloj, otra), desde), prioridad=-1)
+        if total-(cmd == "SPLIT"):
+            cambiar(lugar, total-(cmd == "SPLIT"))
+            contar_sistema()
+        return ((lugar, nuevo, inicio, uid), 0) if cmd == "SPLIT" and nuevo else (datos, pc)
+
     def ejecutar(datos, pc=0):
         destino, entidad, inicio, uid = datos
         pasos = rutas[entidad,destino][0][5]
+        vueltas = 0
         while pc < len(pasos):
             cmd, valor, n = pasos[pc]
             pc += 1
+            vueltas += 1
+            if vueltas > LIMITE_PASOS:
+                raise ValueError(f"{entidad} en {destino}: {SIN_AVANCE}")
             if cmd in ("IF", "JUMP"):
                 pc = saltar(pasos[pc-1], pc, f"logica:{entidad}:{destino}", uid)
                 continue
@@ -640,14 +940,38 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 else:
                     motor.en(demora, *aviso, prioridad=-1)
                 return
-            if cmd == "ACCUM":
-                grupo = juntas.setdefault((entidad, destino, pc), [])
+            if cmd in ("ACCUM", "GROUP", "COMBINE"):
+                clave = entidad, destino, pc
+                if clave not in juntas:
+                    juntas[clave] = cuantas(valor, cmd, f"logica:{entidad}:{destino}", uid), []
+                total, grupo = juntas[clave]
                 grupo.append(datos)
-                if len(grupo) == valor:
+                if len(grupo) < total:
+                    return
+                del juntas[clave]
+                if cmd == "ACCUM":
                     for listo in grupo:
                         motor.en(0, "continuar", (listo, pc), prioridad=-1)
-                    grupo.clear()
-                return
+                    return
+                datos = juntar(cmd, datos, n, grupo)
+                if datos[1] != entidad:
+                    pc = 0
+                _, entidad, inicio, uid = datos
+                pasos = rutas[entidad, destino][0][5]
+                continue
+            if cmd == "UNTIL":
+                if not calcular(valor, "evaluar", f"logica:{entidad}:{destino}", uid):
+                    hasta[uid] = datos, pc, valor
+                    return
+                continue
+            if cmd not in ("GET", "FREE"):
+                sigue = transformar(pasos[pc-1], datos, pc)
+                if sigue is None:
+                    return
+                datos, pc = sigue
+                _, entidad, inicio, uid = datos
+                pasos = rutas[entidad, destino][0][5]
+                continue
             grupo = recursos[valor] if valor else None
             propios = asignados.setdefault(uid,{})
             prev = propios.get(valor,0)
@@ -678,12 +1002,13 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         ejecutar((destino, entidad, inicio, uid))
 
     def salir(salida, inicio, uid):
+        for _, _, dentro in grupos.pop(uid, [])+cargas.pop(uid, []):
+            olvidar(dentro)
         atributos.pop(uid, None)
         operado = trabajado.pop(uid, 0.0)
         nonlocal salidas, medidas, tiempo_total
         salidas += 1
-        if series:
-            en_sistema.poner(motor.reloj, generadas-salidas)
+        contar_sistema()
         por_tipo[salida]["salidas"] += 1
         if motor.reloj >= calentamiento:
             medidas += 1
@@ -691,6 +1016,15 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             por_tipo[salida]["tiempo"] += motor.reloj - inicio
             por_tipo[salida]["operacion"] += operado
             tiempo_total += motor.reloj - inicio
+
+    def olvidar(uid):
+        """Pieza que salió del modelo dentro de otra."""
+        if asignados.get(uid):
+            raise ValueError(f"Una pieza salió dentro de un grupo sin liberar {', '.join(asignados[uid])}. Usa FREE antes de GROUP o LOAD.")
+        atributos.pop(uid, None)
+        trabajado.pop(uid, None)
+        for _, _, dentro in grupos.pop(uid, [])+cargas.pop(uid, []):
+            olvidar(dentro)
 
     def transferir(origen, entrada, inicio, uid, ruta):
         destino, (tipo, _, antes, _) = ruta[1], ruta[6]
@@ -707,7 +1041,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 raise ValueError(f"{origen}: faltan instrucciones FREE antes de EXIT para {quedan or valor}.")
         if valor:
             # Aparta el destino, pide el recurso y espera en su lugar hasta que la recojan.
-            if destino != "EXIT":
+            aparta = destino != "EXIT" and uid not in citas
+            if aparta:
                 reservas[destino] += 1
             datos = origen, entrada, inicio, uid
             if asignados.get(uid, {}).get(valor):
@@ -719,7 +1054,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             if concedido:
                 conceder(datos, ruta, valor, 1)
             else:
-                if destino != "EXIT":
+                if aparta:
                     vigilante.apartados[uid] = destino
                 vigilante.bloquear(uid, origen, entrada, motor.reloj, recurso=valor, cantidad=1)
             return
@@ -744,7 +1079,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             sumar_tramos(*recorridos[nombre])
         viajes[origen] += max(0, min(minutos, motor.reloj+demora)-max(calentamiento,motor.reloj))
         if demora or transporte:
-            if destino != "EXIT" and not transporte:
+            if destino != "EXIT" and not transporte and uid not in citas:
                 reservas[destino] += 1
             en_transito += 1
             fin = motor.en(demora, "llegada", (origen, destino, salida, inicio, uid, transporte if transporte and acompanados[nombre][1] else None, final), prioridad=-1)
@@ -757,6 +1092,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             correr(*final, uid)
         if destino == "EXIT":
             salir(salida, inicio, uid)
+        elif uid in citas:
+            acudir(uid, salida, inicio, destino)
         else:
             recibir(destino, salida, inicio, uid)
 
@@ -823,17 +1160,15 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             i, restantes = evento.datos
             a = proyecto.arribos[i]
             _, _, cantidad, frecuencia, logica = fuentes[i]
-            if generadas + cantidad > limite:
-                raise LimiteEventos("Se excedió el límite de entidades.")
+            nuevas = numerar(cantidad)
             generadas += cantidad
-            if series:
-                en_sistema.poner(motor.reloj, generadas-salidas)
+            contar_sistema()
             por_tipo[a["entidad"]]["generadas"] += cantidad
             l = a["locacion"]
-            for uid in range(generadas - cantidad, generadas):
+            for uid in nuevas:
                 if uid % 1024 == 0:
                     comprobar()
-                    if uid > generadas - cantidad:
+                    if uid > nuevas[0]:
                         yield
                 if iniciales:
                     atributos[uid] = list(iniciales)
@@ -857,6 +1192,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 correr(*final, uid)
             if destino == "EXIT":
                 salir(salida, inicio, uid)
+            elif uid in citas:
+                acudir(uid, salida, inicio, destino)
             else:
                 reservas[destino] -= 1
                 recibir(destino, salida, inicio, uid)
@@ -868,6 +1205,15 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         origen, entidad, inicio, uid = datos
         grupo = rutas[entidad, origen]
         tipo = grupo[0][6][0]
+        if not grupo[0][1]:
+            raise ValueError(f"{entidad} en {origen}: terminó su operación y no tiene destino. Agrégale una ruta en Procesos.")
+        if tipo in PEDIDAS:
+            claves = [(tipo, r[1], None if tipo == "LOAD" else r[0]) for r in grupo]
+            for clave, ruta in zip(claves, grupo):
+                esperando.setdefault(clave, OrderedDict())[uid] = datos, ruta
+            for clave in claves:
+                surtir(*clave)
+            return
         if grupo[0][3] is not None:
             azar = motor.flujo(f"ruta:{entidad}:{origen}").random() * 100
             for ruta in grupo:
@@ -890,6 +1236,11 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             if not grupo:
                 sin_ruta[uid] = datos
                 return
+        yield from enviar(datos, grupo)
+
+    def enviar(datos, grupo):
+        """Manda la pieza al primer destino con lugar, o la forma en todos."""
+        origen, entidad, inicio, uid = datos
         for ruta in grupo:
             if ruta[1] == origen or disponible(ruta[1]):
                 transferir(origen, entidad, inicio, uid, ruta)
@@ -900,6 +1251,26 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         for destino in opciones:
             colas[destino][uid] = None
         vigilante.bloquear(uid, origen, entidad, motor.reloj, destinos=opciones)
+
+    def ponerse_al_dia():
+        """Lo que dejó pendiente el último evento: lugares libres, piezas enviadas y condiciones que ya se cumplen."""
+        vistas = -1
+        while desocupadas or por_mandar or hasta and vistas != novedades:
+            while desocupadas:
+                yield from admitir(desocupadas.popleft())
+            while por_mandar:
+                yield from enviar(*por_mandar.popleft())
+            if hasta and vistas != novedades:
+                vistas, negadas = novedades, {}
+                for uid, (datos, pc, condicion) in list(hasta.items()):
+                    # Una condición que no depende de la pieza se calcula una vez por cada cambio.
+                    if not condicion.propia and negadas.get(id(condicion)) == novedades:
+                        continue
+                    if calcular(condicion, "evaluar", f"logica:{datos[1]}:{datos[0]}", uid):
+                        del hasta[uid]
+                        ejecutar(datos, pc)
+                    else:
+                        negadas[id(condicion)] = novedades
 
     for i, (inicio, cantidad, _, frecuencia, _) in enumerate(fuentes):
         por_ciclo = isinstance(frecuencia, Ciclo)
@@ -912,10 +1283,14 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         if getattr(registrar, "live", False):
             yield motor.siguiente.instante
         yield from atender(motor.paso())
+        if desocupadas or por_mandar or hasta:
+            yield from ponerse_al_dia()
         while sin_ruta:  # Lo que acaba de pasar pudo cumplir una condición, y su salida cumplir otra.
             antes = len(sin_ruta)
             for uid in list(sin_ruta):
                 yield from encaminar(sin_ruta.pop(uid))
+            if desocupadas or por_mandar or hasta:
+                yield from ponerse_al_dia()
             if len(sin_ruta) == antes:
                 break
         if vigilante.nuevas:
@@ -931,6 +1306,9 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     if not motor.siguiente and sin_ruta:
         origen, entidad, _, _ = next(iter(sin_ruta.values()))
         raise ValueError(f"{entidad} en {origen}: no se cumple ninguna condición IF y ya nada puede cambiarla. Agrega una ruta ELSE.")
+    if not motor.siguiente and hasta:
+        (lugar, entidad, _, _), _, condicion = next(iter(hasta.values()))
+        raise ValueError(f"{entidad} en {lugar}: WAIT UNTIL {condicion.texto} no se cumple y ya nada puede cambiarla.")
     motor.ejecutar(minutos, atender)  # Solo avanza el reloj hasta el horizonte.
 
     for l in capacidad:
@@ -953,7 +1331,9 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 variables={n: v.informe(minutos) for n, v in zip(proyecto.variables, variables)},
                 entidades=por_tipo, eventos=eventos, generadas=generadas, salidas=salidas,
                 traslados=traslados, minutos_traslado=viajes, en_transito=en_transito, rutas=conteos,
-                externas=generadas-salidas-sum(ocupadas.values())-en_transito, ocupacion_final=ocupadas,
+                creadas=creadas, unidas=unidas,
+                arreglos={n: (d["dimensiones"], v) for (n, d), v in zip(proyecto.arreglos.items(), arreglos)},
+                externas=generadas+creadas-unidas-salidas-sum(ocupadas.values())-en_transito, ocupacion_final=ocupadas,
                 salidas_medidas=medidas, tiempo_medio=tiempo_total/medidas if medidas else None,
                 ocupacion_media=medias, utilizacion={
                     l: medias[l]/c for l, c in capacidad.items() if math.isfinite(c)})
