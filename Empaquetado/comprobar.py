@@ -38,7 +38,7 @@ def diferencias(fuente, empaquetado):
         fallas.append("la revisión no corrió dentro del ejecutable")
     if empaquetado["figuras"] != empaquetado["figuras_esperadas"]:
         fallas.append("faltan figuras")
-    fallas += [f"falta {nombre}" for nombre in ("espanol", "jpeg", "conexion_segura") if not empaquetado[nombre]]
+    fallas += [f"falta {nombre}" for nombre in ("espanol", "jpeg", "logo", "conexion_segura") if not empaquetado[nombre]]
     if empaquetado["manual"]["faltan"]:
         fallas.append("al manual le falta "+", ".join(empaquetado["manual"]["faltan"]))
     if not empaquetado["simulaciones"]:

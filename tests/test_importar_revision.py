@@ -151,12 +151,12 @@ def test_known_figures_exist():
 
 def test_layout_never_overlaps():
     puntos = [(145, 101), (373, 107), (662, 123), (934, 102), (957, 379), (678, 374), (393, 363)]
-    lugares = figuras._escalar(puntos)
+    lugares = [figuras._escalar(puntos)(*p) for p in puntos]
     for i, a in enumerate(lugares):
         assert not any(figuras._chocan(a, b) for b in lugares[:i])
     # Conserva quién está a la izquierda y quién arriba.
     assert sorted(range(7), key=lambda i: lugares[i][0]) == sorted(range(7), key=lambda i: puntos[i][0])
-    assert figuras._escalar([(5, 5), (5, 5)]) is None and figuras._escalar([(5, 5)]) == [[0.0, 0.0]]
+    assert figuras._escalar([(5, 5), (5, 5)]) is None and figuras._escalar([(5, 5)])(5, 5) == [0.0, 0.0]
     libre = figuras._lugar(lugares[0], lugares)
     assert not any(figuras._chocan(libre, b) for b in lugares)
 

@@ -3,11 +3,24 @@ import base64
 import re
 import struct
 
-KINDS = ("Texto", "Rectángulo", "Elipse", "Imagen", "Línea", "Flecha", "Rombo", "Triángulo")
+KINDS = ("Texto", "Rectángulo", "Elipse", "Imagen", "Línea", "Flecha", "Rombo", "Triángulo", "Variable")
 LIMIT = 4_000_000
 
 
-def validate(items):
+def valor(numero):
+    """Un valor corto para el lienzo: hasta dos decimales, sin ceros de más."""
+    if abs(numero) >= 1e12:
+        return f"{numero:.4g}"
+    texto = f"{numero:.2f}".rstrip("0").rstrip(".")
+    return "0" if texto == "-0" else texto
+
+
+def mostradas(items):
+    """Variables que se ven en el lienzo. En ellas, `text` es el nombre de la variable."""
+    return {d["text"] for d in items if d["kind"] == "Variable"}
+
+
+def validate(items, variables=()):
     if type(items) is not list or len(items) > 200:
         raise ValueError("Se admiten hasta 200 decoraciones.")
     total = 0
@@ -25,6 +38,8 @@ def validate(items):
         if d["kind"] != "Imagen":
             if d["png"] or (d["kind"] == "Texto" and not d["text"].strip()):
                 raise ValueError("Escribe un texto.")
+            if d["kind"] == "Variable" and d["text"] not in variables:
+                raise ValueError("Elige una variable que exista. Se crean en Variables y lógica.")
             continue
         total += len(d["png"])
         if total > LIMIT:

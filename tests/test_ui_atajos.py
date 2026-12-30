@@ -82,9 +82,9 @@ def test_delete_layer(window,monkeypatch):
 def test_palette(window,monkeypatch):
     def choose(dlg):
         tiles = dlg.findChildren(QToolButton)
-        assert len(tiles)==8 and all(not b.icon().isNull() for b in tiles)
-        if dlg.findChild(QListWidget):
-            assert dlg.findChild(QListWidget).count()==1
+        assert len(tiles)==9 and all(not b.icon().isNull() for b in tiles)
+        if dlg.findChild(QListWidget,"decorations"):
+            assert dlg.findChild(QListWidget,"decorations").count()==1
             return 0
         next(b for b in tiles if b.text()=="Flecha").click()
         assert len(dlg.findChildren(decor.Stepper))==5

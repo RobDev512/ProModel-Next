@@ -6,10 +6,11 @@ from PySide6.QtGui import QColor, QImage, QImageReader, QPen
 from PySide6.QtWidgets import (QDialog, QFormLayout, QLineEdit, QToolButton, QButtonGroup, QLabel, QHBoxLayout, QVBoxLayout, QListWidget, QListWidgetItem, QListView,
     QFileDialog, QMessageBox, QPushButton, QColorDialog, QGraphicsItem, QDialogButtonBox)
 from ..carpetas import en_carpeta
-from ...models.decoration import KINDS, validate
+from ...models.decoration import KINDS, validate, valor
 from PySide6.QtGui import QPixmap, QPainter, QIcon, QPolygonF
 from PySide6.QtCore import QPointF
 from ..widgets.controls import Stepper
+from ..widgets.gallery import Selector
 
 
 def encode(path):
@@ -63,12 +64,38 @@ def readable(color,background,wanted=4.5):
 
 def text_background(d,items,background):
     """Un texto colocado sobre una imagen conserva el color que eligió la persona."""
-    if d["kind"] != "Texto" or any(o["kind"] == "Imagen" and bounds(o).intersects(bounds(d)) for o in items):
+    if d["kind"] not in ("Texto","Variable") or any(o["kind"] == "Imagen" and bounds(o).intersects(bounds(d)) for o in items):
         return None
     return background
 
 
-def draw(q,d,selected=False,background=None):
+def pixels(q,size,bold=False):
+    font = q.font()
+    font.setPixelSize(max(1,round(size)))
+    font.setBold(bold)
+    q.setFont(font)
+    return q.fontMetrics()
+
+
+def draw_variable(q,r,d,ink,text):
+    """El nombre arriba y el valor grande. Si no caben los dos, solo el valor."""
+    q.drawRoundedRect(r.adjusted(1,1,-1,-1),8,8)
+    q.setPen(ink)
+    inside = r.adjusted(8,4,-8,-4)
+    name = max(9,round(d["size"]*.5))
+    if inside.height() >= name*1.4+d["size"]*1.1:
+        metrics = pixels(q,name)
+        top = QRectF(inside.x(),inside.y(),inside.width(),name*1.4)
+        q.drawText(top,Qt.AlignCenter,metrics.elidedText(d["text"],Qt.ElideRight,int(inside.width())))
+        inside.setTop(top.bottom())
+    size = min(d["size"],inside.height()*.9)
+    width = pixels(q,size,True).horizontalAdvance(text)
+    if width > inside.width():
+        pixels(q,size*inside.width()/width,True)
+    q.drawText(inside,Qt.AlignCenter,text)
+
+
+def draw(q,d,selected=False,background=None,value=None):
     """background es el color del fondo; solo cambia cómo se muestra el texto, no el valor guardado."""
     q.save()
     try:
@@ -94,6 +121,8 @@ def draw(q,d,selected=False,background=None):
             if background:
                 q.setPen(QColor(readable(d["color"],background)))
             q.drawText(r,Qt.AlignCenter | Qt.TextWordWrap,d["text"])
+        elif d["kind"] == "Variable":
+            draw_variable(q,r,d,QColor(readable(d["color"],background)) if background else c,valor(value or 0))
         elif d["kind"] in ("Flecha","Línea"):
             mid = r.height()/2
             q.setPen(QPen(c,3,Qt.SolidLine,Qt.RoundCap,Qt.RoundJoin))
@@ -134,8 +163,10 @@ class LayerItem(QGraphicsItem):
 
     def paint(self,q,*args):
         project = self.page.project
+        data = project.variables.get(self.d["text"]) if project and self.d["kind"] == "Variable" else None
         draw(q,self.d,self.isSelected(),
-             text_background(self.d,project.decoraciones if project else (),self.page.view.colors["background"]))
+             text_background(self.d,project.decoraciones if project else (),self.page.view.colors["background"]),
+             data["inicial"] if data else None)
 
     def itemChange(self,change,value):
         result = super().itemChange(change,value)
@@ -158,7 +189,7 @@ class LayerItem(QGraphicsItem):
             self.page.positions_changed.emit()
 
 
-def thumbnail(d):
+def thumbnail(d,value=None):
     pix = QPixmap(150,76)
     pix.fill(Qt.transparent)
     q = QPainter(pix)
@@ -168,7 +199,7 @@ def thumbnail(d):
         scale = min(132/d["w"],60/d["h"])
         q.translate((150-d["w"]*scale)/2,(76-d["h"]*scale)/2)
         q.scale(scale,scale)
-        draw(q,d)
+        draw(q,d,value=value)
     finally:
         q.end()
     return QIcon(pix)
@@ -186,13 +217,15 @@ def palette(parent,initial,change):
         btn.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
         btn.setStyleSheet("QToolButton{color:#cde3ff;background:#142238;border:1px solid #344861;border-radius:8px;font-size:11px} QToolButton:hover{background:#203c59} QToolButton:checked{background:#214d7b;border-color:#69b4ff}")
         sample = dict(kind=k,w=100,h=52,color="#7dbbff",text="Aa",size=38)
+        if k=="Variable":
+            sample.update(text="Total",size=24)
         if k=="Imagen":
             from ..icons import make_icon
             btn.setIcon(make_icon("gallery","#7dbbff"))
             if btn.icon().isNull():
                 btn.setIcon(parent.style().standardIcon(parent.style().StandardPixmap.SP_FileDialogContentsView))
         else:
-            btn.setIcon(thumbnail(sample))
+            btn.setIcon(thumbnail(sample,12))
         btn.setIconSize(QSize(60,32))
         group.addButton(btn,i)
         btn.setChecked(initial==k)
@@ -216,6 +249,14 @@ def edit(page,index=None,initial="Texto"):
     label = QLineEdit(d["text"])
     label.setMaxLength(160)
     form.addRow("Texto",label)
+    variable = Selector()
+    variable.setAccessibleName("Variable")
+    variable.addItems(page.project.variables)
+    if d["kind"] == "Variable":
+        variable.setCurrentText(d["text"])
+    form.addRow("Variable",variable)
+    missing = QLabel("Este modelo no tiene variables. Créalas en Variables y lógica.")
+    form.addRow(missing)
     spins = {}
     for pair in [(("w","Ancho",24,2400),("h","Alto",24,2400)),
                  (("x","X",-100000,100000),("y","Y",-100000,100000))]:
@@ -256,8 +297,10 @@ def edit(page,index=None,initial="Texto"):
     form.addRow(photo)
     def refresh(value):
         d["kind"] = value
-        for field in (label,spins["size"]):
-            form.setRowVisible(field,value=="Texto")
+        form.setRowVisible(label,value=="Texto")
+        form.setRowVisible(variable,value=="Variable" and variable.count()>0)
+        form.setRowVisible(missing,value=="Variable" and not variable.count())
+        form.setRowVisible(spins["size"],value in ("Texto","Variable"))
         form.setRowVisible(color,value!="Imagen")
         form.setRowVisible(photo,value=="Imagen")
         dlg.adjustSize()
@@ -274,7 +317,8 @@ def edit(page,index=None,initial="Texto"):
     def save():
         for spin in spins.values():
             spin.commit_text()
-        data = dict(d,kind=d["kind"],color=color.text().strip().lower(),text=label.text().strip(),
+        text = variable.currentText() if d["kind"]=="Variable" else label.text().strip()
+        data = dict(d,kind=d["kind"],color=color.text().strip().lower(),text=text,
                     **{k:s.value() for k,s in spins.items()})
         if data["kind"] != "Imagen":
             data["png"] = ""
@@ -287,7 +331,7 @@ def edit(page,index=None,initial="Texto"):
         else:
             result[index] = data
         try:
-            validate(result)
+            validate(result,page.project.variables)
         except ValueError as error:
             QMessageBox.warning(dlg,"Decoración",str(error))
             return
@@ -322,6 +366,7 @@ def manage(page):
     layout.addLayout(palette(dlg,None,lambda kind: dlg.done(1000+KINDS.index(kind))))
     layout.addWidget(QLabel("En el lienzo   ·   Selecciona una miniatura para editar"))
     grid = QListWidget()
+    grid.setObjectName("decorations")
     grid.setStyleSheet("""
         QListWidget {background:#0e182b; color:#d7e7fc; border:1px solid #324761;
                      border-radius:10px; padding:5px; outline:0;}
@@ -338,11 +383,11 @@ def manage(page):
     grid.setMinimumHeight(245)
     grid.setWordWrap(False)
     for i,d in enumerate(page.project.decoraciones,1):
-        name = d["text"] if d["kind"]=="Texto" else d["kind"]
+        name = d["text"] if d["kind"] in ("Texto","Variable") else d["kind"]
         preview = d
         if d["kind"] == "Texto":
             preview = dict(d,w=145,h=68,size=16,text=d["text"][:35])
-        item = QListWidgetItem(thumbnail(preview),f"{i} · {name[:16]}")
+        item = QListWidgetItem(thumbnail(preview,page.project.variables.get(d["text"],{}).get("inicial")),f"{i} · {name[:16]}")
         item.setToolTip(f'{name}   ({d["x"]}, {d["y"]})')
         grid.addItem(item)
     layout.addWidget(grid)

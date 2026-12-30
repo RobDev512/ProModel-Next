@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 
 from . import carpetas
 from .carpetas import en_carpeta
-from .. import APP_NAME, APP_VERSION, APP_STATUS
+from .. import APP_NAME, APP_VERSION
 from ..models.project import Project
 from ..io.project_file import save_project, load_project
 from ..io.exportar_mod import exportar
@@ -46,7 +46,6 @@ from .widgets.window_chrome import (
 )
 from .. import avisos
 from ..io import versiones
-from ..io.versiones import REPOSITORIO
 from ..io.recuperacion import Copia, abrir, descartar, pendientes
 from .pages.project_pages import OverviewPage, TablePage, titulo
 from .pages.workspace_page import WorkspacePage
@@ -1464,16 +1463,7 @@ class MainWindow(FramelessMainWindow):
                 self.update_window_state()
 
     def show_about(self):
-
-        QMessageBox.about(
-            self,
-            f"Acerca de {APP_NAME}",
-            f"{APP_NAME}\n"
-            f"Versión: {APP_VERSION}\n"
-            f"Estado: {APP_STATUS}\n\n"
-            "Simulador independiente de eventos discretos.\n"
-            "Proyecto personal desarrollado en Python y PySide6.\n\n"
-            "Copyright © 2026 Robert (RobDev512).\n"
-            "Software libre con licencia GPLv3, sin ninguna garantía.\n"
-            f"Código y licencia: github.com/{REPOSITORIO}",
-        )
+        from .about import About
+        dialog = About(self, self.theme_mode)
+        dialog.exec()
+        dialog.deleteLater()

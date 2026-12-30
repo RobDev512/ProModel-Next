@@ -49,6 +49,11 @@ ProModel:
 - La cantidad por arribo admite una expresión, y hay funciones para preguntar por capacidad, recursos y costo: CAP, FREECAP, UNITS, FREEUNITS, RESQTY, GETCOST y GROUPQTY.
 - DO se puede cerrar también con WHILE. Varias rutas IF pueden llevar a la misma locación.
 
+Imagen:
+
+- Variables en el lienzo: Decorar › Variable muestra el valor de una variable durante toda la animación. Se importan y se exportan las que ProModel tiene en su diseño.
+- Acerca de tiene el logo en grande, girando en 3D a sesenta cuadros por segundo, y un enlace al código. El modelo se hizo en Blender; la app solo reproduce la animación.
+
 El archivo .pmnext pasa al esquema 21. Los modelos anteriores se abren y dan los mismos resultados.
 
 Correcciones:

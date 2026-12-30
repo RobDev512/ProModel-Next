@@ -122,4 +122,5 @@ Pasos manuales:
 - ProModel pierde las llegadas que no caben; aquí esperan afuera.
 - Beta, Poisson y otras distribuciones sin equivalente se deben cambiar a mano.
 - El tamaño normal de una locación es el mínimo. Los arribos y EXIT no cambian de tamaño.
-- No se exportan turnos, escenarios ni lo agregado con Decorar.
+- No se exportan turnos, escenarios ni lo agregado con Decorar, salvo las variables. ProModel muestra solo el valor, sin el nombre, y cada variable en un solo lugar.
+- Una variable importada entra con el tamaño y el color de esta app, cerca de donde estaba y sin tapar locaciones.

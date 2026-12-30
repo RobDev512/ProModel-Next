@@ -224,7 +224,7 @@ class Project:
             if not isinstance(clave, str) or not re.fullmatch("[a-z][a-z0-9_]{0,63}", clave):
                 raise ValueError("Clave de figura inválida")
         from .decoration import validate as validate_decor
-        validate_decor(self.decoraciones)
+        validate_decor(self.decoraciones, self.variables)
         self.validar_posiciones()
 
     def validar_posiciones(self):

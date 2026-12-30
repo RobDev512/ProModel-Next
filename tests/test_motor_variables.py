@@ -237,6 +237,7 @@ def test_schema(model, tmp_path):
         Project.from_dict(data)
     old = data["proyecto"]
     del old["variables"], old["atributos"]
+    old["decoraciones"] = []  # Un archivo de entonces no podía mostrar variables.
     assert Project.from_dict(data).variables == {}
     model.variables["Kilos"]["inicial"] = math.nan
     with pytest.raises(ValueError):

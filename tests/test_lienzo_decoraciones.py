@@ -15,6 +15,8 @@ def sample(kind="Texto"):
 def test_portable(window,tmp_path,kind):
     p = window.project
     d = sample(kind)
+    if kind=="Variable":
+        p.variables["Inspección"] = dict(tipo="Entera",inicial=0)
     if kind=="Imagen":
         path = tmp_path/"logo.png"
         image = QImage(1200,600,QImage.Format_ARGB32)

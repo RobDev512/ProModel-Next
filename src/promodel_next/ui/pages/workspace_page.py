@@ -42,7 +42,7 @@ from ..widgets.gallery import Symbols, Gallery, Selector, symbol, MIME, FIGURES,
 from PySide6.QtCore import QEvent, QSize, QMimeData
 from ..textos import contar
 from ...models.graphics import (TOOLS, place, item_at, hit_box, on_region_border,
-    LABEL_TEXT_LIMIT, item_extent, resize, card_size, resized_card, figure_center, figure_scale)
+    LABEL_TEXT_LIMIT, item_extent, normal_place, resize, card_size, resized_card, figure_center, figure_scale)
 from copy import deepcopy
 from ..icons import make_icon
 from ..theme import PALETTES
@@ -1981,8 +1981,7 @@ class WorkspacePage(QWidget):
                 or "No determinada"
             )
 
-            x = 250 + (index % 3) * 260
-            y = 100 + (index // 3) * 160
+            x, y = normal_place(index)
 
             node = self.add_node(
                 ("location", index),
@@ -2023,8 +2022,7 @@ class WorkspacePage(QWidget):
                 "EXIT",
                 "Fin del recorrido",
                 "exit",
-                250 + (index % 3) * 260,
-                100 + (index // 3) * 160,
+                *normal_place(index),
             )
 
         # ==========================================

@@ -524,6 +524,12 @@ Esto cambia el bloque completo. Para mover o ajustar la figura que está dentro 
 
 También puedes colocar contadores, medidores, etiquetas y puntos de entidad dentro de cada locación. **Decorar** añade textos, formas o imágenes, que no afectan la simulación.
 
+### Variables en el lienzo
+
+En **Decorar**, elige **Variable** y después la que quieras ver. En el lienzo aparece con su nombre y su valor inicial. Durante la animación muestra el valor que tiene en cada momento, también si avanzas, retrocedes o cambias de réplica.
+
+Se mueve, se agranda y cambia de color como un texto. Con la vista **Esquemático** no se muestra. Para verlo funcionando, abre [PiezasConPeso](ejemplo:PiezasConPeso).
+
 <!-- id: archivos -->
 ## Guardar, recuperar y actualizar
 
@@ -549,7 +555,7 @@ Buscar versiones nuevas es lo único que usa internet. La app pregunta a GitHub 
 | Arreglos, macros, subrutinas, distribuciones de usuario y ciclos de arribo | Sí | Sí |
 | Costos, fallas por reloj y por uso, y turnos | Sí | Sí |
 | Transportadores y medidas de las entidades | Sí | No los escribe |
-| Duración, réplicas, reloj, posiciones y figuras | Sí | No los escribe |
+| Duración, réplicas, reloj, posiciones, figuras y variables que se ven en el diseño | Sí | No los escribe |
 
 - Si tu modelo usa turnos, deja su archivo `.pmcal` o `.sft` en la misma carpeta.
 - Si un `.mod` no se puede leer, expórtalo desde ProModel con **Archivo › Imprimir Texto › A un archivo de Texto** y abre ese `.txt`. Si tiene el mismo nombre y está en la misma carpeta, la app lo usa sola.
@@ -579,7 +585,7 @@ Al terminar, la app muestra lo que cambia. Lo más común:
 - ProModel **abre y simula** el archivo, pero **no deja editarlo**: solo permite cambiar los que guardó él mismo. Haz los cambios aquí y vuelve a exportar.
 - Los nombres van sin espacios ni acentos.
 - ProModel pierde las llegadas que no caben en la primera locación. Aquí esperan afuera. Con capacidad `INF` los dos dan lo mismo.
-- Los turnos, los escenarios y lo que agregaste con **Decorar** no se exportan.
+- Los turnos, los escenarios y lo que agregaste con **Decorar** no se exportan. Las variables del lienzo sí, cada una en un solo lugar.
 - La versión de estudiantes abre hasta 20 locaciones, 8 tipos de entidad, 8 tipos de recurso y 5 atributos.
 
 <!-- id: problemas -->

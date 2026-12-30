@@ -16,6 +16,7 @@ datos = [
     (str(paquete / "ayuda" / "img" / "*.png"), "src/promodel_next/ayuda/img"),
     *((str(paquete / "ayuda" / "ejemplos" / f"{nombre}.pmnext"), "src/promodel_next/ayuda/ejemplos") for nombre in ejemplos),
     (str(paquete / "ui" / "figures" / "*.svg"), "src/promodel_next/ui/figures"),
+    (str(paquete / "ui" / "figures" / "logo_*.webp"), "src/promodel_next/ui/figures"),
     (str(raiz_proyecto / "Empaquetado" / "AvisosTerceros"), "AvisosTerceros"),
 ]
 

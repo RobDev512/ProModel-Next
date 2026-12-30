@@ -65,6 +65,7 @@ mod_parser.py y texto.py entregan las mismas tablas; tablas.py y catalogos.py la
 
 ### Interfaz
 
+- Una decoración de tipo Variable guarda el nombre de la variable en `text`. El motor registra solo las que se ven, y la animación busca su valor por tiempo.
 - La ventana es propia: el alto mínimo es 800, y solo baja en pantallas sin ese espacio.
 - Una acción de menú que necesita un modelo abierto se agrega a MainWindow.model_actions.
 - Los cuadros de abrir y guardar usan en_carpeta(), de ui/carpetas.py.

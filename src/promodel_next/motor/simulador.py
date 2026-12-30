@@ -17,6 +17,7 @@ from .paros import Paros
 from .series import Serie
 from ..models import ciclos
 from ..models import cintas as bandas
+from ..models.decoration import mostradas
 from .cintas import Cinta
 from .expresiones import Contexto, ErrorEvaluacion, ErrorExpresion, Expresion, Lector, Simbolos, Variable, casilla
 from .piezas import MAX_PIEZAS, PEDIDAS, TRANSFORMAN, cambios, cantidad, comprobar_pedidas, transformacion
@@ -544,6 +545,9 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     tiempo_total = 0.0
 
     variables = [Variable(d, calentamiento) for d in proyecto.variables.values()]
+    # Solo se registran las variables que se ven en el lienzo.
+    vistas = mostradas(proyecto.decoraciones) if hasattr(registrar, "variable") else ()
+    visibles = {i: n for i, n in enumerate(proyecto.variables) if n in vistas}
     iniciales = [d["inicial"] for d in proyecto.atributos.values()]+[0]*(simbolos.locales[0]-simbolos.propios)
     atributos = {}
     trabajado = {}  # Minutos en operación de cada pieza, sin esperas ni bloqueos.
@@ -621,6 +625,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             variables[indice].poner(motor.reloj, valor)
             if series:
                 valores[indice].poner(motor.reloj, valor)
+            if indice in visibles:
+                registrar.variable(motor.reloj, visibles[indice], valor)
         else:
             contexto.atributos[indice] = valor
     contexto.asignar = poner

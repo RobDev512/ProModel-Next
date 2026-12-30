@@ -53,7 +53,7 @@ def test_auto_both_views(window,monkeypatch):
     ([],0,(0,0)), ([12,12],0,(12,12)), ([50,61],0,(50,61)), ([50,61],1,(50,480))])
 def test_limits(times,travel,expected):
     job=SimpleNamespace(adaptive=True,minutes=480,rows=[{"en_transito":travel}],
-                        traces=[SimpleNamespace(moves=[(t,) for t in times])])
+                        traces=[SimpleNamespace(moves=[(t,) for t in times],values={})])
     w=Activity(job,0)
     assert (w.start,w.end)==expected
     assert w.ratio(w.end)==1

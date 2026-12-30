@@ -16,6 +16,7 @@ PARECIDAS = dict(enumerate((
 
 SEPARACION = 64
 ANCHO, ALTO = card_size(None)
+CONTADOR = 140, 56  # Tamaño con que entra una variable.
 
 
 def _chocan(a, b, dx=0, dy=0):
@@ -23,7 +24,7 @@ def _chocan(a, b, dx=0, dy=0):
 
 
 def _escalar(puntos):
-    """Conserva la distribución y la agranda lo justo para que quepan las tarjetas."""
+    """Función que conserva la distribución y la agranda lo justo para que quepan las tarjetas, o None."""
     escala = 1.0
     for i, a in enumerate(puntos):
         for b in puntos[:i]:
@@ -34,7 +35,7 @@ def _escalar(puntos):
     if escala > 12:
         return None  # Casi encimadas en ProModel: se usa el acomodo normal.
     x0, y0 = min(p[0] for p in puntos), min(p[1] for p in puntos)
-    return [[float(round((x-x0)*escala)), float(round((y-y0)*escala))] for x, y in puntos]
+    return lambda x, y: [float(round((x-x0)*escala)), float(round((y-y0)*escala))]
 
 
 def _lugar(cerca, ocupados):
@@ -48,7 +49,22 @@ def _lugar(cerca, ocupados):
     return [cerca[0], cerca[1]-40*paso_y]
 
 
-def aplicar(project, data):
+def _contadores(project, contadores, llevar, ocupados):
+    """Las variables que ProModel muestra en su diseño, cerca de donde estaban y sin tapar nada."""
+    puestos = []
+    for i, (nombre, x, y) in enumerate(contadores):
+        if nombre not in project.variables:
+            continue
+        x, y = llevar(x, y) if llevar else (i*(CONTADOR[0]+20.), -200.)
+        while (any(x < ox+ANCHO+10 and ox < x+CONTADOR[0]+10 and y < oy+ALTO+10 and oy < y+CONTADOR[1]+10 for ox, oy in ocupados)
+               or any(abs(x-ox) < CONTADOR[0]+10 and abs(y-oy) < CONTADOR[1]+10 for ox, oy in puestos)):
+            y += 10
+        puestos.append((x, y))
+        project.decoraciones.append(dict(kind="Variable", text=nombre, x=round(x), y=round(y), w=CONTADOR[0], h=CONTADOR[1],
+                                         color="#fbbf24", size=22, png=""))
+
+
+def aplicar(project, data, contadores=()):
     """Completa figuras y posiciones de un proyecto recién leído. Devuelve cuántas figuras no se conocen."""
     estandar = data["biblioteca"].casefold() == BIBLIOTECA
     perdidas = 0
@@ -61,8 +77,10 @@ def aplicar(project, data):
                 perdidas += 1
     puntos = [l["posicion"] for l in data["locaciones"]]
     conocidos = [p for p in puntos if p]
-    lugares = _escalar(conocidos) if conocidos and 2*len(conocidos) >= len(puntos) else None
-    if lugares:
+    llevar = _escalar(conocidos) if conocidos and 2*len(conocidos) >= len(puntos) else None
+    ocupados = []
+    if llevar:
+        lugares = [llevar(*p) for p in conocidos]
         # Una locación sin dibujo reconocido queda junto a la anterior.
         propios = iter(lugares)
         completos = [next(propios) if p else None for p in puntos]
@@ -84,4 +102,6 @@ def aplicar(project, data):
         salidas = [f["locacion"] for f in project.procesos if f["destino"].upper() == "EXIT"]
         if salidas:
             posiciones["exit:0"] = _lugar(por_nombre[salidas[-1]], ocupados)
+            ocupados.append(posiciones["exit:0"])
+    _contadores(project, contadores, llevar, ocupados)
     return perdidas

@@ -39,8 +39,8 @@ Se hace por bloques. Se publica cuando estén todos.
    - [x] Importar todo lo anterior y las fallas por uso.
    - [x] Exportar a MOD y comprobarlo en ProModel 2016. Lo abre y lo simula; editarlo allá no es posible, porque solo deja cambiar lo que guardó él.
 7. Imagen
-   - [ ] Variables en el lienzo durante la animación.
-   - [ ] Acerca de con el logo centrado, más grande y girando en 3D, modelado en Blender.
+   - [x] Variables en el lienzo durante la animación.
+   - [x] Acerca de con el logo centrado, más grande y girando en 3D, modelado en Blender.
 
 ### v1.2.0 · Comparar mejor · enero de 2027
 

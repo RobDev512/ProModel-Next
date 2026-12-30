@@ -61,6 +61,11 @@ NORMALIZED = 10000
 # Tamaño de la tarjeta y recuadro de la figura
 # --------------------------------------------------
 
+def normal_place(index):
+    """Lugar en el lienzo de la locación número index si nadie la ha movido. EXIT va después de la última."""
+    return 250+(index % 3)*260, 100+(index//3)*160
+
+
 def card_size(spec):
     """Tamaño (ancho, alto) de la tarjeta de una locación según su diseño."""
     size = (spec or {}).get("tamano")

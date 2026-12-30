@@ -5,13 +5,14 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QCoreApplication
-from PySide6.QtGui import QImage
+from PySide6.QtGui import QImage, QMovie
 from PySide6.QtNetwork import QSslSocket
 
 from . import APP_VERSION
 from .io import manual
 from .io.project_file import load_project
 from .motor.simulador import simular
+from .ui.about import animacion
 from .ui.main_window import MainWindow
 from .ui.manual import imagen
 from .ui.widgets.gallery import GROUPS, ROOT
@@ -63,6 +64,7 @@ def revisar(modelos):
         "manual": revisar_manual(),
         "espanol": QCoreApplication.translate("QPlatformTheme", "Discard") == "Descartar",
         "jpeg": bool(lee_jpeg()),
+        "logo": all(QMovie(str(animacion(tema))).frameCount() > 1 for tema in ("dark", "light")),
         "conexion_segura": QSslSocket.supportsSsl(),
         "simulaciones": {Path(m).name: simulacion(m) for m in modelos},
     }

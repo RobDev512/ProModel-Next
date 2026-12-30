@@ -229,6 +229,7 @@ def parse(data):
         locaciones=locations, arribos=arrivals, procesos=read_processes(m['procesos'], entities, raw),
         redes=paths, interfaces=interfaces, puntos_redes=points, recursos=read_resources(m['recursos'], m['redes']),
         variables=[(v['nombre'], KINDS.get(v['tipo'], 'desconocido'), v['inicial']) for v in m['variables']],
+        contadores=[(v['nombre'], *place(v['grafico'])) for v in m['variables'] if v['hay'] and place(v['grafico'])],
         atributos=[(a['nombre'], KINDS.get(a['tipo'], 'desconocido'), 'Entidad' if a['clase'] == 1 else 'Locación') for a in m['atributos']],
         arreglos=[(a['nombre'], [d['n'] for d in a['dimensiones']], KINDS.get(a['tipo'], 'desconocido')) for a in m['arreglos']],
         macros=[(a['nombre'], joined(a['texto'])) for a in m['macros']],

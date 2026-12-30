@@ -7,6 +7,7 @@ import math
 import re
 
 from . import escenarios
+from .decoration import mostradas
 
 TIPOS = ("Entera", "Real")
 UNIDADES = ("d dia día días dias s seg segundo segundos m min minuto minutos h hr hora horas").split()
@@ -97,7 +98,10 @@ def _cita(texto, nombre):
 
 def usos(proyecto, nombre):
     """Lugares del modelo que citan el nombre, en palabras."""
-    return list(dict.fromkeys(lugar for lugar, registro, clave in textos(proyecto) if _cita(registro[clave], nombre)))
+    lugares = [lugar for lugar, registro, clave in textos(proyecto) if _cita(registro[clave], nombre)]
+    if nombre in mostradas(proyecto.decoraciones):
+        lugares.append("Decoración del lienzo")
+    return list(dict.fromkeys(lugares))
 
 
 def sustituir(proyecto, anterior, nombre):
@@ -150,6 +154,9 @@ def guardar(proyecto, clase, anterior, nombre, dato):
             nuevo = {nombre if k == anterior else k: v for k, v in catalogo.items()}
         if clase == "variables":
             escenarios.renombrar(proyecto, clase, anterior, nombre)
+            for d in proyecto.decoraciones:
+                if d["kind"] == "Variable" and d["text"] == anterior:
+                    d["text"] = nombre
     setattr(proyecto, clase, nuevo)
     escenarios.limpiar(proyecto)
 

@@ -1,6 +1,6 @@
 {
     "formato": "promodel-next",
-    "version_esquema": 12,
+    "version_esquema": 21,
     "proyecto": {
         "nombre": "Piezas con peso · Variables y atributos",
         "descripcion": "Cada pieza llega con un Peso propio y la prensa tarda 0.8 minutos por kilo. Las variables cuentan las piezas y los kilos procesados.",
@@ -100,6 +100,64 @@
                 "inicial": 0
             }
         },
-        "decoraciones": []
+        "decoraciones": [
+            {
+                "kind": "Variable",
+                "text": "En_sistema",
+                "x": 250,
+                "y": -10,
+                "w": 150,
+                "h": 64,
+                "color": "#fbbf24",
+                "size": 26,
+                "png": ""
+            },
+            {
+                "kind": "Variable",
+                "text": "Terminadas",
+                "x": 430,
+                "y": -10,
+                "w": 150,
+                "h": 64,
+                "color": "#fbbf24",
+                "size": 26,
+                "png": ""
+            },
+            {
+                "kind": "Variable",
+                "text": "Kilos",
+                "x": 610,
+                "y": -10,
+                "w": 150,
+                "h": 64,
+                "color": "#fbbf24",
+                "size": 26,
+                "png": ""
+            }
+        ],
+        "redes": {},
+        "moviles": {},
+        "turnos": {},
+        "disponibilidad": {
+            "inicio": [
+                0,
+                480
+            ],
+            "locaciones": {},
+            "recursos": {}
+        },
+        "escenarios": {
+            "parametros": [],
+            "casos": {}
+        },
+        "ciclos": {},
+        "precision_reloj": "",
+        "arreglos": {},
+        "subrutinas": {},
+        "macros": {},
+        "distribuciones": {},
+        "transportadores": {},
+        "medidas": {},
+        "costos_recursos": {}
     }
 }

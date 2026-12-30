@@ -66,6 +66,7 @@ class Activity:
                 self.end = max([self.end]+[a[0][-1] for a in job.traces[index].states.values()])
                 if any(g["ocupadas"] for g in job.rows[index]["recursos"].values()):
                     self.end = job.minutes
+            self.end = max([self.end]+[times[-1] for times, _ in job.traces[index].values.values()])
             if job.rows[index]["en_transito"]:
                 self.end = job.minutes
             self.seconds = min(60., max(2., len(moves)*.45))
@@ -97,6 +98,7 @@ class Trace:
         self.stops = {}  # (clase, nombre): tiempos y estado, ver motor/paros.py
         self.units = {}  # (recurso, unidad): tiempos, x, y, pieza + 1 que lleva desde ese instante
         self.belts = {}  # transportador: ver Track
+        self.values = {}  # variable del lienzo: tiempos y valores
 
     def cinta(self, t, nombre, uid, estado):
         """Una pieza empezó a avanzar, o la banda se detuvo o siguió."""
@@ -116,6 +118,19 @@ class Trace:
         times, values = self.stops.get((clase, nombre), ((), ()))
         i = bisect_right(times, t)-1
         return values[i] if i >= 0 else 0
+
+    def variable(self, t, nombre, valor):
+        times, values = self.values.setdefault(nombre, (array("d"), array("d")))
+        if times and times[-1] == t:
+            values[-1] = valor
+        else:
+            times.append(t)
+            values.append(valor)
+
+    def valor(self, nombre, t, inicial):
+        times, values = self.values.get(nombre, ((), ()))
+        i = bisect_right(times, t)-1
+        return values[i] if i >= 0 else inicial
 
     def movil(self, nombre, unidad, t, x, y, pieza):
         times, xs, ys, load = self.units.setdefault((nombre, unidad), (array("d"), array("d"), array("d"), array("Q")))
@@ -228,6 +243,7 @@ class Stage(QWidget):
             self.bounds = self.bounds.united(rect)
         from .decor import bounds
         self.decorations = p.decoraciones
+        self.initial = {n: d["inicial"] for n, d in p.variables.items()}
         for d in self.decorations:
             self.bounds = self.bounds.united(bounds(d))
         from .road import extent
@@ -488,7 +504,8 @@ class Stage(QWidget):
             for d in self.decorations:
                 q.save()
                 q.translate(d["x"],d["y"])
-                draw(q,d,background=text_background(d,self.decorations,"#0c1627"))
+                value = self.trace.valor(d["text"], self.clock(), self.initial[d["text"]]) if d["kind"] == "Variable" else None
+                draw(q,d,background=text_background(d,self.decorations,"#0c1627"),value=value)
                 q.restore()
         for red in self.networks.values():
             draw_network(q, red, self.places, DARK)

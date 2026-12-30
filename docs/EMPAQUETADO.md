@@ -16,6 +16,7 @@ La estructura es la misma de TecNet Finder.
 - Empaquetado/AvisosTerceros: licencias que acompañan al programa.
 - Empaquetado/avisos.py: reúne los avisos de Qt y de Python desde su código fuente.
 - Empaquetado/capturas_manual.py: capturas y PDF del manual.
+- Empaquetado/logo3d.py: modelo del logo para Blender y su animación. Solo se repite si cambia el logo. El instalador no lo incluye.
 - Empaquetado/comprobar.py: comparación con el código fuente.
 
 Al cambiar la versión se cambian también version_info.txt y ProModelNext.iss. Una prueba lo vigila.

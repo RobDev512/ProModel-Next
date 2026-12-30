@@ -144,7 +144,7 @@ class ResizeFrame:
         corner = anchored(rect, side, w, h)
         item.prepareGeometryChange()
         item.d.update(w=w, h=h, x=limit(round(corner.x()), -100000, 100000), y=limit(round(corner.y()), -100000, 100000))
-        if base["kind"] == "Texto" and all(side):
+        if base["kind"] in ("Texto", "Variable") and all(side):
             # Desde una esquina la letra acompaña al recuadro; desde un lado solo cambia el espacio.
             item.d["size"] = limit(round(base["size"]*min(w/base["w"], h/base["h"])), 9, 96)
         item.setPos(item.d["x"], item.d["y"])

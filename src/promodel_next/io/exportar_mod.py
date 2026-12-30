@@ -10,7 +10,7 @@ import math
 import re
 
 from ..models import ciclos, logica, movimientos
-from ..models.graphics import card_size
+from ..models.graphics import card_size, normal_place
 from ..motor.simulador import validar
 from . import formato_mod as mod
 from .importers.catalogos import corto
@@ -38,6 +38,7 @@ BIBLIOTECA = r"C:\Program Files (x86)\ProModel Corporation\ProModel\9.3\Graphics
 LETRA = bytes.fromhex("f0ffffff00000000000000000000000090010000000000000302012241"
                       "7269616c").ljust(60, b"\0")  # Arial de 16 puntos.
 ESCALA, MARGEN, PIES = .5, 60, 7  # Un pie son 7 puntos en el lienzo de ProModel.
+COLOR_CONTADOR = bytes.fromhex("ffff000006000000ff00000000000104")  # Amarillo sobre negro, seis cifras.
 VERDE = bytes.fromhex("8080800000000000140000")
 
 
@@ -185,13 +186,24 @@ class Exportador:
         """Esquina de cada locación en el lienzo de ProModel."""
         p, claves = self.p, []
         for i in range(len(p.locaciones)):
-            claves.append(p.posiciones_graficas.get(p.clave_grafica("location", i)) or [(i % 5)*320, (i//5)*260])
+            claves.append(p.posiciones_graficas.get(p.clave_grafica("location", i)) or normal_place(i))
         nodos = [n for r in p.redes.values() for n in r["nodos"].values()]
-        x0, y0 = min(c[0] for c in claves+nodos), min(c[1] for c in claves+nodos)
+        # ProModel muestra cada variable en un solo lugar.
+        self.contadores = {d["text"]: d for d in reversed(p.decoraciones) if d["kind"] == "Variable"}
+        puntos = claves+nodos+[(d["x"], d["y"]) for d in self.contadores.values()]
+        x0, y0 = min(c[0] for c in puntos), min(c[1] for c in puntos)
         self.mover = lambda x, y: (round((x-x0)*ESCALA)+MARGEN, round((y-y0)*ESCALA)+MARGEN)
         ancho, alto = card_size(None)
         self.ancho, self.alto = round(ancho*ESCALA), round(alto*ESCALA)
         return [self.mover(*c) for c in claves]
+
+    def contador(self, nombre):
+        d = self.contadores.get(nombre)
+        if d is None:
+            return {}
+        x, y = self.mover(d["x"], d["y"])
+        return dict(hay=1, grafico=dict(tipo=mod.CONTADOR, fuente=LETRA, color=COLOR_CONTADOR, x=x, y=y, x2=x+round(d["w"]*ESCALA),
+                                        y2=y+round(d["h"]*ESCALA), fin=bytes(3)))
 
     def figura(self, identidad, normal):
         return FIGURAS.get(self.p.figuras.get(identidad), normal)
@@ -366,7 +378,7 @@ class Exportador:
             subrutinas=[dict(nombre=self.nombre("subrutinas", n), logica=self.instrucciones(d["texto"]),
                              parametros=[dict(nombre=a, tipo=numero[b]) for a, b in d["parametros"]],
                              tipo=4 if re.search(r"(?i)(?<!\w)RETURN(?!\w)", d["texto"]) else 0) for n, d in p.subrutinas.items()],
-            variables=[dict(nombre=self.nombre("variables", n), inicial=str(corto(d["inicial"])), tipo=numero[d["tipo"]], estadistica=3) for n, d in p.variables.items()],
+            variables=[dict(nombre=self.nombre("variables", n), inicial=str(corto(d["inicial"])), tipo=numero[d["tipo"]], estadistica=3, **self.contador(n)) for n, d in p.variables.items()],
             atributos=[dict(nombre=self.nombre("atributos", n), clase=1, tipo=numero[d["tipo"]]) for n, d in p.atributos.items()],
             distribuciones=[dict(nombre=self.nombre("distribuciones", n), acumulada=int(d["acumulada"]), tipo=1 if d["tipo"] == "Discreta" else 2,
                                  filas=[dict(a=str(corto(a)), b=str(corto(b))) for a, b in d["puntos"]]) for n, d in p.distribuciones.items()],
@@ -397,7 +409,7 @@ class Exportador:
             self.aviso("Los turnos no se exportan. Créalos en ProModel con su editor de turnos y asígnalos allá.")
         if p.escenarios["casos"]:
             self.aviso("Los escenarios no se exportan.")
-        if p.decoraciones:
+        if any(d["kind"] != "Variable" for d in p.decoraciones):
             self.aviso("Las figuras y textos de Decorar no se exportan.")
         finitas = {l["nombre"] for l in p.locaciones if l["capacidad"].strip().upper() != "INF"}
         justas = sorted({a["locacion"] for a in p.arribos} & finitas)

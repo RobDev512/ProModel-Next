@@ -170,7 +170,7 @@ def importar_mod(path):
             project.disponibilidad["inicio"] = horario["inicio"]
 
         project.precision_reloj = data["reloj"]
-        perdidas = aplicar_figuras(project, data)
+        perdidas = aplicar_figuras(project, data, [(traslado.cambios.get(n, n), *lugar) for n, *lugar in data["contadores"]])
         if perdidas:
             project.descripcion += f" {SIN_FIGURA}{data['biblioteca']} ({perdidas})."
         if data["replicas"].isdecimal() and int(data["replicas"]) > 1:
