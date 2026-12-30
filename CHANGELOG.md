@@ -8,6 +8,10 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-30
+
+Lo que faltaba de ProModel. Ver [notas de la versión](docs/versions/v1.1.0.md).
+
 Avisos y ventana:
 
 - Al abrir la app, una franja avisa si hay una versión nueva. Se puede omitir esa versión o desactivar el aviso en Ayuda. La app pregunta como máximo una vez por hora y, si no hay conexión, no muestra nada.

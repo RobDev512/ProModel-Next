@@ -14,11 +14,11 @@ No hay alphas ni betas. Una actualización se publica cuando está completa, pas
 
 ## De la 1.1 a la 2.0
 
-Las fechas son orientativas. La 1.1 completa lo que faltaba de ProModel. De la 1.2 en adelante son ideas nuevas: cerca de una actualización al mes y, si algo no está listo, pasa a la siguiente.
+Las fechas son orientativas. La 1.1 completó lo que faltaba de ProModel. De la 1.2 en adelante son ideas nuevas: cerca de una actualización al mes y, si algo no está listo, pasa a la siguiente.
 
-### v1.1.0 · Todo lo que faltaba de ProModel · diciembre de 2026
+### v1.1.0 · Todo lo que faltaba de ProModel · 30 de diciembre de 2026
 
-Se hace por bloques. Se publica cuando estén todos.
+Terminada. Se hizo por bloques.
 
 1. Avisos y ventana
    - [x] Al abrir la app, avisar si hay una versión nueva, sin interrumpir. Se puede desactivar.

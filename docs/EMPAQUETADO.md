@@ -60,4 +60,4 @@ Comprobado el 24 de diciembre de 2026.
 
 - No está firmado: Windows puede mostrar un aviso de SmartScreen y un antivirus puede retenerlo.
 - Comparte preferencias, recientes y copias de recuperación con la versión que se abre desde Python.
-- La actualización desde Ayuda necesita un release público; se prueba con beta.2.
+- La actualización desde Ayuda necesita un release público: se prueba desde la versión anterior al publicar la nueva.

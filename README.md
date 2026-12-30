@@ -7,10 +7,11 @@ Simulador de eventos discretos para Windows: filas, máquinas, operarios, montac
 ## Qué puedes hacer
 
 - Construir el modelo en un lienzo o en tablas, con 96 figuras propias.
-- Usar recursos, redes de caminos, montacargas, turnos, descansos, fallas, variables y atributos.
+- Usar recursos, redes de caminos, montacargas, transportadores, turnos, descansos, fallas y costos.
+- Agrupar, separar y ensamblar entidades, con variables, atributos, ciclos, subrutinas y macros.
 - Ver la animación y los resultados, con intervalos de confianza y series de tiempo.
 - Comparar escenarios y exportar a Excel.
-- Importar modelos `.mod` y exportaciones `.txt` de ProModel 2016, con una revisión antes de simular.
+- Importar modelos `.mod` de ProModel 2008 a 2016 y exportaciones `.txt` de ProModel 2016, con una revisión antes de simular, y exportar a `.mod`.
 
 ![Animación de un modelo](src/promodel_next/ayuda/img/animacion-oscuro.png)
 
@@ -27,9 +28,9 @@ Para empezar, abre **Ayuda › Manual** en la app, con ejemplos listos para simu
 
 ## Estado
 
-Versión estable. Conoce sus [límites](docs/versions/v1.0.0.md) y los [cambios de cada versión](CHANGELOG.md). Los errores se reportan en [Issues](https://github.com/RobDev512/ProModel-Next/issues), con la versión y los pasos para repetirlos.
+Versión estable. Conoce sus [límites](docs/versions/v1.1.0.md) y los [cambios de cada versión](CHANGELOG.md). Los errores se reportan en [Issues](https://github.com/RobDev512/ProModel-Next/issues), con la versión y los pasos para repetirlos.
 
-Lo que sigue está en el [plan de versiones](ROADMAP.md): la 1.1 completa lo que faltaba de ProModel, como agrupar entidades, subrutinas, transportadores, costos y exportar a MOD.
+Lo que sigue está en el [plan de versiones](ROADMAP.md): la 1.2 trae réplicas en paralelo y guarda en el modelo la comparación de escenarios.
 
 ## Ejecutar desde el código
 

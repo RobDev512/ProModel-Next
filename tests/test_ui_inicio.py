@@ -84,7 +84,7 @@ def test_spanish_buttons(window):
 
 def test_version():
     from src.promodel_next import APP_STATUS
-    assert APP_VERSION == "1.0.0"
+    assert APP_VERSION == "1.1.0"
     # Se ve en Acerca de: «Estable», o la fase con su número.
     phase = APP_VERSION.partition("-")[2].split(".")
     assert APP_STATUS == (" ".join(phase).capitalize() if phase[0] else "Estable")
