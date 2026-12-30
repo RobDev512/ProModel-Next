@@ -267,7 +267,10 @@ class Stage(QWidget):
                 def border(rect,to):
                     v = to-rect.center()
                     return rect.center()+v/max(abs(v.x())*2/rect.width(),abs(v.y())*2/rect.height(),1e-9)
-                pts = [border(ra,rb.center()),border(rb,ra.center())]
+                # En una banda se entra por el principio y se sale por el final.
+                ends = [self.belts[n].ends((r.width(),r.height()))[i]+r.topLeft() if n in self.belts else None
+                        for n,r,i in ((a,ra,1),(b,rb,0))]
+                pts = [ends[0] or border(ra,ends[1] or rb.center()), ends[1] or border(rb,ends[0] or ra.center())]
             self.links[a,b] = pts
         self.rewind()
 

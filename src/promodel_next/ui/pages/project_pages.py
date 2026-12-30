@@ -531,10 +531,11 @@ class TablePage(QWidget):
         from ..widgets.belt_dialog import BeltDialog, MeasuresDialog, MEDIDA
         if self.project is None or self.locked is not None or self.warning is not None:
             return
-        item = self.table.item(self.table.currentRow(), 0)
+        item = self.table.item(0 if self.table.rowCount() == 1 else self.table.currentRow(), 0)
         if item is None:
             self.note.setText("Primero elige un registro de la tabla.")
             return
+        self.note.setText(self.hint)
         uid, belts = item.data(Qt.UserRole), self.key == "locaciones"
         name = getattr(self.project, self.key)[self.project.indice(self.key, uid)]["nombre"]
         data = self.project.transportadores.get(uid) if belts else self.project.medidas.get(uid)
@@ -690,17 +691,18 @@ class TablePage(QWidget):
         self.table.resizeColumnsToContents()
 
         preferred_widths = {
-            "nombre": 180,
+            "nombre": 160,
             "entidad": 140,
             "locacion": 150,
-            "capacidad": 110,
+            "capacidad": 100,
+            "unidades": 100,
             "operacion": 230,
             "frecuencia": 150,
             "movimiento": 200,
             "logica": 180,
             "destino": 150,
-            "estadisticas": 150,
-            "reglas": 160,
+            "estadisticas": 115,
+            "reglas": 100,
         }
 
         self._preferred_widths = []

@@ -179,3 +179,32 @@ def test_models_without_costs_say_so(window):
     assert window.simulation.execute(p, window.results)
     cell = window.results.report.table.item(0, 5)
     assert cell.text() == "—" and "Escribe costos" in cell.toolTip()
+
+
+def test_pieces_leave_by_the_end_of_the_belt(window, planta):
+    """Al salir, la pieza no regresa por encima de la banda."""
+    assert window.simulation.execute(planta, window.results)
+    stage = window.results.replay.stage
+    rect = stage.cards["Banda_1"][0]
+    start, end = (rect.topLeft()+p for p in stage.belts["Banda_1"].ends((rect.width(), rect.height())))
+    out = stage.route("Banda_1", "Llenadora", None)
+    assert out.pointAtPercent(0) == end and out.pointAtPercent(.02).y() > end.y()
+    path = stage.route("Entrada", "Banda_1", None)
+    assert path.pointAtPercent(1) == start
+
+
+def test_single_record_needs_no_selection(window, planta, monkeypatch):
+    opened = []
+    monkeypatch.setattr(MeasuresDialog, "exec", lambda d: opened.append(d.windowTitle()) and 0)
+    page = window.table_pages["entidades"]
+    page.table.setCurrentCell(-1, -1)
+    page.extra_button.click()
+    assert opened == ["Medidas · Botella"]
+    page = window.table_pages["locaciones"]
+    page.table.setCurrentCell(-1, -1)
+    page.extra_button.click()
+    assert page.note.text().startswith("Primero elige")
+    page.table.setCurrentCell(1, 0)
+    monkeypatch.setattr(BeltDialog, "exec", lambda d: 0)
+    page.extra_button.click()
+    assert page.note.text() == page.hint

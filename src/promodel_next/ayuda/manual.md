@@ -88,7 +88,7 @@ Un transportador es una locación donde las entidades avanzan sobre una banda, e
 3. Deja la capacidad en `INF`: lo que cabe depende del largo de la banda y del tamaño de cada entidad.
 4. En **Entidades**, el botón **Medidas** dice cuánto espacio ocupa cada una. Sin medidas, ocupan 1.
 
-El recorrido tarda *(largo de la banda − largo de la entidad) ÷ velocidad*. En una banda de 30 a 15 por minuto, una botella de 2 tarda 1.87 minutos.
+El recorrido tarda `(largo de la banda − largo de la entidad) ÷ velocidad`. En una banda de 30 a 15 por minuto, una botella de 2 tarda 1.87 minutos.
 
 | Tipo | Si la primera no puede salir |
 |---|---|
@@ -234,7 +234,7 @@ La entidad que espera lleva la regla `JOIN`, `LOAD` o `SEND` en su ruta. No se m
 - Lo que resulta de `GROUP`, `COMBINE` y `SPLIT` empieza a contar su propio tiempo en ese momento. `RENAME` conserva el que llevaba.
 - Atributos: `COMBINE` lleva los de la última entidad; `GROUP`, los de la primera, o ninguno si usas `AS`; lo que nace de `SPLIT`, `CREATE` y `ORDER`, los de la original.
 - Los recursos que tenía una entidad pasan a quien la une con `COMBINE` o `JOIN`. Libéralos antes de `GROUP`, `LOAD` y `SPLIT`.
-- En **Resultados › Tablas**, *Creadas en el modelo* y *Unidas a otra* cuentan estos cambios.
+- En **Resultados › Tablas**, **Creadas en el modelo** y **Unidas a otra** cuentan estos cambios.
 
 Ejemplos: [EmpaqueEnCajas](ejemplo:EmpaqueEnCajas), [Ensamble](ejemplo:Ensamble) y [CamionDeReparto](ejemplo:CamionDeReparto).
 
