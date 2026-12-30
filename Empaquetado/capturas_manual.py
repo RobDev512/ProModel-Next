@@ -87,6 +87,9 @@ def capturar(app, tema):
     # Con una locación elegida se ven los puntos de tamaño.
     next(n for n in w.workspace_page.nodes.values() if n.kind == "location").setSelected(True)
     guardar("lienzo")
+    abrir("Embotelladora", 2)
+    w.workspace_page.view.fit_model()
+    guardar("transportadores")
     abrir("HoraPico", 11)
     w.run_action.trigger()
     guardar("resultados")

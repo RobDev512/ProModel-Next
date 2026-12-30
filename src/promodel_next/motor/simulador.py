@@ -16,6 +16,8 @@ from .flota import Flota
 from .paros import Paros
 from .series import Serie
 from ..models import ciclos
+from ..models import cintas as bandas
+from .cintas import Cinta
 from .expresiones import Contexto, ErrorEvaluacion, ErrorExpresion, Expresion, Lector, Simbolos, Variable, casilla
 from .piezas import MAX_PIEZAS, PEDIDAS, TRANSFORMAN, cambios, cantidad, comprobar_pedidas, transformacion
 from .rutinas import LIMITE_PASOS, SIN_AVANCE, cerrar, comun
@@ -146,6 +148,8 @@ def programa(op, base, nombres, unidades, simbolos=None):
         pasos = comun(linea, base, simbolos, _unidad, crear_hoja) if simbolos else None
         if pasos is not None:
             return pasos
+        if re.fullmatch(r"move", linea, re.I):
+            return [("MOVE", None, 0)]
         if re.fullmatch(r"free\s+all", linea, re.I):
             return [("FREE", None, 0)]
         junta = re.fullmatch(r"accum\s+(.+)", linea, re.I)
@@ -251,6 +255,7 @@ def _preparar(p):
     usados = {}  # recurso móvil: nodos donde trabaja
     entidades = {e["nombre"] for e in p.entidades}
     capacidades, rutas, fuentes = {}, {}, []
+    transportadores = bandas.por_nombre(p)
     for l in p.locaciones:
         nombre = l["nombre"]
         if nombre in capacidades or nombre.upper() == "EXIT":
@@ -330,9 +335,10 @@ def _preparar(p):
             pasos = grupo[0][5]
         if not destino and not any(cmd in TRANSFORMAN for cmd, _, _ in pasos):
             raise ValueError(f"{clave[0]} en {clave[1]}: falta el destino. Solo puede quedar vacío si la operación transforma la pieza, por ejemplo GROUP 4 AS Caja.")
-        avanza = any(_avanza(v) for cmd,v,n in pasos if cmd=="WAIT")
+        avanza = clave[1] in transportadores or any(_avanza(v) for cmd,v,n in pasos if cmd=="WAIT")
         grupo.append((salida, destino, (avanza,False), peso, viaje, pasos, (tipo, condicion, antes, despues)))
     movilidad.comprobar(p, usados)
+    _comprobar_bandas(p, rutas)
     for clave, grupo in rutas.items():
         if grupo[0][3] is not None:
             if not math.isclose(math.fsum(x[3] for x in grupo), 100, rel_tol=0, abs_tol=1e-9):
@@ -408,6 +414,25 @@ def _preparar(p):
     if any(grado.values()):
         raise ValueError("Ciclo sin avance de tiempo. Agrega una espera o un traslado positivo.")
     return capacidades, rutas, fuentes, simbolos
+
+
+def _comprobar_bandas(p, rutas):
+    """Lo que se puede hacer sobre un transportador, y que cada entidad quepa."""
+    transportadores = bandas.por_nombre(p)
+    largos = {n: bandas.espacios(p, t) for n, t in transportadores.items()}
+    for (entidad, lugar), grupo in rutas.items():
+        pasos = [cmd for cmd, _, _ in grupo[0][5]]
+        if lugar not in transportadores:
+            if "MOVE" in pasos:
+                raise ValueError(f"{entidad} en {lugar}: MOVE dentro de la operación solo se usa en un transportador. El traslado va en Movimiento.")
+            continue
+        if pasos.count("MOVE") > 1:
+            raise ValueError(f"{entidad} en {lugar}: escribe un solo MOVE. Lo de antes se hace al entrar y lo de después al final de la banda.")
+        otra = next((cmd for cmd in pasos if cmd in bandas.PROHIBIDAS), None)
+        if otra:
+            raise ValueError(f"{entidad} en {lugar}: {otra} no se puede usar sobre un transportador. Hazlo en la locación siguiente.")
+        if largos[lugar][entidad] > transportadores[lugar]["largo"]:
+            raise ValueError(f"{entidad} mide {largos[lugar][entidad]:g} y no cabe en {lugar}, que mide {transportadores[lugar]['largo']:g}.")
 
 
 def revisar_subrutina(proyecto, nombre, datos):
@@ -493,7 +518,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     proyecto = expandir(proyecto)
     capacidad, rutas, fuentes, simbolos = _preparar(proyecto)
     motor = Motor(semilla, minutos_reloj(proyecto.precision_reloj))
-    por_tipo = {e["nombre"]: dict(generadas=0, salidas=0, medidas=0, tiempo=0.0, operacion=0.0, creadas=0, unidas=0)
+    por_tipo = {e["nombre"]: dict(generadas=0, salidas=0, medidas=0, tiempo=0.0, operacion=0.0, creadas=0, unidas=0, costo=0.0)
                 for e in proyecto.entidades}
 
     def comprobar():
@@ -655,8 +680,45 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             tramos[red][i][1] += max(0, min(minutos, fin) - max(calentamiento, inicio))
             inicio = fin
 
-    def disponible(d):
-        return d == "EXIT" or d not in paros.detenidas and ocupadas[d] + reservas[d] < capacidad[d]
+    cintas = {n: Cinta(n, t, bandas.espacios(proyecto, t), motor, calentamiento, minutos, registrar)
+              for n, t in bandas.por_nombre(proyecto).items()}
+
+    def disponible(d, entidad):
+        return (d == "EXIT" or d not in paros.detenidas and ocupadas[d] + reservas[d] < capacidad[d]
+                and (d not in cintas or cintas[d].cabe(entidad)))
+
+    def apartar(d, entidad, n):
+        """Reserva (1) o devuelve (-1) el lugar de una pieza en camino."""
+        reservas[d] += n
+        if d in cintas:
+            cintas[d].por_llegar = max(0.0, cintas[d].por_llegar+n*cintas[d].espacios[entidad])
+
+    # Costos: por hora de operación en cada locación, por hora y por uso de cada recurso, e inicial de cada entidad.
+    por_hora = {l["nombre"]: bandas.costo(l.get("costos", ""), l["nombre"])/60 for l in proyecto.locaciones}
+    inicial = {e["nombre"]: bandas.costo(e.get("costos", ""), e["nombre"]) for e in proyecto.entidades}
+    con_costos = any(por_hora.values()) or any(inicial.values()) or bool(proyecto.costos_recursos)
+    gastos = {}  # lo que lleva gastado cada pieza
+    gasto_lugar = dict.fromkeys(por_hora, 0.0)
+    prestamos = {}  # (pieza, recurso): desde cuándo tiene cada unidad
+
+    def cobrar(uid, monto):
+        gastos[uid] = gastos.get(uid, 0.0)+monto
+
+    def cobrar_toma(uid, nombre, n):
+        if nombre in proyecto.costos_recursos:
+            cobrar(uid, n*proyecto.costos_recursos[nombre]["uso"])
+            prestamos.setdefault((uid, nombre), []).append([motor.reloj, n])
+
+    def cobrar_entrega(uid, nombre, n):
+        lista = prestamos.get((uid, nombre))
+        while lista and n:
+            desde, cuantas_ = lista[0]
+            parte = min(n, cuantas_)
+            cobrar(uid, parte*(motor.reloj-desde)*proyecto.costos_recursos[nombre]["hora"]/60)
+            n -= parte
+            lista[0][1] -= parte
+            if not lista[0][1]:
+                lista.pop(0)
 
     from .recursos import Grupo
     recursos = {n: Grupo(u, calentamiento) for n, u in proyecto.recursos.items()}
@@ -682,6 +744,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         lugar, entidad, inicio, uid = datos
         propios = asignados.setdefault(uid, {})
         propios[valor] = propios.get(valor, 0) + n
+        cobrar_toma(uid, valor, n)
         listo = motor.reloj
         if valor in flotas:
             listo = flotas[valor].traer(motor.reloj, uid, nodos[valor][lugar], n)
@@ -699,6 +762,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     def devolver(uid, valor, n):
         """Libera unidades y las entrega a quien sigue en la cola."""
         propios = asignados[uid]
+        cobrar_entrega(uid, valor, n)
         propios[valor] -= n
         if not propios[valor]:
             del propios[valor]
@@ -736,14 +800,16 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         siguiente += cantidad
         return range(siguiente-cantidad, siguiente)
 
-    def nacer(entidad, lugar, origen=None):
-        """Pieza nueva dentro de una locación, con los atributos de `origen`."""
+    def nacer(entidad, lugar, origen=None, estrena=True):
+        """Pieza nueva dentro de una locación, con los atributos de `origen`. Si estrena, paga su costo inicial."""
         nonlocal creadas
         uid = numerar()[0]
         creadas += 1
         por_tipo[entidad]["creadas"] += 1
         if iniciales:
             atributos[uid] = list(atributos[origen] if origen in atributos else iniciales)
+        if estrena and inicial[entidad]:
+            cobrar(uid, inicial[entidad])
         avisar(uid, "", lugar, entidad)
         return uid
 
@@ -768,6 +834,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 suyos[nombre] = suyos.get(nombre, 0)+n
                 if nombre in flotas:
                     flotas[nombre].pasar(viejo, nuevo)
+                if (viejo, nombre) in prestamos:
+                    prestamos.setdefault((nuevo, nombre), []).extend(prestamos.pop((viejo, nombre)))
 
     def volver(lugar, miembros):
         """Las piezas que salen de un grupo o de una carga empiezan el proceso de su entidad en esa locación."""
@@ -780,26 +848,28 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
 
     def juntar(cmd, datos, nuevo, miembros):
         """La última pieza en llegar completa el grupo. Devuelve los datos de la pieza que sigue."""
+        # Como en ProModel: el tiempo empieza de nuevo. El grupo lleva los atributos de la primera pieza, o ninguno
+        # si estrena nombre, y lo que se combina, los de la última y el costo de todas.
         lugar, entidad, _, uid = datos
-        primera = min(miembros, key=lambda m: m[2])
-        inicio = primera[2]
         if cmd == "GROUP":
-            queda = nacer(nuevo or entidad, lugar, uid)
-            for _, suya, llegada, otra in miembros:
+            queda = nacer(nuevo or entidad, lugar, None if nuevo else miembros[0][3], estrena=False)
+            for _, suya, _, otra in miembros:
                 unir_a(otra, suya, lugar, conserva=True)
             grupos[queda] = [m[1:] for m in miembros]
         else:
-            queda, operado = uid, trabajado.get(primera[3], 0.0)
+            queda = uid
             for _, suya, _, otra in miembros:
                 if otra != uid:
                     unir_a(otra, suya, lugar)
                     heredar(otra, uid)
-            trabajado[queda] = operado
+                    if otra in gastos:
+                        cobrar(uid, gastos.pop(otra))
+            trabajado.pop(uid, None)
             renombrar(queda, lugar, entidad, nuevo)
         cambiar(lugar, 1-len(miembros))
         desocupadas.append(lugar)
         contar_sistema()
-        return lugar, nuevo or entidad, inicio, queda
+        return lugar, nuevo or entidad, motor.reloj, queda
 
     def renombrar(uid, lugar, entidad, nuevo):
         if nuevo and nuevo != entidad:
@@ -840,6 +910,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             cargas.setdefault(base[3], []).append((entidad, inicio, uid))
         else:
             heredar(uid, base[3])
+            if uid in gastos:
+                cobrar(base[3], gastos.pop(uid))
         contar_sistema()
         pedido["vienen"] -= 1
         if not pedido["vienen"]:
@@ -859,7 +931,14 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 return datos, pc
             if uid in cargas:
                 raise ValueError(f"{entidad} en {lugar}: usa UNLOAD antes de UNGROUP.")
-            heredar(uid, miembros[0][2])
+            heredar(uid, (miembros[-1] if n else miembros[0])[2])
+            # Cada pieza suma la operación que recibió dentro del grupo y paga su parte.
+            operado, parte = trabajado.get(uid, 0.0), gastos.pop(uid, 0.0)/len(miembros)
+            for _, _, otra in miembros:
+                if operado:
+                    trabajado[otra] = trabajado.get(otra, 0.0)+operado
+                if parte:
+                    cobrar(otra, parte)
             unir_a(uid, entidad, lugar)
             cambiar(lugar, len(miembros)-1)
             volver(lugar, miembros[::-1] if n else miembros)
@@ -886,7 +965,9 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             por_tipo[otra]["creadas"] += total
             for nueva in numerar(total):
                 if iniciales:
-                    atributos[nueva] = list(iniciales)
+                    atributos[nueva] = list(atributos[uid])
+                if inicial[otra]:
+                    cobrar(nueva, inicial[otra])
                 pendientes[nueva] = (None, otra, motor.reloj, "", None)
                 colas[n or lugar][nueva] = None
             contar_sistema()
@@ -904,20 +985,26 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 raise ValueError(f"{entidad} en {lugar}: libera los recursos antes de SPLIT.")
             if uid in grupos or uid in cargas:
                 raise ValueError(f"{entidad} en {lugar}: SPLIT no puede dividir un grupo ni una carga. Usa UNGROUP o UNLOAD.")
+            # Cada parte empieza sus propios tiempos y el costo se reparte.
             renombrar(uid, lugar, entidad, nuevo)
+            trabajado.pop(uid, None)
+            inicio = motor.reloj
+            if uid in gastos:
+                gastos[uid] /= total
         for _ in range(total-(cmd == "SPLIT")):
-            otra = nacer(n or entidad, lugar, uid)
-            if cmd == "SPLIT":
-                trabajado[otra] = trabajado.get(uid, 0.0)
-            motor.en(0, "continuar", ((lugar, n or entidad, inicio if cmd == "SPLIT" else motor.reloj, otra), desde), prioridad=-1)
+            otra = nacer(n or entidad, lugar, uid, estrena=cmd == "CREATE")
+            if cmd == "SPLIT" and uid in gastos:
+                gastos[otra] = gastos[uid]
+            motor.en(0, "continuar", ((lugar, n or entidad, motor.reloj, otra), desde), prioridad=-1)
         if total-(cmd == "SPLIT"):
             cambiar(lugar, total-(cmd == "SPLIT"))
             contar_sistema()
-        return ((lugar, nuevo, inicio, uid), 0) if cmd == "SPLIT" and nuevo else (datos, pc)
+        return ((lugar, nuevo or entidad, inicio, uid), desde) if cmd == "SPLIT" else (datos, pc)
 
     def ejecutar(datos, pc=0):
         destino, entidad, inicio, uid = datos
         pasos = rutas[entidad,destino][0][5]
+        cinta = cintas.get(destino)
         vueltas = 0
         while pc < len(pasos):
             cmd, valor, n = pasos[pc]
@@ -934,7 +1021,10 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             if cmd == "WAIT":
                 demora = sortear(valor, f"servicio:{entidad}:{destino}", uid)
                 trabajado[uid] = trabajado.get(uid, 0.0) + demora
-                aviso = ("fin", datos) if pc==len(pasos) else ("continuar", (datos,pc))
+                if por_hora[destino]:
+                    cobrar(uid, demora*por_hora[destino])
+                    gasto_lugar[destino] += por_hora[destino]*max(0, min(minutos, motor.reloj+demora)-max(calentamiento, motor.reloj))
+                aviso = ("fin", datos) if pc==len(pasos) and not cinta else ("continuar", (datos,pc))
                 if demora and destino in paros.puestos:
                     paros.trabajar(destino, demora, *aviso)
                 else:
@@ -958,6 +1048,10 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                     pc = 0
                 _, entidad, inicio, uid = datos
                 pasos = rutas[entidad, destino][0][5]
+                continue
+            if cmd == "MOVE":
+                if mover(cinta, uid, datos, pc):
+                    return
                 continue
             if cmd == "UNTIL":
                 if not calcular(valor, "evaluar", f"logica:{entidad}:{destino}", uid):
@@ -987,6 +1081,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                     conceder(datos, pc, valor, n)
                     return
                 propios[valor] = prev+n
+                cobrar_toma(uid, valor, n)
             elif valor is None:
                 for tomado, cuantos in list(asignados.get(uid, {}).items()):
                     devolver(uid, tomado, cuantos)
@@ -995,16 +1090,40 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 if prev < n:
                     raise ValueError(f"{destino}: FREE {n} {valor} sin suficientes unidades asignadas.")
                 devolver(uid, valor, n)
+        if cinta and mover(cinta, uid, datos, len(pasos)):
+            return  # Sin MOVE, avanza después de su operación.
         motor.en(0, "fin", datos, prioridad=-1)
+
+    def mover(cinta, uid, datos, pc):
+        if not cinta.mover(uid, (datos, pc)):
+            return False
+        ofrecer(cinta)
+        return True
+
+    def ofrecer(cinta):
+        """Avisa cuando quepa la siguiente: primero las de la boca y luego la que espera en otra locación."""
+        if cinta.boca:
+            cinta.buscar(cinta.espacios[cinta.boca[0][1]])
+        elif colas[cinta.nombre]:
+            cinta.cabe(por_entrar(cinta.nombre))
+            cinta.buscar(cinta.por_llegar+cinta.espacios[por_entrar(cinta.nombre)])
+
+    def por_entrar(l):
+        """Entidad de la primera pieza formada para entrar a una locación."""
+        origen, entidad, _, _, opciones = pendientes[next(iter(colas[l]))]
+        return entidad if origen is None else opciones[l][0]
 
     def recibir(destino, entidad, inicio, uid):
         cambiar(destino, 1)
-        ejecutar((destino, entidad, inicio, uid))
+        datos = destino, entidad, inicio, uid
+        if destino not in cintas or cintas[destino].entrar(datos):
+            ejecutar(datos)
 
     def salir(salida, inicio, uid):
         for _, _, dentro in grupos.pop(uid, [])+cargas.pop(uid, []):
-            olvidar(dentro)
+            olvidar(dentro, uid)
         atributos.pop(uid, None)
+        gasto = gastos.pop(uid, 0.0)
         operado = trabajado.pop(uid, 0.0)
         nonlocal salidas, medidas, tiempo_total
         salidas += 1
@@ -1015,16 +1134,19 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             por_tipo[salida]["medidas"] += 1
             por_tipo[salida]["tiempo"] += motor.reloj - inicio
             por_tipo[salida]["operacion"] += operado
+            por_tipo[salida]["costo"] += gasto
             tiempo_total += motor.reloj - inicio
 
-    def olvidar(uid):
-        """Pieza que salió del modelo dentro de otra."""
+    def olvidar(uid, quien):
+        """Pieza que salió del modelo dentro de otra, que se queda con su costo."""
         if asignados.get(uid):
             raise ValueError(f"Una pieza salió dentro de un grupo sin liberar {', '.join(asignados[uid])}. Usa FREE antes de GROUP o LOAD.")
         atributos.pop(uid, None)
         trabajado.pop(uid, None)
+        if uid in gastos:
+            cobrar(quien, gastos.pop(uid))
         for _, _, dentro in grupos.pop(uid, [])+cargas.pop(uid, []):
-            olvidar(dentro)
+            olvidar(dentro, quien)
 
     def transferir(origen, entrada, inicio, uid, ruta):
         destino, (tipo, _, antes, _) = ruta[1], ruta[6]
@@ -1043,7 +1165,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             # Aparta el destino, pide el recurso y espera en su lugar hasta que la recojan.
             aparta = destino != "EXIT" and uid not in citas
             if aparta:
-                reservas[destino] += 1
+                apartar(destino, ruta[0], 1)
             datos = origen, entrada, inicio, uid
             if asignados.get(uid, {}).get(valor):
                 listo = flotas[valor].acercar(motor.reloj, uid, nodos[valor][origen]) if valor in flotas else motor.reloj
@@ -1068,6 +1190,9 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         conteos[nombre] += 1
         traslados[origen] += 1
         cambiar(origen, -1)
+        if origen in cintas:
+            cintas[origen].salir(uid)
+            ofrecer(cintas[origen])
         if transporte in flotas:
             flota = flotas[transporte]
             a, b = nodos[transporte][origen], nodos[transporte][destino]
@@ -1080,7 +1205,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         viajes[origen] += max(0, min(minutos, motor.reloj+demora)-max(calentamiento,motor.reloj))
         if demora or transporte:
             if destino != "EXIT" and not transporte and uid not in citas:
-                reservas[destino] += 1
+                apartar(destino, salida, 1)
             en_transito += 1
             fin = motor.en(demora, "llegada", (origen, destino, salida, inicio, uid, transporte if transporte and acompanados[nombre][1] else None, final), prioridad=-1)
             if hasattr(registrar, "partida"):
@@ -1103,7 +1228,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         atendidas = 0
         while libres:
             destino = libres.popleft()
-            while colas[destino] and disponible(destino):
+            while colas[destino] and disponible(destino, por_entrar(destino)):
                 atendidas += 1
                 if atendidas % 256 == 0:
                     yield
@@ -1125,7 +1250,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                     libres.append(origen)
 
     paros = Paros(leer_paros(proyecto), motor, proyecto, recursos, sortear, admitir, entregar,
-                  calentamiento, minutos, registrar, ocupadas)
+                  calentamiento, minutos, registrar, ocupadas, cintas)
 
     def atender(evento):
         nonlocal generadas, salidas, medidas, tiempo_total
@@ -1141,6 +1266,16 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             return
         if evento.tipo == "continuar":
             ejecutar(*evento.datos)
+            return
+        if evento.tipo == "cinta":
+            cinta, clase, version = evento.datos
+            if clase == "final" and version == cinta.version:
+                ejecutar(*cinta.llegar())
+            elif clase == "lugar" and version == cinta.busqueda:
+                entra = cinta.siguiente()
+                if entra:
+                    ejecutar(entra)
+                yield from admitir(cinta.nombre)
             return
         if evento.tipo == "cargar":
             (origen, entidad, inicio, uid), ruta = evento.datos
@@ -1172,6 +1307,8 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                         yield
                 if iniciales:
                     atributos[uid] = list(iniciales)
+                if inicial[a["entidad"]]:
+                    cobrar(uid, inicial[a["entidad"]])
                 if logica:
                     correr(logica, f"llegada:{a['entidad']}:{l} ({i+1})", uid)
                 pendientes[uid] = (None, a["entidad"], motor.reloj, i, None)
@@ -1195,7 +1332,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             elif uid in citas:
                 acudir(uid, salida, inicio, destino)
             else:
-                reservas[destino] -= 1
+                apartar(destino, salida, -1)
                 recibir(destino, salida, inicio, uid)
             return
         yield from encaminar(evento.datos)
@@ -1242,7 +1379,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
         """Manda la pieza al primer destino con lugar, o la forma en todos."""
         origen, entidad, inicio, uid = datos
         for ruta in grupo:
-            if ruta[1] == origen or disponible(ruta[1]):
+            if ruta[1] == origen or disponible(ruta[1], ruta[0]):
                 transferir(origen, entidad, inicio, uid, ruta)
                 yield from admitir(origen)
                 return
@@ -1314,6 +1451,18 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
     for l in capacidad:
         cambiar(l, 0)
     medias = {l: area[l] / (minutos - calentamiento) for l in capacidad}
+    for cinta in cintas.values():
+        cinta.avanzar()
+    informes = {n: c.informe(minutos) for n, c in cintas.items()}
+    uso_recursos = {n: g.informe(minutos) for n, g in recursos.items()}
+    costos = None
+    if con_costos:
+        de_recursos = {}
+        for n, c in proyecto.costos_recursos.items():
+            g, minuto = recursos[n], c["hora"]/60
+            de_recursos[n] = dict(uso=g.area*minuto+g.usos*c["uso"],
+                                  ocioso=max(0.0, (minutos-calentamiento)*g.unidades-g.area_turno-g.area)*minuto)
+        costos = dict(locaciones=gasto_lugar, recursos=de_recursos)
     curvas = {}
     if series:
         curvas = {"Piezas en el sistema": en_sistema, **{f"Contenido · {l}": s for l, s in contenidos.items()}}
@@ -1321,7 +1470,7 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
             curvas |= {f"En uso · {n}": ocupado, f"Cola · {n}": cola}
         curvas |= {f"Variable · {n}": s for n, s in zip(proyecto.variables, valores)}
     return dict(series={n: s.cerrar(minutos) for n, s in curvas.items()},
-                recursos={n: g.informe(minutos) for n,g in recursos.items()},
+                recursos=uso_recursos, cintas=informes, costos=costos,
                 interbloqueos=vigilante.informe(),
                 moviles={n: f.informe() for n, f in flotas.items()},
                 paros=paros.informe(minutos),
@@ -1336,4 +1485,5 @@ def por_bloques(proyecto, minutos, semilla=42, calentamiento=0, limite=1_000_000
                 externas=generadas+creadas-unidas-salidas-sum(ocupadas.values())-en_transito, ocupacion_final=ocupadas,
                 salidas_medidas=medidas, tiempo_medio=tiempo_total/medidas if medidas else None,
                 ocupacion_media=medias, utilizacion={
-                    l: medias[l]/c for l, c in capacidad.items() if math.isfinite(c)})
+                    l: informes[l]["ocupado"] if l in informes else medias[l]/c
+                    for l, c in capacidad.items() if l in informes or math.isfinite(c)})

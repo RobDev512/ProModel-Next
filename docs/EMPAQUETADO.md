@@ -37,7 +37,7 @@ Comprueba el resultado de cada comando antes de seguir. El ejecutable necesita t
 
 ## Pasos manuales en Windows
 
-1. comprobar.py termina con «Listo» y 21 modelos idénticos.
+1. comprobar.py termina con «Listo» y 22 modelos idénticos.
 2. El instalador muestra los avisos, no pide permisos de administrador y crea el acceso del menú Inicio.
 3. El programa abre sin consola y el icono se distingue en la barra de tareas.
 4. Doble clic en una copia de HoraPico.pmnext, en src/promodel_next/ayuda/ejemplos, la abre. Con F5 da 138, 134 y 38.40.

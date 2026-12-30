@@ -29,7 +29,19 @@ Lógica:
 - El editor amplio tiene un menú Más con plantillas para todo lo nuevo.
 - Cuatro ejemplos: EmpaqueEnCajas, Ensamble, CamionDeReparto y TallerDeMuebles.
 
-El archivo .pmnext pasa al esquema 20. Los modelos anteriores se abren y dan los mismos resultados.
+Transportadores:
+
+- Una locación puede ser un transportador, con largo, velocidad y acumulación. El tiempo y el cupo salen del largo de la banda y de las medidas de cada entidad.
+- MOVE dentro de la operación separa lo que se hace al entrar de lo que se hace al final de la banda.
+- La animación muestra cada entidad en su posición real sobre la banda.
+
+Costos:
+
+- Costo inicial de cada entidad, por hora de operación de cada locación, y por hora y por uso de cada recurso.
+- Resultados muestra el costo promedio de cada salida y tablas por locación y por recurso, con lo que costó el tiempo sin usar.
+- Ejemplo nuevo: Embotelladora.
+
+El archivo .pmnext pasa al esquema 21. Los modelos anteriores se abren y dan los mismos resultados.
 
 Corrección:
 

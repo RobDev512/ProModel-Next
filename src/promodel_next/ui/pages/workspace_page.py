@@ -1,6 +1,7 @@
 from . import decor
 from ..removal import remove_record
 import math
+from .belt import caption as belt_caption, draw_belt
 from .display_mode import selector, symbol_view
 
 from PySide6.QtCore import (
@@ -86,6 +87,7 @@ class ModelNode(QGraphicsObject):
         self.kind = kind
         self.colors = colors
         self.callback = callback
+        self.belt = ""  # Texto del transportador, o vacío en una locación normal.
 
         self.body = QRectF(
             0, 0,
@@ -160,6 +162,8 @@ class ModelNode(QGraphicsObject):
         if self.kind=="location" and mode=="Gráfico":
             symbol_view(painter,self.surface(),getattr(self,"figure",None),
                         getattr(self,"spec",{}),self.name,accent,self.isSelected())
+            if self.belt:
+                draw_belt(painter, self.surface())
             return
         border = (
             accent
@@ -224,12 +228,15 @@ class ModelNode(QGraphicsObject):
                 painter.setBrush(QColor("#3388ff"))
                 painter.drawRect(QRectF(corner.x()-5, corner.y()-5, 8, 8))
 
+        if self.belt:
+            draw_belt(painter, surface, QColor(palette["surface"]).lightnessF() < .5)
+
         # Con componentes en la tarjeta, los textos llevan respaldo legible.
         paint_card_texts(
             painter,
-            categories[self.kind],
+            self.belt or categories[self.kind],
             self.name,
-            self.detail,
+            "" if self.belt else self.detail,
             accent,
             palette["text"],
             palette["muted"],
@@ -1987,6 +1994,10 @@ class WorkspacePage(QWidget):
                 card_size(project.graficos.get(location["id"], {})),
             )
 
+            belt = project.transportadores.get(location["id"])
+            if belt:
+                node.belt = belt_caption(belt, project.unidades_distancia)
+                node.setToolTip(f"{name}\nTransportador · {node.belt}\nCapacidad: {capacity}")
             node.spec = deepcopy(project.graficos.get(location["id"], {}))
             node.set_size(*card_size(node.spec))
             icon = artwork(project.figuras.get(location["id"]), node.spec)

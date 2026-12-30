@@ -1,3 +1,5 @@
+from copy import deepcopy
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
@@ -5,7 +7,10 @@ from PySide6.QtWidgets import (
 )
 from .gallery import Selector, FIGURES, symbol, choose, assign
 from ...models.builder import editar, eliminar
+from ...models.cintas import MEDIDA
 from ...models.project import CAMPOS_TABLAS
+from ..pages.belt import caption
+from .belt_dialog import BeltDialog, MeasuresDialog
 
 
 class CatalogEditor(QDialog):
@@ -30,7 +35,8 @@ class CatalogEditor(QDialog):
             value = row.get(key, "1" if key in ("capacidad", "unidades") else "")
             field = QLineEdit(value)
             field.setMaxLength(max(32767, len(value)))
-            label = "Estadísticas" if key == "estadisticas" else key.capitalize()
+            label = ("Estadísticas" if key == "estadisticas" else
+                     ("Costo por hora" if tabla == "locaciones" else "Costo inicial") if key == "costos" else key.capitalize())
             form.addRow(label, field)
             self.inputs[key] = field
         self.nombre = self.inputs["nombre"]
@@ -48,6 +54,13 @@ class CatalogEditor(QDialog):
         edit.setAutoDefault(False)
         edit.clicked.connect(self.compose)
         form.addRow("Diseño", edit)
+        self.belt = deepcopy(self.project.transportadores.get(row.get("id")))
+        self.measures = list(self.project.medidas.get(row.get("id"), MEDIDA))
+        self.extra = QPushButton()
+        self.extra.setAutoDefault(False)
+        self.extra.clicked.connect(self.edit_extra)
+        form.addRow("Transportador" if tabla == "locaciones" else "Medidas", self.extra)
+        self.update_extra()
         self.inicial = self.snapshot()
         if not nuevo:
             aviso = QLabel("Al cambiar el nombre, revisa las expresiones de lógica. Solo se actualizan las referencias directas.")
@@ -72,6 +85,25 @@ class CatalogEditor(QDialog):
         self.guardar.clicked.connect(lambda: self.aplicar(False))
         self.nombre.setFocus()
 
+    def update_extra(self):
+        if self.tabla == "locaciones":
+            self.extra.setText(caption(self.belt, self.project.unidades_distancia) if self.belt else "No")
+        else:
+            self.extra.setText(" × ".join(f"{v:g}" for v in self.measures))
+
+    def edit_extra(self):
+        name = self.nombre.text().strip()
+        if self.tabla == "locaciones":
+            dialog = BeltDialog(self, self.project, name, self.belt)
+            if dialog.exec():
+                self.belt = dialog.value()
+        else:
+            dialog = MeasuresDialog(self, self.project, name, self.measures)
+            if dialog.exec():
+                self.measures = dialog.value()
+        dialog.deleteLater()
+        self.update_extra()
+
     def compose(self):
         from .composer import Composer
         dialog = Composer(self, self.figure, self.spec, self.tabla == "locaciones", self.nombre.text())
@@ -92,7 +124,7 @@ class CatalogEditor(QDialog):
         self.pick.setIcon(artwork(self.figure, self.spec))
 
     def snapshot(self):
-        return self.valores(), self.figure, self.spec
+        return self.valores(), self.figure, self.spec, self.belt, self.measures
 
     def valores(self):
         return {key: field.text() for key, field in self.inputs.items()}
@@ -128,6 +160,10 @@ class CatalogEditor(QDialog):
                 uid = getattr(self.project, self.tabla)[-1 if self.indice is None else self.indice]["id"]
                 changed |= assign(self.project.figuras, uid, self.figure)
                 changed |= assign(self.project.graficos, uid, self.spec or None)
+                if self.tabla == "locaciones":
+                    changed |= assign(self.project.transportadores, uid, self.belt)
+                else:
+                    changed |= assign(self.project.medidas, uid, self.measures if self.measures != MEDIDA else None)
                 if not changed:
                     super().reject()
                     return

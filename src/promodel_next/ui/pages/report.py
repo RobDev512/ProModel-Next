@@ -44,6 +44,18 @@ def transforma(rows):
     return any(r["creadas"] or r["unidas"] for r in rows)
 
 
+def costos(rows):
+    """Tablas de costos por réplica: (títulos, renglones). Vacío si el modelo no tiene costos."""
+    if rows[0]["costos"] is None:
+        return
+    yield (("Réplica", "Locación", "Costo de operación"),
+           [(i, n, float(v)) for i, r in enumerate(rows, 1) for n, v in r["costos"]["locaciones"].items()])
+    if rows[0]["costos"]["recursos"]:
+        yield (("Réplica", "Recurso", "Costo de uso", "Costo sin usar", "Costo total"),
+               [(i, n, float(c["uso"]), float(c["ocioso"]), float(c["uso"]+c["ocioso"]))
+                for i, r in enumerate(rows, 1) for n, c in r["costos"]["recursos"].items()])
+
+
 def casillas(row):
     """Nombre, posición y valor final de cada casilla de los arreglos."""
     for name, (dims, values) in row["arreglos"].items():
@@ -177,24 +189,25 @@ class Report(QScrollArea):
             generated, exited, n = [conteo(d[k] for d in group) for k in ("generadas","salidas","medidas")]
             times = [media(d[k]/d["medidas"] if d["medidas"] else None for d in group) for k in ("tiempo","operacion")]
             label = "Promedio" if len(rows) > 1 else "1"
-            self.data.append((label,name,texto(exited),*map(fmt,times),"—",texto(generated),texto(n)))
+            cost = media(d["costo"]/d["medidas"] if d["medidas"] else None for d in group) if rows[0]["costos"] else None
+            self.data.append((label,name,texto(exited),*map(fmt,times),fmt(cost),texto(generated),texto(n)))
             combined.append((f"Salidas · {name}",exited,blue))
-            found.append((label,name,miles(texto(exited)),*times))
+            found.append((label,name,miles(texto(exited)),*times,cost))
         # Un tiempo de más de un día se lee mejor en días.
         units = [("días",1440) if max([0]+[f[k] or 0 for f in found]) >= 1440 else ("min",1) for k in (3,4)]
         self.table.setHorizontalHeaderLabels(("Réplica","Nombre","Total\nsalidas",f"Tiempo en sistema\npromedio ({units[0][0]})",
                                               f"Tiempo en operación\npromedio ({units[1][0]})","Costo\npromedio"))
         self.table.setRowCount(len(found))
         self.table.setFixedHeight(64+34*min(4,max(1,self.table.rowCount())))
-        for i,(label,name,exited,*times) in enumerate(found):
+        for i,(label,name,exited,*times,cost) in enumerate(found):
             shown = [label,name,exited]
             tips = list(shown)
             for value,(unit,size) in zip(times,units):
                 shown.append("—" if value is None else f"{value/size:,.2f}")
                 tips.append("—" if value is None else f"{value:,.2f} min")
-            for j,v in enumerate((*shown,"—")):
+            for j,v in enumerate((*shown,"—" if cost is None else f"{cost:,.2f}")):
                 cell = QTableWidgetItem(v)
-                cell.setToolTip((*tips,"La app todavía no calcula costos.")[j])
+                cell.setToolTip((*tips,"Costo medio de cada salida." if rows[0]["costos"] else "Escribe costos en Entidades, Locaciones o Recursos para calcularlo.")[j])
                 if j != 1:
                     cell.setTextAlignment(Qt.AlignCenter)
                 if j == 2:
@@ -227,6 +240,14 @@ class Report(QScrollArea):
             for i,r in enumerate(self.rows,1):
                 for name,e in r["entidades"].items():
                     yield (i,name,e["creadas"],e["unidas"])
+        for title, lines in costos(self.rows):
+            yield title
+            yield from ((*l[:2], *(fmt(v) for v in l[2:])) for l in lines)
+        if self.rows[0]["cintas"]:
+            yield ("Réplica","Transportador","Largo ocupado","Con la primera pieza detenida")
+            for i,r in enumerate(self.rows,1):
+                for name,c in r["cintas"].items():
+                    yield (i,name,*(fmt(100*c[k])+" %" for k in ("ocupado","parada")))
         yield ("Locación","Ocupación media","Final promedio","Utilización","Viaje total (min)","Traslados")
         for loc in self.rows[0]["ocupacion_media"]:
             util = fmt(100*mean(r["utilizacion"][loc] for r in self.rows))+" %" if loc in self.rows[0]["utilizacion"] else "Sin límite"
@@ -296,12 +317,17 @@ class Report(QScrollArea):
         each = lambda f: [line for i, r in enumerate(rows, 1) for line in f(i, r)]
         sheets.append(("Réplicas", [("Réplica", "Semilla", "Generadas", "Salidas", "Externas", "En tránsito", "Medidas", "Tiempo medio (min)")] + each(
             lambda i, r: [(i, job.seed+i-1, r["generadas"], r["salidas"], r["externas"], r["en_transito"], r["salidas_medidas"], minutes(r["tiempo_medio"]))])))
-        sheets.append(("Entidades", [("Réplica", "Entidad", "Generadas", "Salidas", "Medidas", "Tiempo medio (min)", "Tiempo en operación (min)", "Creadas en el modelo", "Unidas a otra")] + each(
+        sheets.append(("Entidades", [("Réplica", "Entidad", "Generadas", "Salidas", "Medidas", "Tiempo medio (min)", "Tiempo en operación (min)", "Creadas en el modelo", "Unidas a otra", "Costo medio")] + each(
             lambda i, r: [(i, n, e["generadas"], e["salidas"], e["medidas"], *(e[k]/e["medidas"] if e["medidas"] else None for k in ("tiempo", "operacion")),
-                           e["creadas"], e["unidas"]) for n, e in r["entidades"].items()])))
+                           e["creadas"], e["unidas"], e["costo"]/e["medidas"] if e["medidas"] and r["costos"] else None) for n, e in r["entidades"].items()])))
         sheets.append(("Locaciones", [("Réplica", "Locación", "Contenido medio", "Contenido final", "Utilización", "Traslados", "Viaje total (min)")] + each(
             lambda i, r: [(i, n, float(v), r["ocupacion_final"][n], percent(r["utilizacion"][n]) if n in r["utilizacion"] else "Sin límite",
                            r["traslados"][n], float(r["minutos_traslado"][n])) for n, v in r["ocupacion_media"].items()])))
+        if rows[0]["cintas"]:
+            sheets.append(("Transportadores", [("Réplica", "Transportador", "Largo ocupado", "Primera pieza detenida")] + each(
+                lambda i, r: [(i, n, percent(c["ocupado"]), percent(c["parada"])) for n, c in r["cintas"].items()])))
+        for title, lines in costos(rows):
+            sheets.append(("Costos de "+("recursos" if title[1] == "Recurso" else "locaciones"), [title, *lines]))
         if rows[0]["recursos"]:
             sheets.append(("Recursos", [("Réplica", "Recurso", "Unidades", "Capturas", "Utilización", "Espera media (min)", "En cola al fin")] + each(
                 lambda i, r: [(i, n, g["unidades"], g["capturas"], percent(g["utilizacion"]), minutes(g["espera_media"]), g["en_cola"]) for n, g in r["recursos"].items()])))

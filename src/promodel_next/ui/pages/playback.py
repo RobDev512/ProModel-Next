@@ -43,8 +43,10 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout,
                                QLabel, QSlider, QScrollArea)
 
 from ...models.redes import recorrido
+from ...models.cintas import espacios, por_nombre
 from ...models.moviles import acompanante
 from ...models.turnos import fecha
+from .belt import Belt, Track, draw_belt
 from .road import DARK, NetworkPath, draw_network
 from ...models.graphics import figure_box, card_size, item_extent, item_to_card
 from ..widgets.composer import artwork, render_card
@@ -94,6 +96,15 @@ class Trace:
         self.states = {}
         self.stops = {}  # (clase, nombre): tiempos y estado, ver motor/paros.py
         self.units = {}  # (recurso, unidad): tiempos, x, y, pieza + 1 que lleva desde ese instante
+        self.belts = {}  # transportador: ver Track
+
+    def cinta(self, t, nombre, uid, estado):
+        """Una pieza empezó a avanzar, o la banda se detuvo o siguió."""
+        track = self.belts.setdefault(nombre, Track())
+        if uid is None:
+            track.switch(t, estado)
+        else:
+            track.start(t, uid)
 
     def paro(self, t, clase, nombre, estado):
         """Locación: 0 trabaja, 1 fuera de turno, 2 en falla. Recurso: unidades fuera."""
@@ -184,6 +195,7 @@ class Stage(QWidget):
         self.pulse.timeout.connect(self.update_lights)
         self.setMinimumHeight(100)
         self.trace = None
+        self.belts = {}
 
     def load(self, job):
         p = job.project
@@ -208,6 +220,7 @@ class Stage(QWidget):
             x, y = job.coords["exit", 0]
             self.cards["EXIT"] = (QRectF(x, y, 150, 80), {}, inf, None)
         self.paths.update((r["locacion"], r["destino"]) for r in p.procesos if r["destino"])
+        self.belts = {n: Belt(t, espacios(p, t)) for n, t in por_nombre(p).items()}
         self.slots = {key: slots_for(spec, (r.width(), r.height()), bool(icon and not icon.isNull()))
                       for key, (r, spec, _, icon) in self.cards.items()}
         self.bounds = QRectF()
@@ -311,6 +324,8 @@ class Stage(QWidget):
         self.display_time = None
         self.travel = {}
         self.contents = {key: {} for key in self.cards}
+        for belt in self.belts.values():
+            belt.reset()
         self.index = self.exits = 0
         self.fraction = 0
 
@@ -332,12 +347,14 @@ class Stage(QWidget):
         span = getattr(self, "flash_span", self.horizon * .24 / REPLICA_SECONDS)
         paths = {}
         moves = self.trace.moves
+        # Sobre una banda la pieza se dibuja en su posición real, sin rastro de cómo llegó.
+        riding = {uid for name in self.belts for uid in self.contents[name]}
         for i in range(self.index-1, max(-1, self.index-129), -1):
             t, uid, src, dst, entity = moves[i]
             age = self.display_time-t
             if age >= span:
                 break
-            if uid in self.travel or i in self.trace.departures:
+            if uid in self.travel or uid in riding or i in self.trace.departures:
                 continue
             if i in self.timed_arrivals or src == "" or dst == "":
                 continue
@@ -353,6 +370,8 @@ class Stage(QWidget):
         before = {k:len(self.contents[k]) for k in self.instrumented} if index!=self.index else {}
         for i in range(self.index, index):
             t, uid, src, dst, entity = self.trace.moves[i]
+            if src in self.belts:
+                self.belts[src].leave(t, uid, self.contents[src].get(uid, entity))
             if i in self.trace.departures:
                 self.travel[uid] = (t, self.trace.departures[i], self.route(src,dst,uid,entity=entity),entity)
                 self.contents[src].pop(uid, None)
@@ -367,6 +386,8 @@ class Stage(QWidget):
                 self.exits += 1
             elif dst != "":
                 self.contents[dst][uid] = entity
+                if dst in self.belts:
+                    self.belts[dst].entered.setdefault(uid, t)
         self.index = index
         now = perf_counter()
         for key,n in before.items():
@@ -428,10 +449,20 @@ class Stage(QWidget):
         else:
             self.stamp(q, icon, QRectF(pos.x()-12, pos.y()-12, 24, 24))
 
+    def paint_belt(self, q, key, size, flashes, moving):
+        belt, now = self.belts[key], self.clock()
+        track = self.trace.belts.get(key) or Track()
+        draw_belt(q, size, True, belt.phase(size, track, now), not track.is_on(now))
+        for uid, entity, front, length in belt.positions(self.contents[key], track, now):
+            if uid not in flashes and (not moving or moving[1] != uid or self.index in self.trace.departures):
+                self.token(q, belt.point(size, front, length), entity)
+
     def anchor(self, key, uid, arriving=False):
         rect = self.cards[key][0]
         if isinstance(key, int) or key == "EXIT":
             return rect.center()
+        if key in self.belts:
+            return rect.topLeft()+self.belts[key].ends((rect.width(), rect.height()))[0 if arriving else 1]
         points = self.slots[key]
         index = len(self.contents[key]) if arriving else next(
             (i for i, k in enumerate(islice(self.contents[key], len(points))) if k == uid),
@@ -494,7 +525,14 @@ class Stage(QWidget):
                 elif isinstance(key, int):
                     detail = "Entrada"
                 q.setPen(color)
-                q.drawText(QRectF(10, h-26, w-20, 22), Qt.AlignVCenter, detail)
+                if key in self.belts:
+                    q.drawText(QRectF(10, 28, w-20, 20), Qt.AlignVCenter, detail)
+                else:
+                    q.drawText(QRectF(10, h-26, w-20, 22), Qt.AlignVCenter, detail)
+            if key in self.belts:
+                self.paint_belt(q, key, size, flashes, moving)
+                q.restore()
+                continue
             points = self.slots[key]
             level,brightness,r,g,blue = self.indicator(key,perf_counter())
             tint = QColor.fromRgbF(r,g,blue)

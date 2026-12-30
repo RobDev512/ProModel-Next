@@ -1,0 +1,218 @@
+{
+    "formato": "promodel-next",
+    "version_esquema": 21,
+    "proyecto": {
+        "nombre": "Embotelladora",
+        "descripcion": "Demuestra transportadores y costos. La primera banda acumula botellas y la segunda se detiene mientras el inspector revisa la del final.",
+        "unidades_tiempo": "Minutos",
+        "unidades_distancia": "Pies",
+        "duracion": "480",
+        "unidad_duracion": "Minutos",
+        "entidades": [
+            {
+                "nombre": "Botella",
+                "velocidad": "",
+                "estadisticas": "",
+                "costos": "3.5",
+                "id": "664ae94b416045749ed1e068e0211bfc"
+            }
+        ],
+        "locaciones": [
+            {
+                "nombre": "Entrada",
+                "capacidad": "INF",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "d3e0b6d0f9884d66ac8b79501992b0a8"
+            },
+            {
+                "nombre": "Banda_1",
+                "capacidad": "INF",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "bdcc23cd472c4092b9633350cec0d17c"
+            },
+            {
+                "nombre": "Llenadora",
+                "capacidad": "1",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "240",
+                "id": "4b856c2bc84b4cb39b96a37181005559"
+            },
+            {
+                "nombre": "Banda_2",
+                "capacidad": "INF",
+                "unidades": "1",
+                "estadisticas": "",
+                "reglas": "",
+                "costos": "",
+                "id": "b62ea9bb57b7425bbc490dab0a05f097"
+            }
+        ],
+        "arribos": [
+            {
+                "entidad": "Botella",
+                "locacion": "Entrada",
+                "cantidad": "1",
+                "primera_vez": "0",
+                "ocurrencias": "INF",
+                "frecuencia": "E(1.5) min",
+                "logica": "",
+                "id": "7408c4ea7a774f0b90d542c4a83fd9b2"
+            }
+        ],
+        "procesos": [
+            {
+                "entidad": "Botella",
+                "locacion": "Entrada",
+                "operacion": "",
+                "bloque": "1",
+                "salida": "Botella",
+                "destino": "Banda_1",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "799a605eece94167b66aba5122d42f11"
+            },
+            {
+                "entidad": "Botella",
+                "locacion": "Banda_1",
+                "operacion": "",
+                "bloque": "1",
+                "salida": "Botella",
+                "destino": "Llenadora",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "70d0bf6a86104f5a9ff3de8f19713013"
+            },
+            {
+                "entidad": "Botella",
+                "locacion": "Llenadora",
+                "operacion": "WAIT N(1.1, 0.2) min",
+                "bloque": "1",
+                "salida": "Botella",
+                "destino": "Banda_2",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "5ddb6b83a20745a7962389ddcf6d2ad3"
+            },
+            {
+                "entidad": "Botella",
+                "locacion": "Banda_2",
+                "operacion": "MOVE\nUSE Inspector FOR U(0.4, 0.9) min",
+                "bloque": "1",
+                "salida": "Botella",
+                "destino": "EXIT",
+                "regla": "FIRST 1",
+                "movimiento": "",
+                "id": "2b46964bd24941ea8e4b9bc1b404ca27"
+            }
+        ],
+        "origen": "nativo",
+        "archivo_origen": "",
+        "importacion_parcial": false,
+        "graficos": {
+            "bdcc23cd472c4092b9633350cec0d17c": {
+                "tamano": [
+                    500,
+                    94
+                ]
+            },
+            "b62ea9bb57b7425bbc490dab0a05f097": {
+                "tamano": [
+                    500,
+                    94
+                ]
+            }
+        },
+        "figuras": {
+            "664ae94b416045749ed1e068e0211bfc": "bottle",
+            "4b856c2bc84b4cb39b96a37181005559": "injection",
+            "d3e0b6d0f9884d66ac8b79501992b0a8": "crate"
+        },
+        "posiciones_graficas": {
+            "location:d3e0b6d0f9884d66ac8b79501992b0a8": [
+                0,
+                0
+            ],
+            "location:bdcc23cd472c4092b9633350cec0d17c": [
+                330,
+                0
+            ],
+            "location:4b856c2bc84b4cb39b96a37181005559": [
+                0,
+                190
+            ],
+            "location:b62ea9bb57b7425bbc490dab0a05f097": [
+                330,
+                190
+            ],
+            "arrival:7408c4ea7a774f0b90d542c4a83fd9b2": [
+                -280,
+                10
+            ],
+            "exit:0": [
+                920,
+                200
+            ]
+        },
+        "recursos": {
+            "Inspector": 1
+        },
+        "variables": {},
+        "atributos": {},
+        "decoraciones": [],
+        "redes": {},
+        "moviles": {},
+        "turnos": {},
+        "disponibilidad": {
+            "inicio": [
+                0,
+                480
+            ],
+            "locaciones": {},
+            "recursos": {}
+        },
+        "escenarios": {
+            "parametros": [],
+            "casos": {}
+        },
+        "ciclos": {},
+        "precision_reloj": "",
+        "arreglos": {},
+        "subrutinas": {},
+        "macros": {},
+        "distribuciones": {},
+        "transportadores": {
+            "bdcc23cd472c4092b9633350cec0d17c": {
+                "largo": 30,
+                "velocidad": 15,
+                "acumula": true,
+                "orientacion": "largo"
+            },
+            "b62ea9bb57b7425bbc490dab0a05f097": {
+                "largo": 45,
+                "velocidad": 15,
+                "acumula": false,
+                "orientacion": "largo"
+            }
+        },
+        "medidas": {
+            "664ae94b416045749ed1e068e0211bfc": [
+                2,
+                1
+            ]
+        },
+        "costos_recursos": {
+            "Inspector": {
+                "hora": 90,
+                "uso": 0
+            }
+        }
+    }
+}

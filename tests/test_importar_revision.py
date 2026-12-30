@@ -325,3 +325,12 @@ def test_dialogs_start_in_the_last_folder(window, tmp_path, monkeypatch):
     monkeypatch.setattr(carpetas, "ultima", str(tmp_path/"ya no existe"))
     window.open_project()
     assert Path(seen[-1]).name != "ya no existe"
+
+
+def test_unreadable_costs_are_cleared_with_a_notice():
+    p = importado()
+    p.entidades[0]["costos"], p.locaciones[0]["costos"], p.locaciones[1]["costos"] = " 2.5 ", "ver nota", "80"
+    r = revisar(p, "Minutos")
+    assert r.lista and (r.proyecto.entidades[0]["costos"], r.proyecto.locaciones[0]["costos"], r.proyecto.locaciones[1]["costos"]) == (" 2.5 ", "", "80")
+    assert [a for a in r.avisos if "costo" in a] == [f"{p.locaciones[0]['nombre']}: el costo «ver nota» no se pudo leer y queda vacío."]
+    assert p.locaciones[0]["costos"] == "ver nota" and simular(r.proyecto, 60)["costos"]

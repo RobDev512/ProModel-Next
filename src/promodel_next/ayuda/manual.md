@@ -76,6 +76,36 @@ Las entidades se atienden por orden de llegada (FIFO).
 
 > Una entidad que ya terminó sigue ocupando su lugar hasta que haya espacio en el siguiente destino. Por eso una máquina lenta puede detener a la anterior.
 
+<!-- id: transportadores -->
+## Transportadores
+
+Un transportador es una locación donde las entidades avanzan sobre una banda, en orden y sin rebasarse.
+
+![Una línea con dos transportadores](img/transportadores.png)
+
+1. En **Locaciones**, elige una y pulsa el botón **Transportador**. En el lienzo, doble clic en la locación y **Transportador**.
+2. Escribe su **largo** y su **velocidad**, en la unidad de distancia del modelo por minuto.
+3. Deja la capacidad en `INF`: lo que cabe depende del largo de la banda y del tamaño de cada entidad.
+4. En **Entidades**, el botón **Medidas** dice cuánto espacio ocupa cada una. Sin medidas, ocupan 1.
+
+El recorrido tarda *(largo de la banda − largo de la entidad) ÷ velocidad*. En una banda de 30 a 15 por minuto, una botella de 2 tarda 1.87 minutos.
+
+| Tipo | Si la primera no puede salir |
+|---|---|
+| **Acumula** | Las demás siguen avanzando hasta juntarse, como en una banda de rodillos |
+| Sin acumular | Se detiene toda la banda, como en la caja de un supermercado |
+
+### Operación en una banda
+
+- Lo que escribes en **Operación** ocurre al entrar, antes de avanzar, y no deja pasar a la siguiente.
+- Con `MOVE` eliges el momento: lo que va antes se hace al principio y lo que va después, al final. Por ejemplo, `MOVE; USE Inspector FOR 1 min` revisa cada pieza al final de la banda.
+- `GROUP`, `COMBINE`, `SPLIT`, `CREATE`, `ACCUM`, `UNGROUP` y `UNLOAD` no se usan sobre una banda. Hazlo en la locación siguiente.
+- Un turno o una falla detiene la banda con todo lo que lleva.
+
+En **Resultados**, la utilización de una banda es la parte de su largo que estuvo ocupada.
+
+Ejemplo: [Embotelladora](ejemplo:Embotelladora).
+
 <!-- id: arribos -->
 ## Arribos
 
@@ -201,7 +231,8 @@ La entidad que espera lleva la regla `JOIN`, `LOAD` o `SEND` en su ruta. No se m
 
 - La capacidad de la locación debe alcanzar para juntar el grupo. Al cerrarse, el grupo ocupa un solo lugar.
 - Lo que sale de `UNGROUP`, `UNLOAD`, `SPLIT` y `CREATE` no espera lugar: la locación puede pasar de su capacidad y no recibe más hasta que se vacíe.
-- Lo que resulta de `GROUP` y `COMBINE` cuenta su tiempo desde la llegada de la primera entidad, y lleva los atributos de la última.
+- Lo que resulta de `GROUP`, `COMBINE` y `SPLIT` empieza a contar su propio tiempo en ese momento. `RENAME` conserva el que llevaba.
+- Atributos: `COMBINE` lleva los de la última entidad; `GROUP`, los de la primera, o ninguno si usas `AS`; lo que nace de `SPLIT`, `CREATE` y `ORDER`, los de la original.
 - Los recursos que tenía una entidad pasan a quien la une con `COMBINE` o `JOIN`. Libéralos antes de `GROUP`, `LOAD` y `SPLIT`.
 - En **Resultados › Tablas**, *Creadas en el modelo* y *Unidas a otra* cuentan estos cambios.
 
@@ -427,6 +458,22 @@ La vista **Híbrido** combina fichas y figuras, **Esquemático** muestra los dat
 
 Para ver la animación mientras se calcula, activa la opción en **Simulación**. Los resultados son los mismos con o sin animación.
 
+<!-- id: costos -->
+## Costos
+
+Escribe solo los que te interesen. Los que dejes vacíos valen cero.
+
+| Dónde | Qué se paga |
+|---|---|
+| **Entidades** › Costo inicial | Una vez, cuando la entidad llega o se crea |
+| **Locaciones** › Costo por hora | El tiempo en operación: `WAIT` y `USE`. No cuenta la espera |
+| **Recursos** › Costo por hora | El tiempo que la entidad tiene el recurso, incluido el traslado |
+| **Recursos** › Costo por uso | Una vez cada vez que lo toma |
+
+**Resultados** muestra el costo promedio de cada salida. En **Tablas** están el costo de operación de cada locación y, de cada recurso, lo que costó usarlo y lo que costó sin usar durante su turno.
+
+Al juntar entidades, los costos se suman; al dividirlas, se reparten. Un grupo suma los costos de lo que lleva solo si sale del modelo sin separarse.
+
 <!-- id: escenarios -->
 ## Escenarios
 
@@ -582,13 +629,12 @@ Todos los resultados son con 480 minutos, sin calentamiento, semilla 42 y una r�
 | [EmpaqueEnCajas](ejemplo:EmpaqueEnCajas) | Agrupar y separar | 226 | 216 | 21.74 min |
 | [Ensamble](ejemplo:Ensamble) | Ensamblar con `JOIN` | 237 | 36 | 10.66 min |
 | [CamionDeReparto](ejemplo:CamionDeReparto) | Cargar, descargar y esperar una condición | 116 | 102 | 43.58 min |
+| [Embotelladora](ejemplo:Embotelladora) | Transportadores y costos | 310 | 308 | 9.76 min |
 | [TallerDeMuebles](ejemplo:TallerDeMuebles) | Arreglos, subrutinas, macros y distribuciones | 49 | 49 | 13.83 min |
 
 <!-- id: limites -->
 ## Lo que todavía no hace
 
-- Transportadores.
-- Costos.
 - Guardar en el formato de ProModel.
 - Importar de ProModel arreglos, macros, subrutinas, distribuciones de usuario, costos y fallas por uso.
 - Reglas distintas de FIFO, prioridades y varias unidades por locación.

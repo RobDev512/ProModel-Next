@@ -429,7 +429,14 @@ class TablePage(QWidget):
             header.addWidget(self.add_button)
             layout.addLayout(header)
         else:
-            layout.addWidget(self.summary)
+            from ..widgets.controls import square_button
+            header = QHBoxLayout()
+            header.addWidget(self.summary, 1)
+            belt = key == "locaciones"
+            self.extra_button = square_button("Transportador" if belt else "Medidas de la entidad", "graph_belt" if belt else "ruler")
+            self.extra_button.clicked.connect(self.edit_extra)
+            header.addWidget(self.extra_button)
+            layout.addLayout(header)
 
         self.table_frame = QFrame()
 
@@ -463,7 +470,8 @@ class TablePage(QWidget):
         self.table.setColumnCount(len(self.fields))
 
         self.table.setHorizontalHeaderLabels([
-            COLUMNAS.get(field, field)
+            {"entidades": "Costo inicial", "locaciones": "Costo por hora"}[key]
+            if field == "costos" else COLUMNAS.get(field, field)
             for field in self.fields
         ])
 
@@ -517,6 +525,25 @@ class TablePage(QWidget):
         self.project = None
         note.setWordWrap(True)
         layout.addWidget(note)
+
+    def edit_extra(self):
+        """Transportador de la locación elegida, o medidas de la entidad elegida."""
+        from ..widgets.belt_dialog import BeltDialog, MeasuresDialog, MEDIDA
+        if self.project is None or self.locked is not None or self.warning is not None:
+            return
+        item = self.table.item(self.table.currentRow(), 0)
+        if item is None:
+            self.note.setText("Primero elige un registro de la tabla.")
+            return
+        uid, belts = item.data(Qt.UserRole), self.key == "locaciones"
+        name = getattr(self.project, self.key)[self.project.indice(self.key, uid)]["nombre"]
+        data = self.project.transportadores.get(uid) if belts else self.project.medidas.get(uid)
+        dialog = (BeltDialog if belts else MeasuresDialog)(self, self.project, name, data)
+        if dialog.exec():
+            value = dialog.value()
+            if assign(*(self.project.transportadores, uid, value) if belts else (self.project.medidas, uid, value if value != MEDIDA else None)):
+                self.record_changed.emit()
+        dialog.deleteLater()
 
     def open_cycles(self):
         if self.project is None or self.locked is not None or self.warning is not None:
@@ -641,6 +668,10 @@ class TablePage(QWidget):
             for col_index, field in enumerate(self.fields):
 
                 item = QTableWidgetItem(record.get(field, ""))
+                if field == "nombre" and record["id"] in project.transportadores:
+                    from ..icons import make_icon
+                    item.setIcon(make_icon("graph_belt"))
+                    item.setToolTip("Transportador")
                 if field == "Figura":
                     value = project.figuras.get(record["id"])
                     item.setText(FIGURES.get(value, "Elegir…"))

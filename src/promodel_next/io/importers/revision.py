@@ -8,6 +8,7 @@ import re
 from copy import deepcopy
 from dataclasses import dataclass, field
 
+from ...models.cintas import costo
 from ...models.reloj import minutos as minutos_reloj, nombre as nombre_reloj
 from ...motor.simulador import validar
 from .logica import azar, regla as traducir_regla
@@ -202,6 +203,12 @@ def revisar(original, unidad="", duracion=""):
             r.cambios.append(f"{nombre}: {unidades} unidades de capacidad {l['capacidad']} pasan a una locación de capacidad {total}.")
             l["capacidad"], unidades = total, "1"
         l["unidades"] = unidades
+    for fila in (*p.entidades, *p.locaciones):
+        try:
+            costo(fila.get("costos", ""), fila["nombre"])
+        except ValueError:
+            r.avisos.append(f"{fila['nombre']}: el costo «{fila['costos'].strip()}» no se pudo leer y queda vacío.")
+            fila["costos"] = ""
     if reglas:
         r.cambios.append("La regla «Más tiempo» de las locaciones pasa a orden de llegada, que atiende igual cuando no hay prioridades.")
 

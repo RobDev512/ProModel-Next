@@ -62,7 +62,8 @@ class Puesto:
 
 
 class Paros:
-    def __init__(self, fichas, motor, proyecto, recursos, sortear, admitir, conceder, corte, horizonte, registrar, ocupadas):
+    def __init__(self, fichas, motor, proyecto, recursos, sortear, admitir, conceder, corte, horizonte, registrar, ocupadas, cintas=()):
+        self.cintas = cintas
         self.motor, self.recursos = motor, recursos
         self.sortear, self.admitir, self.conceder = sortear, admitir, conceder
         self.corte = corte
@@ -86,6 +87,8 @@ class Paros:
                 if not p.calendario.activo(0):
                     p.motivos.add("turno")
                     self.detenidas.add(nombre)
+                    if nombre in self.cintas:
+                        self.cintas[nombre].parar()
                 self.programar_turno("L", nombre, p.calendario)
             for i, falla in enumerate(p.fallas):
                 self.proxima_locacion(p, i)
@@ -158,6 +161,8 @@ class Paros:
             for cuenta in (*p.tareas, *p.desgaste.values()):
                 cuenta.pausar(self.motor.reloj)
             self.detenidas.add(p.nombre)
+            if p.nombre in self.cintas:
+                self.cintas[p.nombre].parar()
         p.motivos.add(motivo)
         self.avisar("L", p.nombre, p.estado)
 
@@ -172,6 +177,8 @@ class Paros:
         if p.motivos or p.esperan:
             return
         self.detenidas.discard(p.nombre)
+        if p.nombre in self.cintas:
+            self.cintas[p.nombre].seguir()
         for cuenta in p.tareas:
             cuenta.correr(self.motor)
         if p.tareas:

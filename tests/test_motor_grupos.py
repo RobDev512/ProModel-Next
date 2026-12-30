@@ -71,6 +71,31 @@ def test_group_keeps_identity_and_attributes():
     assert cuadra(simular(p, 50))["variables"]["Suma"]["final"] == 2143  # La última de cada caja sale primero.
 
 
+@pytest.mark.parametrize("op, peso", [("GROUP 3 AS Caja", 0), ("GROUP 3", 1), ("COMBINE 3 AS Caja", 3), ("COMBINE 3", 3)])
+def test_attributes_of_what_is_joined(op, peso):
+    """Regla de ProModel: el grupo lleva los de la primera, o ninguno con AS; lo combinado, los de la última."""
+    p = modelo([("Pieza", "A", 1, 3, "1")], [("Pieza", "A", op+"; Ve = Peso", "", "EXIT"), ("Caja", "A", "Ve = Peso", "", "EXIT")], {"A": 3},
+               variables={"Ve": ("Real", 9), "Llega": ("Real", 0)}, atributos={"Peso": ("Real", 0)})
+    p.arribos[0]["logica"] = "INC Llega; Peso = Llega"
+    assert simular(p, 10)["variables"]["Ve"]["final"] == peso
+
+
+def test_operation_inside_a_group_counts_for_each_piece():
+    p = modelo([("Pieza", "A", 2, 1, "1")], [("Pieza", "A", "WAIT 1; GROUP 2 AS Caja", "", ""), ("Caja", "A", "WAIT 4; UNGROUP", "", ""),
+               ("Pieza", "B", "", "", "EXIT")], {"A": 2, "B": 2})
+    p.procesos[1]["operacion"] = "WAIT 4"
+    p.procesos[1]["destino"] = "B"
+    builder.editar_proceso(p, None, "Caja", "B", "", "UNGROUP")
+    r = cuadra(simular(p, 20))
+    assert r["entidades"]["Pieza"]["operacion"] == 2*5 and r["entidades"]["Pieza"]["tiempo"] == 2*5
+
+
+def test_order_copies_attributes():
+    p = modelo([("Pieza", "A", 1, 1, "1")], [("Pieza", "A", "Peso = 7; ORDER 2 Nota TO B", "", "EXIT"), ("Nota", "B", "Suma = Suma + Peso", "", "EXIT")],
+               {"A": 1, "B": 1}, variables={"Suma": ("Real", 0)}, atributos={"Peso": ("Real", 0)})
+    assert simular(p, 5)["variables"]["Suma"]["final"] == 14
+
+
 def test_group_without_name_continues():
     p = modelo([("Pieza", "A", 1, 6, "1")], [("Pieza", "A", "GROUP 3; WAIT 5", "", "B"), ("Pieza", "B", "UNGROUP; WAIT 1", "", "EXIT")],
                {"A": 9, "B": 9})
@@ -87,13 +112,13 @@ def test_nested_groups():
     assert [r["entidades"][n]["creadas"] for n in ("Pieza", "Caja", "Tarima")] == [8, 4+4, 2]
 
 
-def test_combine_frees_capacity_and_keeps_first_arrival():
+def test_combine_frees_capacity_and_starts_its_own_time():
     """Con capacidad 3, combinar 3 deja lugar para seguir recibiendo."""
     p = modelo([("Pieza", "Armado", 1, 9, "1")], [
         ("Pieza", "Armado", "COMBINE 3 AS Mesa", "", ""), ("Mesa", "Armado", "WAIT 1", "", "EXIT")], {"Armado": 3})
     r = cuadra(simular(p, 100))
     assert r["entidades"]["Mesa"]["salidas"] == 3 and r["unidas"] == 6 and r["creadas"] == 0
-    assert r["entidades"]["Mesa"]["tiempo"]/3 == pytest.approx(2+1)
+    assert r["entidades"]["Mesa"]["tiempo"]/3 == pytest.approx(1)  # Como en ProModel, no hereda la espera de sus partes.
 
 
 def test_combine_passes_resources():
@@ -111,7 +136,7 @@ def test_split_and_create():
         ("Aserrin", "Sierra", "WAIT 3", "", "EXIT")], {"Sierra": 1})
     r = cuadra(simular(p, 60))
     assert r["entidades"]["Tabla"]["salidas"] == 8 and r["entidades"]["Aserrin"]["salidas"] == 8 and r["entidades"]["Tronco"]["salidas"] == 0
-    assert r["entidades"]["Tabla"]["tiempo"] == pytest.approx(8*3)  # Conserva la llegada del tronco.
+    assert r["entidades"]["Tabla"]["tiempo"] == pytest.approx(8*1)  # Cada parte empieza sus tiempos al dividirse.
     assert r["entidades"]["Aserrin"]["tiempo"] == pytest.approx(8*3)  # Empieza al crearse.
     assert r["creadas"] == 2*3+8
 

@@ -88,7 +88,7 @@ Lo que resta es del tamaño esperado entre corridas con números al azar distint
 - No se leen arreglos, macros, subrutinas, distribuciones de usuario, costos, fallas por uso ni redes con tiempos. Un `.mod` que los tenga se rechaza; su `.txt` se importa y la revisión nombra lo que falta.
 - Una falla solo se importa si su lógica es un tiempo. La espera hasta la primera falla es igual a las demás. En un turno, todos sus días tienen el mismo horario.
 - Las prioridades y las redes donde no se puede rebasar se tratan como normales, con aviso en el segundo caso.
-- GROUP, JOIN, LOAD, SEND y las demás instrucciones que cambian de piezas se leen, pero falta comparar sus resultados con ProModel.
+- GROUP, JOIN, LOAD, SEND y las demás instrucciones que cambian de piezas siguen las reglas de la ayuda de ProModel, pero falta comparar corridas. ProModel cuenta como salidas las piezas que se combinan o se dividen; aquí están en «Unidas a otra».
 - La comparación con ProModel se hizo con un solo modelo.
 - Solo se reconoce la precisión del reloj de 0.001, en cualquiera de sus unidades. Con otra, la revisión avisa y no se redondea.
 - Las figuras se reconocen solo si el modelo usa la biblioteca estándar, PROMOD.GLB, de ProModel 2016.

@@ -7,7 +7,7 @@ class Grupo:
         self.unidades = unidades
         self.corte = calentamiento
         self.cola = deque()
-        self.ocupadas = self.capturas = self.liberaciones = self.medidas = 0
+        self.ocupadas = self.capturas = self.liberaciones = self.medidas = self.usos = 0
         self.ultimo = self.area = self.espera = 0.
         self.en_turno, self.averiadas = True, 0
         self.area_turno = self.area_falla = 0.
@@ -33,6 +33,7 @@ class Grupo:
         self.capturas += cantidad
         if reloj >= self.corte:
             self.medidas += 1
+            self.usos += cantidad
             self.espera += reloj - max(solicitud, self.corte)
 
     def solicitar(self, reloj, datos, cantidad):

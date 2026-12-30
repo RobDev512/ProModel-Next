@@ -11,7 +11,7 @@ from .gallery import Selector
 
 STRUCTURE = "IF THEN ELSE BEGIN END AND OR NOT MOD WHILE DO UNTIL RETURN"
 COMMANDS = ("WAIT USE GET FREE FOR INC DEC ACCUM GROUP UNGROUP COMBINE SPLIT CREATE RENAME JOIN LOAD UNLOAD SEND ORDER AS TO "
-            "PERMANENT INT REAL")
+            "PERMANENT INT REAL MOVE")
 # Menú Más: título, plantilla y parte que se debe completar.
 MORE = (
     ("Juntar y separar", (
@@ -23,7 +23,8 @@ MORE = (
         ("Enviar piezas que esperan", "SEND 1 entidad TO locación", "entidad"), ("Pedir piezas nuevas", "ORDER 1 entidad TO locación", "entidad"))),
     ("Esperar y repetir", (
         ("Esperar una condición", "WAIT UNTIL condición", "condición"), ("Repetir mientras", "WHILE condición DO BEGIN\n    \nEND", "condición"),
-        ("Repetir hasta", "DO BEGIN\n    \nEND UNTIL condición", "condición"), ("Variable local", "INT Vueltas = 0", "Vueltas"))),
+        ("Repetir hasta", "DO BEGIN\n    \nEND UNTIL condición", "condición"), ("Variable local", "INT Vueltas = 0", "Vueltas"),
+        ("Avanzar por el transportador", "MOVE", ""))),
 )
 INDENT = "    "
 
@@ -120,7 +121,7 @@ class LogicEditor(QDialog):
                 continue
             sub = menu.addMenu(section) if not arrival else menu
             for title, code, focus in items:
-                if arrival and code.startswith("WAIT"):
+                if arrival and code.startswith(("WAIT", "MOVE")):
                     continue
                 action = sub.addAction(title)
                 action.setToolTip(code)

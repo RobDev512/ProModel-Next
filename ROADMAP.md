@@ -31,12 +31,12 @@ Se hace por bloques. Se publica cuando estén todos.
    - [x] Ciclos WHILE y espera con WAIT UNTIL.
    - [x] Arreglos y distribuciones de usuario.
 4. Transportadores
-   - [ ] Velocidad, longitud y acumulación, con su dibujo y animación.
+   - [x] Velocidad, longitud y acumulación, con su dibujo y animación.
 5. Costos y fallas
-   - [ ] Costos de locaciones, recursos y entidades en Resultados.
-   - [ ] Fallas por uso.
+   - [x] Costos de locaciones, recursos y entidades en Resultados.
+   - [x] Fallas por uso. Ya estaban en Turnos y fallas; falta importarlas.
 6. ProModel
-   - [ ] Importar todo lo anterior.
+   - [ ] Importar todo lo anterior y las fallas por uso.
    - [ ] Exportar a MOD y comprobarlo en ProModel 2016. Es lo más incierto, porque el formato no está publicado.
 7. Imagen
    - [ ] Variables en el lienzo durante la animación.

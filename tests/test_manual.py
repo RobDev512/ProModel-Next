@@ -34,7 +34,7 @@ def test_every_section_has_a_chapter(window):
 
 def test_images_exist_in_both_themes():
     names = re.findall(r"\]\((img/[^)]+)\)", TEXTO)
-    assert len(names) == 9
+    assert len(names) == 10
     for name in names:
         assert not imagen(name, False).isNull() and not imagen(name, True).isNull()
         assert imagen(name, False) != imagen(name, True)

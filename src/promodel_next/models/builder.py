@@ -82,7 +82,9 @@ def eliminar(project, tabla, indice):
     if tabla == "locaciones":
         quitar_locacion(project, rows[indice]["id"])
         project.disponibilidad["locaciones"].pop(rows[indice]["id"], None)
+        project.transportadores.pop(rows[indice]["id"], None)
         project.posiciones_graficas.pop(project.clave_grafica("location", indice), None)
+    project.medidas.pop(rows[indice]["id"], None)
     project.graficos.pop(rows[indice]["id"], None)
     project.figuras.pop(rows[indice]["id"], None)
     del rows[indice]

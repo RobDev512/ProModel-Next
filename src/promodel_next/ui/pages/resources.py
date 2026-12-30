@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QStyledItemDelegate
 from PySide6.QtWidgets import (QWidget, QLabel, QLineEdit, QPushButton, QVBoxLayout,
     QHBoxLayout, QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox)
 from ..widgets.controls import Stepper
-from ...models import escenarios, moviles
+from ...models import cintas, escenarios, moviles
 from ...models.simbolos import textos
 
 
@@ -41,6 +41,7 @@ def update_resource(project, old, name, units):
             escenarios.renombrar(project, "recursos", old, name)
             escenarios.corregir_textos(project, lambda text: pattern.sub(lambda m: m[1]+name, text))
         project.moviles = {name if k == old else k: v for k, v in project.moviles.items() if k != old or name is not None}
+        project.costos_recursos = {name if k == old else k: v for k, v in project.costos_recursos.items() if k != old or name is not None}
         available = project.disponibilidad["recursos"]
         project.disponibilidad["recursos"] = {name if k == old else k: v for k, v in available.items() if k != old or name is not None}
     for row, key in refs:
@@ -74,10 +75,10 @@ class Resources(QWidget):
         for control in (self.name,QLabel("Unidades"),self.units,add,remove):
             row.addWidget(control)
         layout.addLayout(row)
-        self.table = QTableWidget(0,3)
+        self.table = QTableWidget(0,5)
         self.table.setItemDelegate(CellEditor(self.table))
         self.table.verticalHeader().setDefaultSectionSize(max(38,self.table.fontMetrics().height()+16))
-        self.table.setHorizontalHeaderLabels(["Nombre","Unidades","Movimiento"])
+        self.table.setHorizontalHeaderLabels(["Nombre","Unidades","Movimiento","Costo por hora","Costo por uso"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.table.verticalHeader().hide()
         self.table.setAlternatingRowColors(True)
@@ -127,6 +128,9 @@ class Resources(QWidget):
             item = QTableWidgetItem(f"{m['red']} · base {m['base'] or 'sin elegir'}" if m else "Fijo")
             item.setFlags(item.flags() & ~Qt.ItemIsEditable)
             self.table.setItem(i,2,item)
+            cost = project.costos_recursos.get(name, {})
+            for j, key in ((3, "hora"), (4, "uso")):
+                self.table.setItem(i,j,QTableWidgetItem(f"{cost[key]:.10g}" if cost.get(key) else ""))
         row = self.names.index(self.current) if self.current in self.names else 0 if self.names else -1
         if row >= 0:
             self.table.selectRow(row)
@@ -148,7 +152,20 @@ class Resources(QWidget):
         self.units.commit_text()
         self.apply(None,self.name.text().strip(),self.units.value())
 
+    def edit_cost(self, i):
+        try:
+            hour, use = (cintas.costo(self.table.item(i,j).text(), self.names[i]) for j in (3, 4))
+        except ValueError as error:
+            QMessageBox.warning(self,"Recursos",str(error))
+            self.set_project(self.project)
+            return
+        cintas.guardar_costo(self.project, self.names[i], hour, use)
+        self.changed.emit()
+
     def edit(self, i, col):
+        if col in (3, 4):
+            self.edit_cost(i)
+            return
         raw = self.table.item(i,1).text().strip()
         self.apply(self.names[i],self.table.item(i,0).text().strip(),
                    int(raw) if re.fullmatch(r"[0-9]{1,4}",raw) else 0)

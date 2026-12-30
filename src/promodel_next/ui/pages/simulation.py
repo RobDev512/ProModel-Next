@@ -16,7 +16,7 @@ from .playback import Activity, next_time, FRAME_MS, FrameClock, Trace, Replay, 
 from PySide6.QtWidgets import QMessageBox, QFileDialog, QFrame
 from .dashboard import Dashboard
 from ..textos import contar
-from .report import casillas, conteo, media, texto, transforma
+from .report import casillas, conteo, costos, media, texto, transforma
 from .visual_controls import Switch
 from ..widgets.gallery import Selector
 from ...models.reloj import OPCIONES, nombre as nombre_reloj
@@ -637,7 +637,7 @@ class ResultsPage(QWidget):
     def check(self, project):
         if self.source is not None and (project is None or any(
                 getattr(project, k) != getattr(self.source, k)
-                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "variables", "atributos", "redes", "moviles", "turnos", "disponibilidad", "ciclos", "arreglos", "subrutinas", "macros", "distribuciones", "precision_reloj", "unidades_tiempo", "nombre"))):
+                for k in ("entidades", "locaciones", "arribos", "procesos", "recursos", "variables", "atributos", "redes", "moviles", "turnos", "disponibilidad", "ciclos", "arreglos", "subrutinas", "macros", "distribuciones", "transportadores", "medidas", "costos_recursos", "unidades_distancia", "precision_reloj", "unidades_tiempo", "nombre"))):
             self.clear()
             self.caption.setText("El modelo cambió. Vuelve a ejecutar con F5.")
 
@@ -725,10 +725,11 @@ class ResultsPage(QWidget):
             data = [r["entidades"][name] for r in rows]
             entities.append((name, *(texto(conteo(x[k] for x in data)) for k in ("generadas", "salidas", "medidas")),
                              *(number(media(x[k]/x["medidas"] if x["medidas"] else None for x in data)) for k in ("tiempo", "operacion")),
-                             *(texto(conteo(x[k] for x in data)) for k in ("creadas", "unidas") if turned)))
+                             *(texto(conteo(x[k] for x in data)) for k in ("creadas", "unidas") if turned),
+                             *([number(media(x["costo"]/x["medidas"] if x["medidas"] else None for x in data))] if rows[0]["costos"] else [])))
         self.table("Entidades" + (" · promedio por réplica" if len(rows) > 1 else ""),
                    ["Entidad", "Generadas", "Total salidas", "Medidas", "Media (min)", "En operación (min)",
-                    *(("Creadas en el modelo", "Unidas a otra") if turned else ())], entities)
+                    *(("Creadas en el modelo", "Unidas a otra") if turned else ()), *(("Costo medio",) if rows[0]["costos"] else ())], entities)
         self.table("Réplicas", ["Semilla", "Generadas", "Salidas", "Externas al fin", "En tránsito", "Medidas", "Media (min)"],
                    [(job.seed+i, r["generadas"], r["salidas"], r["externas"], r["en_transito"], r["salidas_medidas"],
                      number(r["tiempo_medio"])) for i, r in enumerate(rows)])
@@ -751,6 +752,12 @@ class ResultsPage(QWidget):
                        [(k, sum(row["rutas"][k] for row in rows),
                          number(mean(row["rutas"][k] for row in rows)))
                         for k, r in zip(rows[0]["rutas"], job.project.procesos) if r["destino"]])
+        for columns, lines in costos(rows):
+            self.table("Costos por réplica · "+("recursos, sin contar el tiempo fuera de turno" if columns[1] == "Recurso" else "operación en cada locación"),
+                       list(columns), [(*l[:2], *(number(v) for v in l[2:])) for l in lines])
+        if job.project.transportadores:
+            self.table("Transportadores por réplica", ["Réplica", "Transportador", "Largo ocupado", "Con la primera pieza detenida"],
+                       [(i, n, *(f"{100*c[k]:.2f} %" for k in ("ocupado", "parada"))) for i, r in enumerate(rows, 1) for n, c in r["cintas"].items()])
         if job.project.recursos:
             self.table("Recursos por réplica · capturas y liberaciones en unidades, espera por solicitud atendida",
                        ["Réplica","Recurso","Unidades","Capturas","Liberaciones","Libres al fin","En cola al fin","Espera (min)","Utilización"],
