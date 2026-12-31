@@ -15,6 +15,7 @@ Punto de partida para continuar ProModel Next. Para saber cómo se usa la app, l
 | tests | Pruebas automáticas, con el tema al inicio del nombre: motor, lienzo, tablas, ui, datos, figuras e importar. |
 | tests/muestras | Archivos de ProModel. Privada: Git la ignora. |
 | Empaquetado | Ejecutable, instalador, icono y avisos de terceros. capturas_manual.py regenera las capturas y el PDF del manual. |
+| site | Página del proyecto, con su demo, contenido (project-config.json) y roadmap. .github/workflows/pages.yml la publica en GitHub Pages al llegar a main. |
 | docs | Documentos vigentes. En versions, las notas de cada versión; en historial, el registro hasta la 1.0. |
 
 ## Preparar y probar
@@ -87,5 +88,6 @@ Los números siguen las reglas del [ROADMAP](../ROADMAP.md).
 3. Ejecuta `python Empaquetado/capturas_manual.py` y todas las pruebas.
 4. Crea y comprueba el instalador con [EMPAQUETADO.md](EMPAQUETADO.md).
 5. Haz el commit, une feature/visual-builder a main y crea la etiqueta vX.Y.Z.
-6. Publica el release en GitHub con el instalador, sin cambiarle el nombre y con Release label en None. Antes, instálala y úsala: no hay betas que atrapen errores.
+6. Publica el release en GitHub con el instalador, sin cambiarle el nombre y con Release label en Latest. En el texto del release, los enlaces deben ser completos: los relativos no funcionan ahí. Antes, instálala y úsala: no hay betas que atrapen errores.
 7. Prueba Ayuda › Buscar actualizaciones desde la versión anterior.
+8. Actualiza la versión, la descarga y el roadmap en site/project-config.json y site/ROADMAP.md, y en el hub (RobDev512.github.io). Hazlo después del release, para que la descarga ya exista.

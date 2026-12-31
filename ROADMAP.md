@@ -14,7 +14,7 @@ No hay alphas ni betas. Una actualización se publica cuando está completa, pas
 
 ## De la 1.1 a la 2.0
 
-Las fechas son orientativas. La 1.1 completó lo que faltaba de ProModel. De la 1.2 en adelante son ideas nuevas: cerca de una actualización al mes y, si algo no está listo, pasa a la siguiente.
+Las fechas son orientativas. La 1.1 completó lo que faltaba de ProModel. De la 1.2 en adelante son ideas nuevas, agrupadas por tema: cada actualización reúne varias funciones que se complementan. Sale cerca de una al mes y, si algo no está listo, pasa a la siguiente. Una idea nueva se suma a la actualización de su tema; no crea otra.
 
 ### v1.1.0 · Todo lo que faltaba de ProModel · 30 de diciembre de 2026
 
@@ -42,27 +42,52 @@ Terminada. Se hizo por bloques.
    - [x] Variables en el lienzo durante la animación.
    - [x] Acerca de con el logo centrado, más grande y girando en 3D, modelado en Blender.
 
-### v1.2.0 · Comparar mejor · enero de 2027
+### v1.2.0 · Comparar y decidir · enero de 2027
 
-- Réplicas en paralelo. Revisar antes su efecto en el ejecutable y el antivirus.
-- Guardar en el modelo la comparación de escenarios.
+Para saber qué cambiar en el modelo y qué tan seguro es el resultado.
 
-### v1.3.0 · Informes · febrero de 2027
+- [ ] Réplicas en paralelo, para simular más rápido. Revisar antes su efecto en el ejecutable y el antivirus.
+- [ ] Señalar el cuello de botella en Resultados y colorear el lienzo según la ocupación.
+- [ ] Sugerir cuántas réplicas hacen falta y dónde termina el calentamiento.
+- [ ] Decir si la diferencia entre dos escenarios es real o puede deberse al azar.
+- [ ] Análisis de sensibilidad: variar un dato en un rango y ver cómo cambia el resultado.
+- [ ] Guardar en el modelo la comparación de escenarios.
 
-- Informe de resultados en PDF.
+### v1.3.0 · Informes y exportación · febrero de 2027
 
-### v1.4.0 · Idiomas · marzo de 2027
+Para entregar o presentar el trabajo sin armarlo a mano.
 
-- Interfaz y manual en inglés.
+- [ ] Informe de resultados en PDF, eligiendo qué secciones incluir.
+- [ ] Animación guardada como video. Revisar antes cuánto crece el instalador.
+- [ ] Gráficas y lienzo guardados como imagen.
+- [ ] Histograma de tiempos en el sistema, no solo promedios.
 
-### v1.5.0 · Biblioteca · abril de 2027
+### v1.4.0 · Idiomas y primeros pasos · marzo de 2027
 
-- Figuras propias que se reutilizan entre modelos.
-- Plantillas para empezar un modelo.
+Para que cualquiera pueda empezar.
 
-### v1.6.0 · Optimizar · mayo de 2027
+- [ ] Interfaz y manual en inglés.
+- [ ] Recorrido guiado al abrir la app por primera vez.
+- [ ] Plantillas para empezar un modelo.
+- [ ] Ejemplos explicados paso a paso.
 
-- Buscar automáticamente la mejor configuración entre escenarios.
+### v1.5.0 · Datos y biblioteca · abril de 2027
+
+Para modelar con datos reales y reutilizar lo ya hecho.
+
+- [ ] Ajustar distribuciones a datos medidos y decir cuál los representa mejor.
+- [ ] Traer arribos y tiempos desde Excel.
+- [ ] Comparar los resultados del modelo con los datos reales.
+- [ ] Copiar, pegar y duplicar partes de un modelo, también entre modelos.
+- [ ] Figuras propias que se reutilizan entre modelos.
+
+### v1.6.0 · Revisar y optimizar · mayo de 2027
+
+Para entender qué hace el modelo y encontrar su mejor versión.
+
+- [ ] Pausar la simulación cuando se cumpla una condición y ver variables y atributos en ese momento.
+- [ ] Seguir una sola pieza por todo su recorrido.
+- [ ] Buscar automáticamente la mejor configuración, con un objetivo y límites.
 
 ### v2.0.0 · mediados de 2027
 

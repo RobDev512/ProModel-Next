@@ -165,9 +165,25 @@ def test_third_party_notices():
     assert "OpenSSL" in read("ComponentesPython.txt") and "expat" in read("ComponentesPython.txt")
 
 
+PAGINA = "https://robdev512.github.io/ProModel-Next/"
+
+
+def test_project_page():
+    site = ROOT/"site"
+    html = (site/"index.html").read_text(encoding="utf-8")
+    config = (site/"project-config.json").read_text(encoding="utf-8")
+    page, = json.loads(config)["pages"]
+    assert f'data-project-id="{page["id"]}"' in html
+    for name in re.findall(r'"\./([^"]+)"', html+config):
+        assert (site/name).is_file(), name
+    for name in ("ROADMAP.md", "project-roadmap.js", "roadmap-pdf.js"):
+        assert (site/name).is_file(), name
+    assert "../" not in html+config, "La página se publica sola: no puede salir de site."
+
+
 def test_readme_links():
     from urllib.parse import unquote
     text = (ROOT/"README.md").read_text(encoding="utf-8")
     for link in re.findall(r"\]\(([^)]+)\)", text):
-        assert link.startswith(f"https://github.com/{REPOSITORIO}/") or (ROOT/unquote(link)).exists(), link
+        assert link == PAGINA or link.startswith(f"https://github.com/{REPOSITORIO}/") or (ROOT/unquote(link)).exists(), link
     assert f"versions/v{APP_VERSION}.md" in text

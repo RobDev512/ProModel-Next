@@ -8,6 +8,11 @@ experimentación, validación y preparación del lanzamiento.
 
 ## [Unreleased]
 
+Proyecto:
+
+- Página propia en la carpeta site, publicada con GitHub Pages.
+- Plan de la 1.2 a la 1.6 ampliado y agrupado por temas.
+
 ## [1.1.0] - 2026-12-30
 
 Lo que faltaba de ProModel. Ver [notas de la versión](docs/versions/v1.1.0.md).

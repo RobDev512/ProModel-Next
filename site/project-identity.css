@@ -1,0 +1,83 @@
+/* =========================================================
+   PROMODEL NEXT
+   Indigo + coral
+   ========================================================= */
+
+body[data-project-id="promodel-next"] {
+  --bg: #0d0a1c;
+  --panel: #16112c;
+  --panel-2: #20193c;
+  --line: rgba(129, 140, 248, .16);
+  --text: #f8f7ff;
+  --muted: #b1abd4;
+  --accent: #818cf8;
+  --accent-soft: #a5b4fc;
+  --accent-rgb: 129, 140, 248;
+  --identity-secondary: #fb7185;
+  --identity-secondary-rgb: 251, 113, 133;
+  --cyan: #fb7185;
+  --green: #fda4af;
+
+  background:
+    radial-gradient(circle at 78% 4%, rgba(129, 140, 248, .16), transparent 28rem),
+    radial-gradient(circle at 12% 34%, rgba(251, 113, 133, .08), transparent 25rem),
+    linear-gradient(155deg, #120e26 0%, #0d0a1c 50%, #170d1f 100%);
+}
+
+body[data-project-id="promodel-next"] .eyebrow,
+body[data-project-id="promodel-next"] .section-kicker {
+  color: var(--identity-secondary);
+}
+
+body[data-project-id="promodel-next"] .hero-title-accent {
+  color: transparent;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-soft) 42%, var(--identity-secondary) 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+body[data-project-id="promodel-next"] .btn-primary {
+  color: #120b24;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--identity-secondary) 100%);
+  box-shadow: 0 12px 30px rgba(var(--accent-rgb), .22);
+}
+
+body[data-project-id="promodel-next"] .btn-primary:hover {
+  box-shadow: 0 16px 38px rgba(var(--identity-secondary-rgb), .24);
+  filter: brightness(1.07) saturate(1.08);
+}
+
+body[data-project-id="promodel-next"] .btn-secondary:hover {
+  border-color: rgba(var(--identity-secondary-rgb), .58);
+}
+
+body[data-project-id="promodel-next"] .brand-dot {
+  background: linear-gradient(135deg, var(--accent), var(--identity-secondary));
+  box-shadow: 0 0 20px rgba(var(--identity-secondary-rgb), .45);
+}
+
+body[data-project-id="promodel-next"] .hero-logo-wrap {
+  background:
+    radial-gradient(circle at 50% 38%, rgba(var(--identity-secondary-rgb), .09), transparent 54%),
+    radial-gradient(circle at 50% 48%, rgba(var(--accent-rgb), .13), transparent 68%),
+    rgba(13, 10, 28, .82);
+  border-color: rgba(var(--accent-rgb), .28);
+  box-shadow:
+    0 0 78px rgba(var(--accent-rgb), .12),
+    inset 0 0 50px rgba(255, 255, 255, .025);
+}
+
+body[data-project-id="promodel-next"] .orbit-b {
+  border-color: rgba(var(--identity-secondary-rgb), .18);
+}
+
+body[data-project-id="promodel-next"] .satellite-b {
+  background: var(--identity-secondary);
+  box-shadow: 0 0 18px rgba(var(--identity-secondary-rgb), .68);
+}
+
+body[data-project-id="promodel-next"] .roadmap-filter:hover,
+body[data-project-id="promodel-next"] .roadmap-filter.active {
+  border-color: rgba(var(--identity-secondary-rgb), .44);
+}

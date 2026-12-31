@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 2,
+  "pages": [
+    {
+      "id": "promodel-next",
+      "theme": "theme-desktop",
+      "title": "ProModel Next",
+      "documentTitle": "ProModel Next · RobDev512",
+      "metaDescription": "ProModel Next, simulador de eventos discretos gratuito para Windows, en español y sin internet.",
+      "eyebrow": "Aplicación de escritorio · Simulación",
+      "logo": {
+        "src": "./assets/promodel-next-logo.png",
+        "alt": "Logo de ProModel Next"
+      },
+      "repository": {
+        "label": "GitHub",
+        "url": "https://github.com/RobDev512/ProModel-Next",
+        "external": true
+      },
+      "hero": {
+        "titleLines": [
+          "ProModel",
+          "Next"
+        ],
+        "description": "Simulador de eventos discretos para Windows: filas, máquinas, operarios, montacargas y todo lo que cambia cuando algo llega, espera, se procesa o sale. En español, gratuito y sin internet.",
+        "actions": [
+          {
+            "label": "Descargar 1.1.0",
+            "url": "https://github.com/RobDev512/ProModel-Next/releases/download/v1.1.0/ProModel.Next.1.1.0.Setup.exe",
+            "style": "primary",
+            "external": true
+          },
+          {
+            "label": "Probar la demo",
+            "url": "#promodel-next-showcase",
+            "style": "secondary",
+            "external": false
+          },
+          {
+            "label": "Manual en PDF",
+            "url": "https://github.com/RobDev512/ProModel-Next/blob/main/docs/Manual%20de%20ProModel%20Next.pdf",
+            "style": "secondary",
+            "external": true
+          }
+        ],
+        "meta": [
+          {
+            "strong": "v1.1.0",
+            "small": "Todo lo que faltaba de ProModel"
+          },
+          {
+            "strong": "Windows 10 y 11",
+            "small": "64 bits · Python y PySide6"
+          },
+          {
+            "strong": "Software libre",
+            "small": "Licencia GPLv3"
+          }
+        ]
+      },
+      "features": [
+        {
+          "title": "Construye",
+          "text": "Modelos en un lienzo o en tablas, con 96 figuras, recursos, redes de caminos, montacargas, transportadores, turnos y fallas."
+        },
+        {
+          "title": "Simula",
+          "text": "Rutas, subrutinas, ciclos, grupos, ensambles y costos. El motor se comprobó con la teoría de colas y con ProModel 2016."
+        },
+        {
+          "title": "Decide",
+          "text": "Animación, series, intervalos de confianza y comparación de escenarios, con exportación a Excel."
+        },
+        {
+          "title": "Aprovecha ProModel",
+          "text": "Importa modelos .mod de 2008 a 2016 y exporta los tuyos para abrirlos y simularlos allá."
+        }
+      ],
+      "release": {
+        "kicker": "Release estable",
+        "version": "v1.1.0",
+        "summary": "Completa lo que faltaba de ProModel. Los modelos anteriores se abren y dan los mismos resultados.",
+        "status": "Publicada",
+        "title": "Todo lo que faltaba de ProModel",
+        "items": [
+          "Agrupar, separar, combinar, dividir, ensamblar, cargar y pedir entidades.",
+          "Subrutinas, macros, arreglos, distribuciones de usuario, WHILE y WAIT UNTIL.",
+          "Transportadores, y costos de entidades, locaciones y recursos.",
+          "Importación ampliada y exportación a ProModel.",
+          "Variables en el lienzo y avisos de versiones nuevas.",
+          "Más de 1300 pruebas automatizadas."
+        ],
+        "link": {
+          "label": "Ver v1.1.0 en GitHub →",
+          "url": "https://github.com/RobDev512/ProModel-Next/releases/tag/v1.1.0",
+          "external": true
+        }
+      },
+      "roadmap": {
+        "kicker": "Roadmap dinámico",
+        "title": "Explora el futuro de ProModel Next",
+        "description": "Lo que ya está hecho y lo que sigue hasta la 2.0. Se genera desde el ROADMAP.md de esta página."
+      },
+      "nextRelease": {
+        "kicker": "Siguiente versión",
+        "title": "v1.2.0 · Comparar y decidir",
+        "text": "Señala el cuello de botella, sugiere cuántas réplicas hacen falta, dice si la diferencia entre escenarios es real y simula más rápido con réplicas en paralelo."
+      },
+      "footer": {
+        "left": "ProModel Next · Proyecto independiente, no afiliado a ProModel Corporation",
+        "right": {
+          "label": "Descargar",
+          "url": "https://github.com/RobDev512/ProModel-Next/releases/download/v1.1.0/ProModel.Next.1.1.0.Setup.exe",
+          "external": true
+        }
+      }
+    }
+  ]
+}
