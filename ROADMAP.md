@@ -52,6 +52,7 @@ Para saber qué cambiar en el modelo y qué tan seguro es el resultado.
 - [ ] Decir si la diferencia entre dos escenarios es real o puede deberse al azar.
 - [ ] Análisis de sensibilidad: variar un dato en un rango y ver cómo cambia el resultado.
 - [ ] Guardar en el modelo la comparación de escenarios.
+- [ ] En la barra de herramientas: Deshacer, Rehacer, Configuración de simulación, Escenarios, Resultados, y mostrar u ocultar cuadrícula, redes y rutas.
 
 ### v1.3.0 · Informes y exportación · febrero de 2027
 
@@ -61,6 +62,7 @@ Para entregar o presentar el trabajo sin armarlo a mano.
 - [ ] Animación guardada como video. Revisar antes cuánto crece el instalador.
 - [ ] Gráficas y lienzo guardados como imagen.
 - [ ] Histograma de tiempos en el sistema, no solo promedios.
+- [ ] En la barra de herramientas: Informe PDF, Guardar imagen y Guardar video.
 
 ### v1.4.0 · Idiomas y primeros pasos · marzo de 2027
 
@@ -80,6 +82,7 @@ Para modelar con datos reales y reutilizar lo ya hecho.
 - [ ] Comparar los resultados del modelo con los datos reales.
 - [ ] Copiar, pegar y duplicar partes de un modelo, también entre modelos.
 - [ ] Figuras propias que se reutilizan entre modelos.
+- [ ] En la barra de herramientas: Ajustar distribuciones.
 
 ### v1.6.0 · Revisar y optimizar · mayo de 2027
 
@@ -88,10 +91,12 @@ Para entender qué hace el modelo y encontrar su mejor versión.
 - [ ] Pausar la simulación cuando se cumpla una condición y ver variables y atributos en ese momento.
 - [ ] Seguir una sola pieza por todo su recorrido.
 - [ ] Buscar automáticamente la mejor configuración, con un objetivo y límites.
+- [ ] En la barra de herramientas: Pausar por tiempo o condición, Paso a paso, Depurar y Optimizar.
 
 ### v2.0.0 · mediados de 2027
 
 - Vista 3D del modelo y de la animación. Lo demás se define con lo aprendido en la 1.x.
+- En la barra de herramientas: Vista 3D.
 
 ## v1.0.0 · 24 de diciembre de 2026
 

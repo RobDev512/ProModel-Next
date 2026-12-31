@@ -77,6 +77,7 @@ Para saber qué cambiar en el modelo y qué tan seguro es el resultado. Prevista
 - Decir si la diferencia entre dos escenarios es real o puede deberse al azar.
 - Análisis de sensibilidad: variar un dato en un rango y ver cómo cambia el resultado.
 - Guardar en el modelo la comparación de escenarios.
+- En la barra de herramientas: Deshacer, Rehacer, Configuración de simulación, Escenarios, Resultados, y mostrar u ocultar cuadrícula, redes y rutas.
 
 ---
 
@@ -90,6 +91,7 @@ Para entregar o presentar el trabajo sin armarlo a mano. Prevista para febrero d
 - Animación guardada como video.
 - Gráficas y lienzo guardados como imagen.
 - Histograma de tiempos en el sistema, no solo promedios.
+- En la barra de herramientas: Informe PDF, Guardar imagen y Guardar video.
 
 ---
 
@@ -117,6 +119,7 @@ Para modelar con datos reales y reutilizar lo ya hecho. Prevista para abril de 2
 - Comparar los resultados del modelo con los datos reales.
 - Copiar, pegar y duplicar partes de un modelo, también entre modelos.
 - Figuras propias que se reutilizan entre modelos.
+- En la barra de herramientas: Ajustar distribuciones.
 
 ---
 
@@ -129,6 +132,7 @@ Para entender qué hace el modelo y encontrar su mejor versión. Prevista para m
 - Pausar la simulación cuando se cumpla una condición y ver variables y atributos en ese momento.
 - Seguir una sola pieza por todo su recorrido.
 - Buscar automáticamente la mejor configuración, con un objetivo y límites.
+- En la barra de herramientas: Pausar por tiempo o condición, Paso a paso, Depurar y Optimizar.
 
 ---
 
@@ -139,3 +143,4 @@ Para entender qué hace el modelo y encontrar su mejor versión. Prevista para m
 A mediados de 2027.
 
 - Vista 3D del modelo y de la animación.
+- En la barra de herramientas: Vista 3D.
